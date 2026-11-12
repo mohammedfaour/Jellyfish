@@ -7,16 +7,17 @@ import java.util.List;
  * The capture rules (SRS FR-M-03..05, user story US-4), used by {@link MoveService} after
  * a piece has moved.
  * <ul>
- *   <li><b>Lone piece (FR-M-03).</b> When a piece <i>lands</i> on a square where an opponent
- *       has exactly one piece, that piece is captured and goes back to its castle.
- *       Two pieces of the same opponent on one square form a Double Block and are not
- *       captured (the Double Block movement rules, FR-M-06..08, come in Iteration 2).</li>
- *   <li><b>Protected squares (FR-M-04).</b> Nothing is captured on a protected square:
- *       Start, Protection and Home squares (and Surprise squares from Iteration 2), as
+ *   <li><b>FR-M-03.</b> Landing on an unprotected square that holds <i>exactly one</i>
+ *       opponent piece captures that piece and returns it to its owner's castle
+ *       (assumption A2). With two or more opponent pieces on the square nothing is captured:
+ *       two pieces of one player are a Double Block (FR-M-06; the rules that stop pieces from
+ *       landing on or passing a block, FR-M-07, come in Iteration 2).</li>
+ *   <li><b>FR-M-04.</b> Only the landing square counts: a piece that is passed over is never
+ *       captured, and nothing on a protected square can be captured. Start, Protection and
+ *       Home squares are protected now, Surprise squares in Iteration 2 (FR-B-07); this is
  *       decided by {@link Square#isProtected()}.</li>
- *   <li><b>Only the landing square counts (FR-M-05).</b> Pieces the moving piece passes on
- *       its way are never captured. A player's own pieces are never captured, so they may
- *       share a square.</li>
+ *   <li><b>FR-M-05.</b> Different-coloured pieces may therefore stand together on a protected
+ *       square. A player's own pieces are never captured.</li>
  * </ul>
  * Only classes in the {@code Model} package can capture, so every capture goes through
  * the game.
@@ -39,12 +40,11 @@ public class CaptureRules {
     }
 
     /**
-     * Lists the opponent pieces that a piece standing on its current square would capture,
-     * without changing anything. The board view can use it, for example, to warn a player.
+     * Tells which opponent piece a piece standing on its current square captures, without
+     * changing anything. The board view can use it, for example, to warn a player.
      *
      * @param mover a piece that stands on the board (not in its castle)
-     * @return the opponent pieces that would be captured, in player and piece order;
-     *         empty if none
+     * @return a list with the one opponent piece that is captured, or an empty list
      * @throws IllegalArgumentException if the piece is null or still in its castle
      */
     public List<Piece> capturablePieces(Piece mover) {
@@ -55,28 +55,30 @@ public class CaptureRules {
             throw new IllegalArgumentException(mover + " is not on the board");
         }
         Square landed = mover.getSquare(board);
-        List<Piece> result = new ArrayList<>();
         if (landed.isProtected()) {
-            return result; // FR-M-04
+            return List.of(); // FR-M-04, FR-M-05
         }
-        for (Player opponent : players) {
-            if (opponent.getColor() == mover.getColor()) {
+        List<Piece> opponents = new ArrayList<>();
+        for (Player player : players) {
+            if (player.getColor() == mover.getColor()) {
                 continue; // own pieces are never captured
             }
-            List<Piece> there = piecesOn(opponent, landed);
-            if (there.size() == 1) {
-                result.add(there.get(0)); // FR-M-03: only a lone piece
+            for (Piece piece : player.getPieces()) {
+                // Route squares are shared objects, so the same place means the same object.
+                if (!piece.isInCastle() && piece.getSquare(board) == landed) {
+                    opponents.add(piece);
+                }
             }
         }
-        return result;
+        return opponents.size() == 1 ? List.of(opponents.get(0)) : List.of(); // FR-M-03
     }
 
     /**
-     * Captures the opponent pieces on the square the piece has just landed on and sends
-     * them back to their castles.
+     * Captures the opponent piece on the square the piece has just landed on, if the rules
+     * allow it, and sends it back to its castle.
      *
      * @param mover the piece that has just moved
-     * @return the captured pieces (empty if none)
+     * @return the captured piece in a list, or an empty list
      */
     List<Piece> captureAt(Piece mover) {
         List<Piece> captured = capturablePieces(mover);
@@ -84,17 +86,5 @@ public class CaptureRules {
             piece.returnToCastle();
         }
         return captured;
-    }
-
-    /** @return the player's pieces standing on the given square */
-    private List<Piece> piecesOn(Player player, Square square) {
-        List<Piece> result = new ArrayList<>();
-        for (Piece piece : player.getPieces()) {
-            // Route squares are shared objects, so the same place means the same object.
-            if (!piece.isInCastle() && piece.getSquare(board) == square) {
-                result.add(piece);
-            }
-        }
-        return result;
     }
 }

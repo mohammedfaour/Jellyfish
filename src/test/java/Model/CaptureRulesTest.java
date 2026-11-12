@@ -47,7 +47,18 @@ class CaptureRulesTest {
         return fail("no " + type + " square that Red and Green can both reach");
     }
 
-    // ---- FR-M-03: a lone opponent piece on the landing square is captured ----
+    /** Like {@link #squareOfType}, but Yellow can also stand on the square. */
+    private int squareForThreeColours(SquareType type) {
+        for (int index : board.getRouteIndexesOfType(type)) {
+            if (progressAt(PlayerColor.RED, index) >= 4 && progressAt(PlayerColor.GREEN, index) >= 0
+                    && progressAt(PlayerColor.YELLOW, index) >= 0) {
+                return index;
+            }
+        }
+        return fail("no " + type + " square that Red, Green and Yellow can all reach");
+    }
+
+    // ---- FR-M-03: exactly one opponent piece on an unprotected landing square is captured ----
 
     @Test
     void loneOpponentPieceOnTheLandingSquareGoesBackToItsCastle() {
@@ -114,7 +125,42 @@ class CaptureRulesTest {
         assertFalse(green1.isInCastle());
     }
 
-    // ---- FR-M-04: no capture on protected squares ----
+    @Test
+    void twoSinglePiecesOfDifferentOpponentsAreNotCaptured() {
+        // FR-M-03 captures only when the square holds exactly one opponent piece in total.
+        int square = squareForThreeColours(SquareType.REGULAR);
+        int yellowProgress = progressAt(PlayerColor.YELLOW, square);
+        if (yellowProgress < 0) {
+            fail("Yellow cannot stand on square " + square);
+        }
+        green0.moveTo(progressAt(PlayerColor.GREEN, square));
+        yellow0.moveTo(yellowProgress);
+
+        MoveResult result = moves.apply(placeRedBefore(square, 3), 3);
+
+        assertFalse(result.capturedAny());
+        assertFalse(green0.isInCastle());
+        assertFalse(yellow0.isInCastle());
+    }
+
+    // ---- FR-M-04 (protected squares) and FR-M-05 (different colours share them) ----
+
+    @Test
+    void threeColoursCanShareAProtectionSquare() {
+        int star = squareForThreeColours(SquareType.PROTECTION);
+        int yellowProgress = progressAt(PlayerColor.YELLOW, star);
+        if (yellowProgress < 0) {
+            fail("Yellow cannot stand on square " + star);
+        }
+        green0.moveTo(progressAt(PlayerColor.GREEN, star));
+        yellow0.moveTo(yellowProgress);
+
+        MoveResult result = moves.apply(placeRedBefore(star, 1), 1);
+
+        assertFalse(result.capturedAny());
+        assertEquals(star, red0.getSquare(board).getIndex());
+        assertSame(green0.getSquare(board), yellow0.getSquare(board));
+    }
 
     @Test
     void noCaptureOnAProtectionSquare() {
@@ -161,7 +207,7 @@ class CaptureRulesTest {
         assertTrue(red1.isFinished(board), "own finished piece stays finished");
     }
 
-    // ---- FR-M-05: passing over does not capture; own pieces are never captured ----
+    // ---- FR-M-04: passing over does not capture; own pieces are never captured ----
 
     @Test
     void passingOverAnOpponentDoesNotCaptureIt() {
