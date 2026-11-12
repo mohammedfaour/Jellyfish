@@ -9,7 +9,7 @@ package Model;
  *       once, without a move.</li>
  *   <li>Any other roll ends the turn after the move, or at once if no piece can move.</li>
  *   <li>A player who has finished all four pieces is skipped from then on
- *       ({@link #markFinished}, SRS FR-M-11).</li>
+ *       ({@link #markFinished}, SRS FR-M-12).</li>
  * </ul>
  * Created by {@link Game}, which calls {@link #afterRoll} and {@link #afterMove}.
  */
@@ -48,7 +48,7 @@ public class TurnManager {
     }
 
     /**
-     * Takes a player who has finished all pieces out of the turn order (SRS FR-M-11).
+     * Takes a player who has finished all pieces out of the turn order (SRS FR-M-12).
      * If it is that player's turn, the turn passes at once, even after a six.
      *
      * @param playerIndex index of the player, in setup order

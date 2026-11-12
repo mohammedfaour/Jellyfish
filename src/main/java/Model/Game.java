@@ -134,7 +134,7 @@ public class Game {
     }
 
     /**
-     * Gives the player who has just finished all pieces the next place (FR-M-11, FR-M-12),
+     * Gives the player who has just finished all pieces the next place (FR-M-12),
      * and ends the game if only one player is left, who takes the last place (FR-M-13).
      */
     private void playerFinished(Player player) {

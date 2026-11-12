@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Unit tests for {@link Ranking} and {@link Standing} (SRS FR-M-11..13). */
+/** Unit tests for {@link Ranking} and {@link Standing} (SRS FR-M-12, FR-M-13). */
 class RankingTest {
 
     private final Player dana = new Player("Dana", PlayerColor.RED);

@@ -53,7 +53,7 @@ class FinishAndRankingTest {
         return last;
     }
 
-    // ---- FR-M-09: exact finish ----
+    // ---- FR-M-09: exact finish; FR-M-10: an overshooting piece cannot be chosen ----
 
     @Test
     void rollLargerThanTheStepsLeftMustBeUsedByAnotherPiece() {
@@ -97,7 +97,7 @@ class FinishAndRankingTest {
         assertNull(game.getWinner());
     }
 
-    // ---- FR-M-10: finished pieces ----
+    // ---- FR-M-11: finished pieces ----
 
     @Test
     void finishedPiecesAreNeverOfferedAsLegalMoves() {
@@ -112,7 +112,7 @@ class FinishAndRankingTest {
         assertEquals(1, player(game, 0).getFinishedPieceCount(game.getBoard()));
     }
 
-    // ---- FR-M-11 .. FR-M-13: finished players, ranking, end of game ----
+    // ---- FR-M-12: finished players and ranking; FR-M-13: end of game ----
 
     @Test
     void twoPlayerGameEndsWhenTheFirstPlayerFinishes() {
@@ -234,6 +234,28 @@ class FinishAndRankingTest {
         assertTrue(game.isOver());
         assertEquals(4, game.getRanking().getRank(player(game, 3)));
         assertEquals(4, game.getRanking().getStandings().size());
+    }
+
+    @Test
+    void rejectedMoveLeavesPiecesTurnAndRankingUnchanged() {
+        // QUAL-01: an illegal choice (overshooting piece, FR-M-10) changes nothing.
+        Game game = game(THREE_PLAYERS, 3, 5);
+        Piece danasLast = almostFinish(game, 0, 3);
+        game.roll();
+        game.move(danasLast);                         // Dana is 1st
+        Piece omarsNear = almostFinish(game, 1, 3);
+        Piece omarsOther = piece(game, 1, 2);
+        omarsOther.moveTo(10);
+
+        game.roll();                                  // Omar rolls 5: only piece 2 may move
+        int before = omarsNear.getProgress();
+        assertThrows(IllegalArgumentException.class, () -> game.move(omarsNear));
+
+        assertEquals(before, omarsNear.getProgress());
+        assertEquals(10, omarsOther.getProgress());
+        assertSame(player(game, 1), game.getCurrentPlayer());
+        assertEquals(Game.Phase.WAITING_FOR_MOVE, game.getPhase());
+        assertEquals(List.of(player(game, 0)), game.getRanking().getFinishOrder());
     }
 
     /** Rolls and checks that the given piece is among the legal moves. */

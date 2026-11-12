@@ -22,8 +22,8 @@ import static org.junit.jupiter.api.Assertions.fail;
  * players. The die and the players' piece choices are seeded, so every run is the same.
  * <p>
  * After every roll and move, the rules of user stories US-2 to US-5 are checked:
- * turn order and finished players (FR-G-14..16, FR-M-11), leaving the castle on a 6
- * (FR-G-12), exact finish (FR-M-09), captures (FR-M-03..05) and the end of the game with a
+ * turn order and finished players (FR-G-14..16, FR-M-12), leaving the castle on a 6
+ * (FR-G-12), exact finish (FR-M-09..11), captures (FR-M-03..05) and the end of the game with a
  * complete ranking (FR-M-12, FR-M-13).
  */
 class FullGameAcceptanceTest {

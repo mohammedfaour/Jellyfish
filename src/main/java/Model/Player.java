@@ -59,7 +59,7 @@ public class Player {
 
     /**
      * @param board the board of the game
-     * @return how many of the player's pieces are on the finish square, 0 to 4 (SRS FR-M-10)
+     * @return how many of the player's pieces are on the finish square, 0 to 4 (SRS FR-M-11)
      */
     public int getFinishedPieceCount(Board board) {
         int count = 0;

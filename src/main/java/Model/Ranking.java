@@ -5,9 +5,9 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * The order in which players finish a game (SRS FR-M-11..13, user story US-5).
+ * The order in which players finish a game (SRS FR-M-12, FR-M-13, user story US-5).
  * <ul>
- *   <li>A player finishes when all four pieces are on the finish square (FR-M-11) and
+ *   <li>A player finishes when all four pieces are on the finish square and
  *       takes the next free place: the first to finish is 1st, the next 2nd, and so on
  *       (FR-M-12).</li>
  *   <li>When only one player has not finished, the game is over and that player takes the
