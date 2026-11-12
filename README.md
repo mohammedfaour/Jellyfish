@@ -32,6 +32,15 @@ Unit tests are in `src/test/java`, in the same package as the class they test.
 - **Factory**: `BoardFactory` builds the board for the chosen difficulty.
 - **Strategy**: `Dice` is the common interface for every kind of die (`RegularDie`; Boost and UltraBoost in Iteration 2).
 
+## Game rules in the model
+
+- `MoveService`: leaving the castle on a 6, moving along the route and the home path, exact finish.
+- `CaptureRules`: only a lone opponent piece on the landing square is captured, never on Start, Protection or Home squares, and never a piece that is only passed (FR-M-03..05).
+- `TurnManager`: turn order, extra roll on a 6, third 6 cancelled, finished players skipped.
+- `Ranking`: places in finishing order. The game ends when only one player has not finished, and that player is last (FR-M-09..13).
+
+Iteration 1 acceptance tests and the JAR release checklist are in [`docs/iteration1`](docs/iteration1).
+
 ## Easy board reference
 
 The shared route has 52 squares, numbered clockwise from Red's Start square (index 0).
