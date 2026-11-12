@@ -10,9 +10,9 @@ import java.util.List;
  *   <li>A piece on the board moves forward by the roll. It must land exactly on the finish
  *       square: a roll that would pass it means this piece cannot move.</li>
  *   <li>A finished piece never moves again.</li>
- *   <li>Landing on a square that is not protected sends every opponent piece on it back to
- *       its castle. Start, Protection and Home squares are protected, so pieces there are
- *       safe. A player's own pieces may share a square.</li>
+ *   <li>After the move, captures follow {@link CaptureRules} (FR-M-03..05): a lone opponent
+ *       piece on the landing square goes back to its castle unless the square is
+ *       protected; passed pieces and the player's own pieces are never captured.</li>
  * </ul>
  * The turn onto the home path at the Arrow square needs no rule here:
  * {@link Board#getSquareAtProgress} already maps progress past the Arrow to the home path.
@@ -26,7 +26,7 @@ public class MoveService {
     public static final int ENTRY_ROLL = 6;
 
     private final Board board;
-    private final List<Player> players;
+    private final CaptureRules captureRules;
 
     /**
      * @param board   the board of the game
@@ -37,7 +37,12 @@ public class MoveService {
             throw new IllegalArgumentException("board and players must not be null");
         }
         this.board = board;
-        this.players = List.copyOf(players);
+        this.captureRules = new CaptureRules(board, players);
+    }
+
+    /** @return the capture rules applied after every move (FR-M-03..05) */
+    public CaptureRules getCaptureRules() {
+        return captureRules;
     }
 
     /**
@@ -78,7 +83,7 @@ public class MoveService {
     }
 
     /**
-     * Moves a piece and captures opponent pieces on the square it lands on.
+     * Moves a piece, then captures a lone opponent piece on the square it lands on.
      *
      * @param piece the piece to move
      * @param roll  the value rolled
@@ -93,22 +98,7 @@ public class MoveService {
         int to = piece.isInCastle() ? 0 : from + roll;
         piece.moveTo(to);
 
-        List<Piece> captured = new ArrayList<>();
-        Square landed = piece.getSquare(board);
-        if (!landed.isProtected()) {
-            for (Player player : players) {
-                if (player.getColor() == piece.getColor()) {
-                    continue;
-                }
-                for (Piece other : player.getPieces()) {
-                    // Route squares are shared objects, so the same place means the same object.
-                    if (!other.isInCastle() && other.getSquare(board) == landed) {
-                        other.returnToCastle();
-                        captured.add(other);
-                    }
-                }
-            }
-        }
+        List<Piece> captured = captureRules.captureAt(piece);
         return new MoveResult(piece, from, to, captured, piece.isFinished(board));
     }
 

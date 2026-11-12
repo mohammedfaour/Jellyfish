@@ -133,7 +133,8 @@ class MoveServiceTest {
     }
 
     @Test
-    void everyOpponentPieceOnTheSquareIsCaptured() {
+    void twoOpponentPiecesOnTheSquareAreNotCaptured() {
+        // Only a lone piece is captured (FR-M-03); a pair is a Double Block (FR-M-06, It. 2).
         int square = regularSquareForRedAndGreen();
         green0.moveTo(progressAt(PlayerColor.GREEN, square));
         green1.moveTo(progressAt(PlayerColor.GREEN, square));
@@ -141,9 +142,9 @@ class MoveServiceTest {
 
         MoveResult result = rules.apply(red0, 3);
 
-        assertEquals(List.of(green0, green1), result.captured());
-        assertTrue(green0.isInCastle());
-        assertTrue(green1.isInCastle());
+        assertFalse(result.capturedAny());
+        assertFalse(green0.isInCastle());
+        assertFalse(green1.isInCastle());
     }
 
     @Test
