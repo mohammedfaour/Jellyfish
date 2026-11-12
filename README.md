@@ -35,7 +35,7 @@ Unit tests are in `src/test/java`, in the same package as the class they test.
 ## Game rules in the model
 
 - `MoveService`: leaving the castle on a 6, moving along the route and the home path, exact finish.
-- `CaptureRules`: only a lone opponent piece on the landing square is captured, never on Start, Protection or Home squares, and never a piece that is only passed (FR-M-03..05).
+- `CaptureRules`: a piece landing on an unprotected square with exactly one opponent piece captures it, never on Start, Protection or Home squares, and never a piece that is only passed (FR-M-03..05).
 - `TurnManager`: turn order, extra roll on a 6, third 6 cancelled, finished players skipped.
 - `Ranking`: places in finishing order. The game ends when only one player has not finished, and that player is last (FR-M-09..13).
 

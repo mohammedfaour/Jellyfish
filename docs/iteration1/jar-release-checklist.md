@@ -33,4 +33,4 @@ Use two different computers, ideally one with only a JRE 17 and no IDE.
 
 | Date | Commit | Computer 1 (OS / Java) | Computer 2 (OS / Java) | Result | Checked by |
 |---|---|---|---|---|---|
-| 13/11/2026 | `modafar/iteration1-core-gameplay` | Windows 11 / Temurin 17.0.21: build OK (123 tests pass), JAR starts without errors | – | Partial: the second computer and the full game through the screens are still to do (UI not merged yet) | Modafar Abu Ria |
+| 13/11/2026 | `modafar/iteration1-core-gameplay` | Windows 11 / Temurin 17.0.21: build OK (126 tests pass), JAR starts without errors | – | Partial: the second computer and the full game through the screens are still to do (UI not merged yet) | Modafar Abu Ria |
