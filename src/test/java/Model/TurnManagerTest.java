@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Unit tests for {@link TurnManager}: turn order, bonus rolls and the three-sixes rule. */
 class TurnManagerTest {
@@ -67,6 +68,48 @@ class TurnManagerTest {
         assertEquals(Outcome.ROLL_AGAIN, turns.afterMove(6));
         assertEquals(Outcome.CHOOSE_PIECE, turns.afterRoll(6, true));
         assertEquals(1, turns.getCurrentPlayerIndex());
+    }
+
+    @Test
+    void finishedPlayerIsSkipped() {
+        turns.markFinished(1);
+
+        assertTrue(turns.isFinished(1));
+        assertEquals(2, turns.getPlayersStillPlaying());
+        assertEquals(Outcome.TURN_PASSED, turns.afterRoll(3, false));
+        assertEquals(2, turns.getCurrentPlayerIndex(), "player 1 is skipped");
+        assertEquals(Outcome.TURN_PASSED, turns.afterRoll(3, false));
+        assertEquals(0, turns.getCurrentPlayerIndex());
+    }
+
+    @Test
+    void finishingOnYourOwnTurnPassesTheTurnEvenAfterASix() {
+        turns.afterRoll(6, true);
+
+        turns.markFinished(0);
+
+        assertEquals(1, turns.getCurrentPlayerIndex());
+        assertEquals(0, turns.getSixesInARow());
+    }
+
+    @Test
+    void lastPlayerStillPlayingCannotBeMarkedFinished() {
+        turns.markFinished(0);
+        turns.markFinished(1);
+
+        assertEquals(2, turns.getCurrentPlayerIndex());
+        assertThrows(IllegalStateException.class, () -> turns.markFinished(2));
+        assertEquals(1, turns.getPlayersStillPlaying());
+    }
+
+    @Test
+    void invalidFinishCallsAreRejected() {
+        turns.markFinished(2);
+
+        assertThrows(IllegalStateException.class, () -> turns.markFinished(2), "twice");
+        assertThrows(IllegalArgumentException.class, () -> turns.markFinished(3));
+        assertThrows(IllegalArgumentException.class, () -> turns.markFinished(-1));
+        assertThrows(IllegalArgumentException.class, () -> turns.isFinished(5));
     }
 
     @Test
