@@ -29,3 +29,6 @@ target/
 *.iml
 out/
 .vscode/
+.classpath
+.project
+/.settings
