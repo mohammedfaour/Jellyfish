@@ -1,1 +1,48 @@
 # Jellyfish
+
+Ludo with Software Engineering questions. Group Jellyfish, Software Engineering and Software QA course, University of Haifa.
+
+## Requirements
+
+- Java 17 or newer (JDK to build, JRE to run)
+- Maven 3.8+ (IntelliJ IDEA includes Maven)
+
+## Build and run
+
+```bash
+mvn clean package               # compiles, runs the JUnit tests, builds the JAR
+java -jar target/iteration1_Jellyfish.jar
+```
+
+In IntelliJ IDEA: **File → Open** the folder, wait for Maven to import, then run `Controller.Main`.
+To run the tests, right-click `src/test/java` → **Run 'All Tests'**.
+
+## Project structure (MVC)
+
+| Package | Contents |
+|---|---|
+| `Model` | Game data and rules: dice, board, squares, players, pieces, turns |
+| `View` | Swing screens; no game rules |
+| `Controller` | Connects views to the model; `Controller.Main` starts the game |
+
+Unit tests are in `src/test/java`, in the same package as the class they test.
+
+## Design patterns
+
+- **Factory**: `BoardFactory` builds the board for the chosen difficulty.
+- **Strategy**: `Dice` is the common interface for every kind of die (`RegularDie`; Boost and UltraBoost in Iteration 2).
+
+## Easy board reference
+
+The shared route has 52 squares, numbered clockwise from Red's Start square (index 0).
+
+| Colour | Start (#) | Arrow (→) |
+|---|---|---|
+| Red | 0 | 50 |
+| Green | 13 | 11 |
+| Yellow | 26 | 24 |
+| Blue | 39 | 37 |
+
+Four Protection squares (★) are placed at random on other route squares at the start of each game. Each colour has 6 home squares; the 6th is the finish.
+
+A piece's place can be written as its **progress**: steps since leaving the castle. Progress 0 is its Start square, 50 is its Arrow, 51–56 are its home path (56 = finish). `Board.getSquareAtProgress(color, progress)` returns the square for a progress value.
