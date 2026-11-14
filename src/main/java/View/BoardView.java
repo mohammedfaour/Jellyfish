@@ -3,6 +3,7 @@ package View;
 import Model.ArrowSquare;
 import Model.Board;
 import Model.HomeSquare;
+import Model.Piece;
 import Model.PlayerColor;
 import Model.Square;
 import Model.StartSquare;
@@ -17,31 +18,53 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Polygon;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
 
 /**
  * Draws the Easy board (FR-UI-04): the 52 route squares with their symbols
- * (FR-B-09), the four castles, the home paths and the centre goal, and the pieces
- * waiting in the castles of the players in the game.
+ * (FR-B-09), the four castles, the home paths and the centre goal, and every piece
+ * where it stands. Pieces the current player may move are highlighted, and clicking
+ * one of them is reported to the controller.
  * <p>
- * The view only draws. The board itself comes from the Model ({@link Board}); the
- * controller passes it in with {@link #setBoard(Board)}.
+ * The view only draws and reports clicks. The board and the pieces come from the
+ * Model; the controller passes them in and decides what a click does.
  */
 public class BoardView extends JPanel {
 
     private static final long serialVersionUID = 1L;
 
-    /** Pieces each player starts with in the castle. */
-    public static final int PIECES_PER_PLAYER = 4;
+    private static final Color HIGHLIGHT = new Color(255, 140, 0);
+    /** Places of the four pieces inside a castle, as (column, row) from the castle corner. */
+    private static final int[][] CASTLE_PLACES = {{2, 2}, {3, 2}, {2, 3}, {3, 3}};
 
     private transient Board board;
-    private final ArrayList<PlayerColor> activeColors = new ArrayList<>();
+    private transient List<Piece> pieces = List.of();
+    private transient List<Piece> highlighted = List.of();
+    private transient Consumer<Piece> pieceClickListener = piece -> { };
+    /** Where each piece was drawn last time, so a click can be matched to a piece. */
+    private final transient Map<Piece, Rectangle> pieceBounds = new HashMap<>();
 
     public BoardView() {
         setBackground(BoardColors.BOARD_BACKGROUND);
         setPreferredSize(new Dimension(600, 600));
+        addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                Piece piece = highlightedPieceAt(e.getX(), e.getY());
+                if (piece != null) {
+                    pieceClickListener.accept(piece);
+                }
+            }
+        });
     }
 
     /** Sets the board to draw and repaints. */
@@ -50,11 +73,21 @@ public class BoardView extends JPanel {
         repaint();
     }
 
-    /** Sets the colours of the players in the game; their pieces are drawn in the castles. */
-    public void setActiveColors(List<PlayerColor> colors) {
-        activeColors.clear();
-        activeColors.addAll(colors);
+    /** Sets all the pieces of the game; each is drawn where it stands. */
+    public void setPieces(List<Piece> pieces) {
+        this.pieces = List.copyOf(pieces);
         repaint();
+    }
+
+    /** Marks the pieces the current player may move (empty list: none). */
+    public void setHighlighted(List<Piece> movable) {
+        this.highlighted = List.copyOf(movable);
+        repaint();
+    }
+
+    /** @param listener called with the piece when the user clicks a highlighted piece */
+    public void setPieceClickListener(Consumer<Piece> listener) {
+        this.pieceClickListener = listener;
     }
 
     @Override
@@ -79,9 +112,7 @@ public class BoardView extends JPanel {
         for (int i = 0; i < board.getRouteLength(); i++) {
             drawRouteSquare(g, board.getRouteSquare(i), BoardLayout.routeCell(i), cell);
         }
-        for (PlayerColor color : activeColors) {
-            drawCastlePieces(g, color, cell);
-        }
+        drawPieces(g, cell);
         g.dispose();
     }
 
@@ -189,25 +220,74 @@ public class BoardView extends JPanel {
         g.drawString(symbol, x, y);
     }
 
-    /** Four pieces on the four places inside the castle. */
-    private static void drawCastlePieces(Graphics2D g, PlayerColor color, int cell) {
-        Point corner = BoardLayout.castleCorner(color);
-        int[][] places = {{2, 2}, {3, 2}, {2, 3}, {3, 3}};
-        for (int i = 0; i < PIECES_PER_PLAYER; i++) {
-            int x = (corner.x + places[i][0]) * cell;
-            int y = (corner.y + places[i][1]) * cell;
-            drawPiece(g, color, x, y, cell);
+    /**
+     * Draws every piece. Pieces that share a square are drawn smaller, side by side,
+     * so all of them stay visible and clickable.
+     */
+    private void drawPieces(Graphics2D g, int cell) {
+        pieceBounds.clear();
+        Map<Point, List<Piece>> byCell = new LinkedHashMap<>();
+        for (Piece piece : pieces) {
+            byCell.computeIfAbsent(cellOf(piece), p -> new ArrayList<>()).add(piece);
+        }
+        int offsetX = (getWidth() - cell * BoardLayout.GRID_SIZE) / 2;
+        int offsetY = (getHeight() - cell * BoardLayout.GRID_SIZE) / 2;
+        for (Map.Entry<Point, List<Piece>> entry : byCell.entrySet()) {
+            List<Piece> here = entry.getValue();
+            int columns = here.size() == 1 ? 1 : 2;
+            int size = cell / columns;
+            for (int i = 0; i < here.size(); i++) {
+                int x = entry.getKey().x * cell + (i % columns) * size;
+                int y = entry.getKey().y * cell + (i / columns % columns) * size;
+                Piece piece = here.get(i);
+                drawPiece(g, piece.getColor(), x, y, size, highlighted.contains(piece));
+                pieceBounds.put(piece, new Rectangle(x + offsetX, y + offsetY, size, size));
+            }
         }
     }
 
-    private static void drawPiece(Graphics2D g, PlayerColor color, int x, int y, int cell) {
-        int margin = Math.max(2, cell / 8);
-        int size = cell - 2 * margin;
+    /** @return the grid cell where the piece is drawn */
+    private Point cellOf(Piece piece) {
+        if (piece.isInCastle()) {
+            Point corner = BoardLayout.castleCorner(piece.getColor());
+            int[] place = CASTLE_PLACES[piece.getNumber()];
+            return new Point(corner.x + place[0], corner.y + place[1]);
+        }
+        Square square = piece.getSquare(board);
+        if (square instanceof HomeSquare home) {
+            return BoardLayout.homeCell(home.getColor(), home.getIndex());
+        }
+        return BoardLayout.routeCell(square.getIndex());
+    }
+
+    private static void drawPiece(Graphics2D g, PlayerColor color, int x, int y, int size,
+                                  boolean highlight) {
+        int margin = Math.max(2, size / 8);
+        int diameter = size - 2 * margin;
+        if (highlight) {
+            g.setColor(HIGHLIGHT);
+            g.fillOval(x, y, size, size);
+        }
         g.setColor(BoardColors.strong(color));
-        g.fillOval(x + margin, y + margin, size, size);
+        g.fillOval(x + margin, y + margin, diameter, diameter);
+        // A white dot in the middle keeps the piece visible on a square of its own colour.
+        int dot = diameter / 3;
+        g.setColor(Color.WHITE);
+        g.fillOval(x + (size - dot) / 2, y + (size - dot) / 2, dot, dot);
         g.setColor(Color.BLACK);
-        g.setStroke(new BasicStroke(2f));
-        g.drawOval(x + margin, y + margin, size, size);
+        g.setStroke(new BasicStroke(highlight ? 3f : 2f));
+        g.drawOval(x + margin, y + margin, diameter, diameter);
         g.setStroke(new BasicStroke(1f));
+    }
+
+    /** @return the highlighted piece at this mouse position, or null */
+    private Piece highlightedPieceAt(int x, int y) {
+        for (Piece piece : highlighted) {
+            Rectangle bounds = pieceBounds.get(piece);
+            if (bounds != null && bounds.contains(x, y)) {
+                return piece;
+            }
+        }
+        return null;
     }
 }
