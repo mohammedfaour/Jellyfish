@@ -4,7 +4,6 @@ import Model.Difficulty;
 import Model.PlayerColor;
 import View.SetupView;
 
-import javax.swing.JOptionPane;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -22,14 +21,23 @@ public class SetupController {
     /** Maximum length of a player name. */
     public static final int MAX_NAME_LENGTH = 15;
 
+    /** What happens when the input is valid: the game screen is opened. */
+    @FunctionalInterface
+    public interface GameStarter {
+        void start(Difficulty difficulty, List<String> names, List<PlayerColor> colors);
+    }
+
     private final SetupView view;
+    private final GameStarter gameStarter;
 
     /**
-     * @param view       the setup screen
-     * @param backToMenu what to do when "Back to Menu" is pressed
+     * @param view        the setup screen
+     * @param backToMenu  what to do when "Back to Menu" is pressed
+     * @param gameStarter what to do when "Start Game" is pressed and the input is valid
      */
-    public SetupController(SetupView view, Runnable backToMenu) {
+    public SetupController(SetupView view, Runnable backToMenu, GameStarter gameStarter) {
         this.view = view;
+        this.gameStarter = gameStarter;
         view.addBackListener(e -> backToMenu.run());
         view.addStartListener(e -> startGame());
     }
@@ -45,15 +53,7 @@ public class SetupController {
         }
         view.clearError();
 
-        // The board screen is the next Iteration 1 task; until then show what was chosen.
-        Difficulty difficulty = view.getDifficulty();
-        StringBuilder summary = new StringBuilder("Starting a " + difficulty + " game with:\n");
-        for (int i = 0; i < names.size(); i++) {
-            summary.append("  ").append(names.get(i))
-                   .append(" (").append(colors.get(i).getDisplayName()).append(")\n");
-        }
-        JOptionPane.showMessageDialog(view, summary.toString(), "New Game",
-                JOptionPane.INFORMATION_MESSAGE);
+        gameStarter.start(view.getDifficulty(), names, colors);
     }
 
     /**

@@ -1,5 +1,8 @@
 package Controller;
 
+import Model.Difficulty;
+import Model.PlayerColor;
+import View.GameView;
 import View.MainFrame;
 import View.MainMenuView;
 import View.SetupView;
@@ -7,6 +10,7 @@ import View.SetupView;
 import javax.swing.JOptionPane;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.util.List;
 
 /**
  * Application controller: creates the main window and the screens, and decides
@@ -18,17 +22,23 @@ public class AppController {
     public static final String MENU = "MENU";
     /** Name of the game setup screen inside {@link MainFrame}. */
     public static final String SETUP = "SETUP";
+    /** Name of the game screen inside {@link MainFrame}. */
+    public static final String GAME = "GAME";
 
     private final MainFrame frame = new MainFrame();
     private final MainMenuView menuView = new MainMenuView();
     private final SetupView setupView = new SetupView();
+    private final GameView gameView = new GameView();
+    private GameController gameController;
 
     /** Builds the window, wires the menu buttons and shows the main menu. */
     public void start() {
         frame.addScreen(MENU, menuView);
         frame.addScreen(SETUP, setupView);
+        frame.addScreen(GAME, gameView);
 
-        new SetupController(setupView, this::showMenu);
+        new SetupController(setupView, this::showMenu, this::showGame);
+        gameController = new GameController(gameView, this::showMenu);
 
         menuView.addNewGameListener(e -> showSetup());
         // Screens that are not built yet in iteration 1 show an information message.
@@ -55,6 +65,12 @@ public class AppController {
     private void showSetup() {
         setupView.reset();
         frame.showScreen(SETUP);
+    }
+
+    private void showGame(Difficulty difficulty, List<String> names, List<PlayerColor> colors) {
+        if (gameController.startGame(difficulty, names, colors)) {
+            frame.showScreen(GAME);
+        }
     }
 
     private void showNotReady(String screen) {
