@@ -2,6 +2,7 @@ package Controller;
 
 import View.MainFrame;
 import View.MainMenuView;
+import View.SetupView;
 
 import javax.swing.JOptionPane;
 import java.awt.event.WindowAdapter;
@@ -15,16 +16,22 @@ public class AppController {
 
     /** Name of the main menu screen inside {@link MainFrame}. */
     public static final String MENU = "MENU";
+    /** Name of the game setup screen inside {@link MainFrame}. */
+    public static final String SETUP = "SETUP";
 
     private final MainFrame frame = new MainFrame();
     private final MainMenuView menuView = new MainMenuView();
+    private final SetupView setupView = new SetupView();
 
     /** Builds the window, wires the menu buttons and shows the main menu. */
     public void start() {
         frame.addScreen(MENU, menuView);
+        frame.addScreen(SETUP, setupView);
 
+        new SetupController(setupView, this::showMenu);
+
+        menuView.addNewGameListener(e -> showSetup());
         // Screens that are not built yet in iteration 1 show an information message.
-        menuView.addNewGameListener(e -> showNotReady("New Game"));
         menuView.addHistoryListener(e -> showNotReady("Game History"));
         menuView.addQuestionsListener(e -> showNotReady("Question Manager"));
         menuView.addExitListener(e -> confirmExit());
@@ -37,8 +44,17 @@ public class AppController {
             }
         });
 
-        frame.showScreen(MENU);
+        showMenu();
         frame.setVisible(true);
+    }
+
+    private void showMenu() {
+        frame.showScreen(MENU);
+    }
+
+    private void showSetup() {
+        setupView.reset();
+        frame.showScreen(SETUP);
     }
 
     private void showNotReady(String screen) {
