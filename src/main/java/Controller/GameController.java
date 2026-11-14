@@ -22,10 +22,18 @@ import java.util.List;
  *   <li>a timer shows how long the game has been running.</li>
  * </ul>
  * The controller makes no rule decisions itself; it only shows what the Model returns.
+ * When the game is over it hands the finished game to the results screen.
  */
 public class GameController {
 
+    /** What happens when the game is over: the results screen is opened. */
+    @FunctionalInterface
+    public interface GameOverHandler {
+        void gameOver(Game game, int seconds);
+    }
+
     private final GameView view;
+    private final GameOverHandler gameOverHandler;
     private final Timer timer = new Timer(1000, e -> tick());
 
     private Game game;
@@ -33,10 +41,12 @@ public class GameController {
 
     /**
      * @param view       the game screen
-     * @param backToMenu what to do when the player leaves the game
+     * @param backToMenu      what to do when the player leaves the game
+     * @param gameOverHandler what to do when the game is over
      */
-    public GameController(GameView view, Runnable backToMenu) {
+    public GameController(GameView view, Runnable backToMenu, GameOverHandler gameOverHandler) {
         this.view = view;
+        this.gameOverHandler = gameOverHandler;
         view.addRollListener(e -> rollDice());
         view.setPieceClickListener(this::movePiece);
         view.addMenuListener(e -> {
@@ -88,11 +98,13 @@ public class GameController {
                 view.showMessage(name + " rolled a 6 but no piece can move. Roll again.");
                 break;
             case TURN_FORFEITED:
-                view.showMessage(name + " rolled three 6s in a row and loses the turn.");
+                view.showMessage(name + " rolled three 6s in a row and loses the turn. "
+                        + nextTurnText());
                 break;
             case TURN_PASSED:
             default:
-                view.showMessage(name + " rolled " + roll.value() + " - no piece can move.");
+                view.showMessage(name + " rolled " + roll.value() + " - no piece can move. "
+                        + nextTurnText());
                 break;
         }
         showTurn();
@@ -110,10 +122,7 @@ public class GameController {
         if (game.isOver()) {
             timer.stop();
             view.setRollEnabled(false);
-            view.showMessage(game.getWinner().getName() + " won the game!");
-            // The results screen (FR-UI-05) is the next task; until then show the winner.
-            JOptionPane.showMessageDialog(view, game.getWinner().getName() + " won the game!",
-                    "Game over", JOptionPane.INFORMATION_MESSAGE);
+            gameOverHandler.gameOver(game, seconds);
             return;
         }
 
@@ -123,13 +132,23 @@ public class GameController {
         if (result.capturedAny()) {
             message.append(" Captured ").append(result.captured().size()).append(" piece(s)!");
         }
-        if (result.finished()) {
+        if (game.getRanking().isRanked(mover)) {
+            message.append(" ").append(mover.getName()).append(" finished in place ")
+                   .append(game.getRanking().getRank(mover)).append("!");
+        } else if (result.finished()) {
             message.append(" A piece reached home!");
         }
         if (game.getCurrentPlayer() == mover) {
             message.append(" Rolled a 6 - roll again.");
+        } else {
+            message.append(" ").append(nextTurnText());
         }
         view.showMessage(message.toString());
+    }
+
+    /** @return e.g. "Now it is Amjad's turn." */
+    private String nextTurnText() {
+        return "Now it is " + game.getCurrentPlayer().getName() + "'s turn.";
     }
 
     private void showTurn() {
