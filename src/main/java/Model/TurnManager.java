@@ -8,6 +8,8 @@ package Model;
  *   <li>The {@value #MAX_SIXES_IN_A_ROW}rd {@value #BONUS_ROLL} in a row ends the turn at
  *       once, without a move.</li>
  *   <li>Any other roll ends the turn after the move, or at once if no piece can move.</li>
+ *   <li>A player who has finished all four pieces is skipped from then on
+ *       ({@link #markFinished}, SRS FR-M-12).</li>
  * </ul>
  * Created by {@link Game}, which calls {@link #afterRoll} and {@link #afterMove}.
  */
@@ -31,6 +33,8 @@ public class TurnManager {
     }
 
     private final int playerCount;
+    private final boolean[] finished;
+    private int finishedCount;
     private int currentPlayer;
     private int sixesInARow;
 
@@ -40,6 +44,46 @@ public class TurnManager {
             throw new IllegalArgumentException("playerCount must be 1 or more: " + playerCount);
         }
         this.playerCount = playerCount;
+        this.finished = new boolean[playerCount];
+    }
+
+    /**
+     * Takes a player who has finished all pieces out of the turn order (SRS FR-M-12).
+     * If it is that player's turn, the turn passes at once, even after a six.
+     *
+     * @param playerIndex index of the player, in setup order
+     * @throws IllegalArgumentException if the index is not a player
+     * @throws IllegalStateException    if the player was already marked, or is the last
+     *                                  player still playing (the game is over then)
+     */
+    void markFinished(int playerIndex) {
+        if (playerIndex < 0 || playerIndex >= playerCount) {
+            throw new IllegalArgumentException("no player " + playerIndex);
+        }
+        if (finished[playerIndex]) {
+            throw new IllegalStateException("player " + playerIndex + " already finished");
+        }
+        if (getPlayersStillPlaying() == 1) {
+            throw new IllegalStateException("the last player still playing cannot finish");
+        }
+        finished[playerIndex] = true;
+        finishedCount++;
+        if (playerIndex == currentPlayer) {
+            passTurn();
+        }
+    }
+
+    /** @return true if the player has finished and is skipped */
+    public boolean isFinished(int playerIndex) {
+        if (playerIndex < 0 || playerIndex >= playerCount) {
+            throw new IllegalArgumentException("no player " + playerIndex);
+        }
+        return finished[playerIndex];
+    }
+
+    /** @return number of players who still take turns */
+    public int getPlayersStillPlaying() {
+        return playerCount - finishedCount;
     }
 
     /** @return index of the player whose turn it is, in setup order */
@@ -91,8 +135,11 @@ public class TurnManager {
         return Outcome.TURN_PASSED;
     }
 
+    /** Gives the turn to the next player who has not finished. */
     private void passTurn() {
-        currentPlayer = (currentPlayer + 1) % playerCount;
+        do {
+            currentPlayer = (currentPlayer + 1) % playerCount;
+        } while (finished[currentPlayer]); // ends: markFinished keeps one player playing
         sixesInARow = 0;
     }
 }

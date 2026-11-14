@@ -73,4 +73,21 @@ class PlayerTest {
         assertThrows(IllegalArgumentException.class, () -> new Player("   ", PlayerColor.RED));
         assertThrows(IllegalArgumentException.class, () -> new Player("Dana", null));
     }
+
+    @Test
+    void finishedPieceCountGoesFromZeroToFour() {
+        Player player = new Player("Dana", PlayerColor.RED);
+        int finish = board.getFinishProgress(PlayerColor.RED);
+        assertEquals(0, player.getFinishedPieceCount(board));
+
+        player.getPieces().get(0).moveTo(finish);
+        player.getPieces().get(1).moveTo(finish - 1); // on the home path, not finished
+        assertEquals(1, player.getFinishedPieceCount(board));
+
+        for (Piece piece : player.getPieces()) {
+            piece.moveTo(finish);
+        }
+        assertEquals(4, player.getFinishedPieceCount(board));
+        assertThrows(IllegalArgumentException.class, () -> player.getFinishedPieceCount(null));
+    }
 }

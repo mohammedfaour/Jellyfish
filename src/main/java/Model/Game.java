@@ -13,10 +13,15 @@ import java.util.Random;
  * {@link #move(Piece)}. {@link #getPhase()} tells which of the two is expected next:
  * <pre>
  *   WAITING_FOR_ROLL --roll()--&gt; WAITING_FOR_MOVE --move()--&gt; WAITING_FOR_ROLL
- *         (no piece can move: stays WAITING_FOR_ROLL)       (a player won: GAME_OVER)
+ *         (no piece can move: stays WAITING_FOR_ROLL)  (one player left: GAME_OVER)
  * </pre>
- * The movement rules are in {@link MoveService} and the turn rules in {@link TurnManager}.
- * The game ends as soon as one player has all four pieces on the finish square.
+ * The movement rules are in {@link MoveService}, the capture rules in {@link CaptureRules}
+ * and the turn rules in {@link TurnManager}.
+ * <p>
+ * <b>Finishing (SRS FR-M-09..13).</b> A player whose four pieces are all on the finish
+ * square takes the next place in the {@link Ranking} and is skipped from then on. The game
+ * ends when only one player has not finished; that player takes the last place.
+ * With two players, the game therefore ends when the first player finishes.
  */
 public class Game {
 
@@ -26,7 +31,7 @@ public class Game {
         WAITING_FOR_ROLL,
         /** The current player must choose one of {@link #getLegalMoves()} to move. */
         WAITING_FOR_MOVE,
-        /** A player has won; no more rolls or moves. */
+        /** Only one player has not finished; the ranking is complete; no more rolls or moves. */
         GAME_OVER
     }
 
@@ -36,11 +41,11 @@ public class Game {
     private final Dice dice;
     private final MoveService moveService;
     private final TurnManager turnManager;
+    private final Ranking ranking;
 
     private Phase phase = Phase.WAITING_FOR_ROLL;
     private int lastRoll;
     private List<Piece> legalMoves = List.of();
-    private Player winner;
 
     /**
      * Starts a game with a regular die and a new random board.
@@ -75,6 +80,7 @@ public class Game {
         this.players = Collections.unmodifiableList(list);
         this.moveService = new MoveService(board, players);
         this.turnManager = new TurnManager(players.size());
+        this.ranking = new Ranking(players);
     }
 
     /**
@@ -101,7 +107,9 @@ public class Game {
     /**
      * Moves one of the current player's pieces by the last roll.
      * Afterwards, check {@link #getPhase()} and {@link #getCurrentPlayer()}: after a six the
-     * same player rolls again, otherwise the turn has passed.
+     * same player rolls again, otherwise the turn has passed. If the move finished the
+     * player's last piece, the player gets a place in {@link #getRanking()} and the turn
+     * passes even after a six; if only one player is left, the game is over.
      *
      * @param piece one of {@link #getLegalMoves()}
      * @return what happened, including captured pieces
@@ -117,13 +125,28 @@ public class Game {
         MoveResult result = moveService.apply(piece, lastRoll);
         legalMoves = List.of();
         if (mover.hasWon(board)) {
-            winner = mover;
-            phase = Phase.GAME_OVER;
+            playerFinished(mover);
         } else {
             turnManager.afterMove(lastRoll);
             phase = Phase.WAITING_FOR_ROLL;
         }
         return result;
+    }
+
+    /**
+     * Gives the player who has just finished all pieces the next place (FR-M-12),
+     * and ends the game if only one player is left, who takes the last place (FR-M-13).
+     */
+    private void playerFinished(Player player) {
+        ranking.recordFinish(player);
+        List<Player> stillPlaying = ranking.getPlayersStillPlaying();
+        if (stillPlaying.size() == 1) {
+            ranking.recordFinish(stillPlaying.get(0));
+            phase = Phase.GAME_OVER;
+        } else {
+            turnManager.markFinished(players.indexOf(player));
+            phase = Phase.WAITING_FOR_ROLL;
+        }
     }
 
     /** @return the setup this game was started with */
@@ -141,7 +164,10 @@ public class Game {
         return players;
     }
 
-    /** @return the player whose turn it is (the winner once the game is over) */
+    /**
+     * @return the player whose turn it is; once the game is over, the player who made the
+     *         last move
+     */
     public Player getCurrentPlayer() {
         return players.get(turnManager.getCurrentPlayerIndex());
     }
@@ -161,14 +187,25 @@ public class Game {
         return legalMoves;
     }
 
-    /** @return true once a player has won */
+    /** @return true once only one player has not finished (SRS FR-M-13) */
     public boolean isOver() {
         return phase == Phase.GAME_OVER;
     }
 
-    /** @return the player who won, or {@code null} while the game is running */
+    /**
+     * @return the player in first place, or {@code null} until a player has finished.
+     *         With three or four players the winner is known before the game is over.
+     */
     public Player getWinner() {
-        return winner;
+        return ranking.getFirstPlace();
+    }
+
+    /**
+     * @return the finishing order (SRS FR-M-12); complete once {@link #isOver()} is true.
+     *         The results screen reads {@link Ranking#getStandings()}.
+     */
+    public Ranking getRanking() {
+        return ranking;
     }
 
     private void requirePhase(Phase expected) {
