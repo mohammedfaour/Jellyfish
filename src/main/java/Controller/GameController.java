@@ -1,35 +1,34 @@
 package Controller;
 
-import Model.Board;
-import Model.BoardFactory;
-import Model.Dice;
-import Model.Difficulty;
-import Model.PlayerColor;
-import Model.RegularDie;
+import Model.Game;
+import Model.GameConfig;
+import Model.MoveResult;
+import Model.Piece;
+import Model.Player;
+import Model.RollResult;
 import View.GameView;
 
 import javax.swing.JOptionPane;
 import javax.swing.Timer;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Random;
 
 /**
- * Controller of the game screen. Creates the board for the chosen difficulty,
- * keeps whose turn it is, rolls the die and runs the game timer.
- * <p>
- * Moving pieces is the next Iteration 1 task; it needs the Model classes for
- * pieces and turns (Game, Player, Piece). Until then a roll only passes the turn.
+ * Controller of the game screen. It connects the game screen ({@link GameView}) to the
+ * game rules in the Model ({@link Game}):
+ * <ul>
+ *   <li>"Roll Dice" calls {@link Game#roll()} and highlights the pieces that may move;</li>
+ *   <li>clicking a highlighted piece calls {@link Game#move(Piece)} and redraws the board;</li>
+ *   <li>a timer shows how long the game has been running.</li>
+ * </ul>
+ * The controller makes no rule decisions itself; it only shows what the Model returns.
  */
 public class GameController {
 
     private final GameView view;
-    private final Dice die = new RegularDie();
     private final Timer timer = new Timer(1000, e -> tick());
 
-    private final List<String> names = new ArrayList<>();
-    private final List<PlayerColor> colors = new ArrayList<>();
-    private int currentPlayer;
+    private Game game;
     private int seconds;
 
     /**
@@ -39,6 +38,7 @@ public class GameController {
     public GameController(GameView view, Runnable backToMenu) {
         this.view = view;
         view.addRollListener(e -> rollDice());
+        view.setPieceClickListener(this::movePiece);
         view.addMenuListener(e -> {
             int answer = JOptionPane.showConfirmDialog(view, "Leave this game?", "Back to Menu",
                     JOptionPane.YES_NO_OPTION);
@@ -54,37 +54,95 @@ public class GameController {
      *
      * @return false if the board for this difficulty is not ready yet (Medium, Hard)
      */
-    public boolean startGame(Difficulty difficulty, List<String> playerNames,
-                             List<PlayerColor> playerColors) {
-        Board board;
+    public boolean startGame(GameConfig config) {
         try {
-            board = BoardFactory.createBoard(difficulty, new Random());
+            game = new Game(config);
         } catch (UnsupportedOperationException e) {
-            JOptionPane.showMessageDialog(view, difficulty + " board will be added in Iteration 2.\n"
-                    + "Please choose EASY.", "Not available yet", JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(view, config.getDifficulty()
+                    + " board will be added in Iteration 2.\nPlease choose EASY.",
+                    "Not available yet", JOptionPane.INFORMATION_MESSAGE);
             return false;
         }
-        names.clear();
-        names.addAll(playerNames);
-        colors.clear();
-        colors.addAll(playerColors);
-        currentPlayer = 0;
         seconds = 0;
-
-        view.showGame(board, colors);
-        showCurrentPlayer();
+        view.showGame(game.getBoard(), allPieces());
+        showTurn();
+        view.showMessage("Roll the dice. You need a 6 to bring a piece out.");
         timer.restart();
         return true;
     }
 
     private void rollDice() {
-        view.showDiceValue(die.roll());
-        currentPlayer = (currentPlayer + 1) % names.size();
-        showCurrentPlayer();
+        if (game == null || game.getPhase() != Game.Phase.WAITING_FOR_ROLL) {
+            return;
+        }
+        RollResult roll = game.roll();
+        view.showDiceValue(roll.value());
+        String name = roll.player().getName();
+        switch (roll.outcome()) {
+            case CHOOSE_PIECE:
+                view.setRollEnabled(false);
+                view.highlightPieces(roll.legalMoves());
+                view.showMessage(name + " rolled " + roll.value() + ". Click a highlighted piece.");
+                break;
+            case ROLL_AGAIN:
+                view.showMessage(name + " rolled a 6 but no piece can move. Roll again.");
+                break;
+            case TURN_FORFEITED:
+                view.showMessage(name + " rolled three 6s in a row and loses the turn.");
+                break;
+            case TURN_PASSED:
+            default:
+                view.showMessage(name + " rolled " + roll.value() + " - no piece can move.");
+                break;
+        }
+        showTurn();
     }
 
-    private void showCurrentPlayer() {
-        view.showCurrentPlayer(names.get(currentPlayer), colors.get(currentPlayer));
+    private void movePiece(Piece piece) {
+        if (game == null || game.getPhase() != Game.Phase.WAITING_FOR_MOVE) {
+            return;
+        }
+        Player mover = game.getCurrentPlayer();
+        MoveResult result = game.move(piece);
+        view.highlightPieces(List.of());
+        view.showPieces(allPieces());
+
+        if (game.isOver()) {
+            timer.stop();
+            view.setRollEnabled(false);
+            view.showMessage(game.getWinner().getName() + " won the game!");
+            // The results screen (FR-UI-05) is the next task; until then show the winner.
+            JOptionPane.showMessageDialog(view, game.getWinner().getName() + " won the game!",
+                    "Game over", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+
+        view.setRollEnabled(true);
+        showTurn();
+        StringBuilder message = new StringBuilder(mover.getName() + " moved.");
+        if (result.capturedAny()) {
+            message.append(" Captured ").append(result.captured().size()).append(" piece(s)!");
+        }
+        if (result.finished()) {
+            message.append(" A piece reached home!");
+        }
+        if (game.getCurrentPlayer() == mover) {
+            message.append(" Rolled a 6 - roll again.");
+        }
+        view.showMessage(message.toString());
+    }
+
+    private void showTurn() {
+        Player player = game.getCurrentPlayer();
+        view.showCurrentPlayer(player.getName(), player.getColor());
+    }
+
+    private List<Piece> allPieces() {
+        List<Piece> pieces = new ArrayList<>();
+        for (Player player : game.getPlayers()) {
+            pieces.addAll(player.getPieces());
+        }
+        return pieces;
     }
 
     private void tick() {
