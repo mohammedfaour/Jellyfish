@@ -1,0 +1,38 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+Ludo with Software Engineering quiz questions — a Java 17 / Swing desktop game built by Group Jellyfish for a University of Haifa SE & QA course. Work is planned in iterations against an SRS; Javadoc and commit messages cite requirement IDs (e.g. `FR-B-07`, `FR-UI-04`, `DC-03`). Keep citing them when implementing a requirement.
+
+## Commands
+
+Requires JDK 17+ and Maven 3.8+. There is no linter or formatter configured.
+
+```bash
+mvn clean package                              # compile, run all tests, build target/iteration1_Jellyfish.jar
+java -jar target/iteration1_Jellyfish.jar      # run the game (main class: Controller.Main)
+mvn test                                       # tests only
+mvn test -Dtest=BoardFactoryTest               # one test class
+mvn test -Dtest=BoardFactoryTest#sameSeedGivesTheSameBoard   # one test method
+```
+
+## Architecture
+
+MVC with capitalized package names `Model`, `View`, `Controller` (non-standard, but used everywhere — keep it). Views hold no game rules; controllers connect views to the model. `Controller.Main` is the entry point and starts Swing via `SwingUtilities.invokeLater`.
+
+**Board model (`Model`)** — the parts that need several files to understand:
+
+- `BoardFactory` (Factory pattern) is the only way to get a `Board`; the `Board` constructor is package-private. Only `EASY` is implemented; `MEDIUM`/`HARD` throw `UnsupportedOperationException` (Iteration 2).
+- A `Board` is immutable after creation. It holds a shared clockwise route (52 squares on Easy) and a 6-square home path per colour. **Piece positions are not stored on the board** — pieces are meant to own their position.
+- Positions are expressed as **progress**: steps since leaving the castle, the same scale for every colour. Progress 0 = the colour's Start square, `getStepsToArrow(color)` (50 on Easy) = its Arrow square, the next 6 values = its home path, `getFinishProgress(color)` (56) = finish. `Board.getSquareAtProgress(color, progress)` maps progress to a `Square`. Build movement on progress rather than raw route indexes.
+- `PlayerColor` declaration order (RED, GREEN, YELLOW, BLUE) is the clockwise order of the castles and is what `BoardFactory` uses to place Start squares (0, 13, 26, 39). Arrow squares sit 2 before each Start. Reordering the enum changes the board.
+- `Square` subclasses each define `getType()`, `isProtected()` (Start, Protection, Home protect; Regular, Arrow do not), and `getSymbol()` for the board view. `ArrowSquare.redirects(color)` is true only for its own colour. `SquareType` already contains `QUESTION` and `SURPRISE` for Iteration 2.
+- `Dice` is a Strategy interface; `RegularDie` is the only implementation. Boost and UltraBoost dice are planned as further `Dice` implementations.
+
+**Determinism:** anything random (`RegularDie`, `BoardFactory.createEasy`, `createBoard`) accepts a `java.util.Random`. Tests pass a seeded `Random` for repeatable results; follow the same pattern for new random behaviour.
+
+## Tests
+
+JUnit 5, in `src/test/java` under the same package as the class under test (so package-private members are reachable). Test method names are descriptive sentences in camelCase (e.g. `protectionSquaresNeverReplaceStartOrArrowSquares`).
