@@ -1,7 +1,6 @@
 package Controller;
 
-import Model.Difficulty;
-import Model.PlayerColor;
+import Model.GameConfig;
 import View.GameView;
 import View.MainFrame;
 import View.MainMenuView;
@@ -10,7 +9,6 @@ import View.SetupView;
 import javax.swing.JOptionPane;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
-import java.util.List;
 
 /**
  * Application controller: creates the main window and the screens, and decides
@@ -67,8 +65,8 @@ public class AppController {
         frame.showScreen(SETUP);
     }
 
-    private void showGame(Difficulty difficulty, List<String> names, List<PlayerColor> colors) {
-        if (gameController.startGame(difficulty, names, colors)) {
+    private void showGame(GameConfig config) {
+        if (gameController.startGame(config)) {
             frame.showScreen(GAME);
         }
     }

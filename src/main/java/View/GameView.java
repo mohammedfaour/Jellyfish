@@ -1,6 +1,7 @@
 package View;
 
 import Model.Board;
+import Model.Piece;
 import Model.PlayerColor;
 
 import javax.swing.BorderFactory;
@@ -17,10 +18,12 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.event.ActionListener;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * The game screen: the board in the middle and a side panel (FR-UI-03) with the
- * current player, the last dice value, the game time and the legend (FR-UI-07).
+ * current player, the last dice value, a message about what to do next, the game
+ * time and the legend (FR-UI-07).
  * <p>
  * The view only shows what the controller tells it to show.
  */
@@ -33,6 +36,7 @@ public class GameView extends JPanel {
     private final JLabel difficultyLabel = new JLabel(" ");
     private final JLabel currentPlayerLabel = new JLabel(" ");
     private final JLabel diceLabel = new JLabel("-", JLabel.CENTER);
+    private final JLabel messageLabel = new JLabel(" ");
     private final JLabel timerLabel = new JLabel("00:00");
     private final JButton rollButton = new JButton("Roll Dice");
     private final JButton menuButton = new JButton("Back to Menu");
@@ -56,6 +60,9 @@ public class GameView extends JPanel {
         currentPlayerLabel.setOpaque(true);
         currentPlayerLabel.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
         timerLabel.setFont(new Font("Arial", Font.PLAIN, 16));
+        messageLabel.setFont(new Font("Arial", Font.PLAIN, 14));
+        messageLabel.setPreferredSize(new Dimension(280, 40));
+        messageLabel.setMaximumSize(new Dimension(280, 40));
 
         diceLabel.setFont(new Font("Arial", Font.BOLD, 40));
         diceLabel.setOpaque(true);
@@ -79,7 +86,9 @@ public class GameView extends JPanel {
         addLeft(side, diceLabel);
         side.add(Box.createVerticalStrut(8));
         addLeft(side, rollButton);
-        side.add(Box.createVerticalStrut(12));
+        side.add(Box.createVerticalStrut(6));
+        addLeft(side, messageLabel);
+        side.add(Box.createVerticalStrut(6));
         addLeft(side, timerLabel);
         side.add(Box.createVerticalStrut(12));
         addLeft(side, new LegendPanel());
@@ -93,13 +102,38 @@ public class GameView extends JPanel {
         panel.add(component);
     }
 
-    /** Shows a new game: the board, the players' pieces in their castles, and the difficulty. */
-    public void showGame(Board board, List<PlayerColor> colors) {
+    /** Shows a new game: the board, all the pieces, and the difficulty. */
+    public void showGame(Board board, List<Piece> pieces) {
         boardView.setBoard(board);
-        boardView.setActiveColors(colors);
+        boardView.setPieces(pieces);
+        boardView.setHighlighted(List.of());
         difficultyLabel.setText("Difficulty: " + board.getDifficulty());
         diceLabel.setText("-");
+        messageLabel.setText(" ");
         timerLabel.setText("Time: 00:00");
+        setRollEnabled(true);
+    }
+
+    /** Redraws the pieces where they stand now. */
+    public void showPieces(List<Piece> pieces) {
+        boardView.setPieces(pieces);
+    }
+
+    /** Highlights the pieces the current player may move (empty list: none). */
+    public void highlightPieces(List<Piece> movable) {
+        boardView.setHighlighted(movable);
+    }
+
+    /** Shows a short message under the dice, e.g. what the player should do now. */
+    public void showMessage(String message) {
+        // HTML lets a long message wrap onto a second line; escape names like "<Bob>".
+        String text = message.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+        messageLabel.setText("<html>" + text + "</html>");
+    }
+
+    /** Turns the "Roll Dice" button on or off (off while the player must choose a piece). */
+    public void setRollEnabled(boolean enabled) {
+        rollButton.setEnabled(enabled);
     }
 
     /** Shows whose turn it is, in the player's colour. */
@@ -121,6 +155,11 @@ public class GameView extends JPanel {
     /** @param listener called when "Roll Dice" is pressed */
     public void addRollListener(ActionListener listener) {
         rollButton.addActionListener(listener);
+    }
+
+    /** @param listener called with the piece when a highlighted piece is clicked */
+    public void setPieceClickListener(Consumer<Piece> listener) {
+        boardView.setPieceClickListener(listener);
     }
 
     /** @param listener called when "Back to Menu" is pressed */
