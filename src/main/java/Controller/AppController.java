@@ -1,9 +1,11 @@
 package Controller;
 
+import Model.Game;
 import Model.GameConfig;
 import View.GameView;
 import View.MainFrame;
 import View.MainMenuView;
+import View.ResultsView;
 import View.SetupView;
 
 import javax.swing.JOptionPane;
@@ -22,21 +24,27 @@ public class AppController {
     public static final String SETUP = "SETUP";
     /** Name of the game screen inside {@link MainFrame}. */
     public static final String GAME = "GAME";
+    /** Name of the results screen inside {@link MainFrame}. */
+    public static final String RESULTS = "RESULTS";
 
     private final MainFrame frame = new MainFrame();
     private final MainMenuView menuView = new MainMenuView();
     private final SetupView setupView = new SetupView();
     private final GameView gameView = new GameView();
+    private final ResultsView resultsView = new ResultsView();
     private GameController gameController;
+    private ResultsController resultsController;
 
     /** Builds the window, wires the menu buttons and shows the main menu. */
     public void start() {
         frame.addScreen(MENU, menuView);
         frame.addScreen(SETUP, setupView);
         frame.addScreen(GAME, gameView);
+        frame.addScreen(RESULTS, resultsView);
 
         new SetupController(setupView, this::showMenu, this::showGame);
-        gameController = new GameController(gameView, this::showMenu);
+        resultsController = new ResultsController(resultsView, this::showSetup, this::showMenu);
+        gameController = new GameController(gameView, this::showMenu, this::showResults);
 
         menuView.addNewGameListener(e -> showSetup());
         // Screens that are not built yet in iteration 1 show an information message.
@@ -69,6 +77,12 @@ public class AppController {
         if (gameController.startGame(config)) {
             frame.showScreen(GAME);
         }
+    }
+
+    /** Opens the results screen when a game is over (FR-UI-05). */
+    private void showResults(Game game, int seconds) {
+        resultsController.showResults(game, seconds);
+        frame.showScreen(RESULTS);
     }
 
     private void showNotReady(String screen) {
