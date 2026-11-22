@@ -1,8 +1,11 @@
 package View;
 
-import Model.Board;
+import Model.Game;
+import Model.GameListener;
+import Model.MoveResult;
 import Model.Piece;
-import Model.PlayerColor;
+import Model.Player;
+import Model.RollResult;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -25,9 +28,13 @@ import java.util.function.Consumer;
  * current player, the last dice value, a message about what to do next, the game
  * time and the legend (FR-UI-07).
  * <p>
- * The view only shows what the controller tells it to show.
+ * <b>Observer pattern.</b> The game screen observes the {@link Game}: {@link #watch(Game)}
+ * registers the side panel (this class) and the board ({@link BoardView}) as
+ * {@link GameListener}s. After every roll and move the game tells them, and each one
+ * updates itself from the game. The controller only passes the user's actions to the
+ * game and never updates the screen itself.
  */
-public class GameView extends JPanel {
+public class GameView extends JPanel implements GameListener {
 
     private static final long serialVersionUID = 1L;
     private static final Color BACKGROUND = new Color(245, 247, 250);
@@ -102,49 +109,103 @@ public class GameView extends JPanel {
         panel.add(component);
     }
 
-    /** Shows a new game: the board, all the pieces, and the difficulty. */
-    public void showGame(Board board, List<Piece> pieces) {
-        boardView.setBoard(board);
-        boardView.setPieces(pieces);
-        boardView.setHighlighted(List.of());
-        difficultyLabel.setText("Difficulty: " + board.getDifficulty());
+    /**
+     * Shows a new game and starts observing it: the side panel and the board register
+     * with the game as listeners.
+     */
+    public void watch(Game game) {
+        boardView.showGame(game);
+        difficultyLabel.setText("Difficulty: " + game.getBoard().getDifficulty());
         diceLabel.setText("-");
-        messageLabel.setText(" ");
         timerLabel.setText("Time: 00:00");
-        setRollEnabled(true);
+        rollButton.setEnabled(true);
+        showCurrentPlayer(game.getCurrentPlayer());
+        showMessage("Roll the dice. You need a 6 to bring a piece out.");
+        game.addListener(this);
+        game.addListener(boardView);
     }
 
-    /** Redraws the pieces where they stand now. */
-    public void showPieces(List<Piece> pieces) {
-        boardView.setPieces(pieces);
+    /** Stops observing the game, e.g. when the players leave it. */
+    public void stopWatching(Game game) {
+        game.removeListener(this);
+        game.removeListener(boardView);
     }
 
-    /** Highlights the pieces the current player may move (empty list: none). */
-    public void highlightPieces(List<Piece> movable) {
-        boardView.setHighlighted(movable);
+    /** Observer: show the roll, whose turn it is, and what to do next. */
+    @Override
+    public void diceRolled(Game game, RollResult roll) {
+        diceLabel.setText(String.valueOf(roll.value()));
+        String name = roll.player().getName();
+        switch (roll.outcome()) {
+            case CHOOSE_PIECE:
+                showMessage(name + " rolled " + roll.value() + ". Click a highlighted piece.");
+                break;
+            case ROLL_AGAIN:
+                showMessage(name + " rolled a 6 but no piece can move. Roll again.");
+                break;
+            case TURN_FORFEITED:
+                showMessage(name + " rolled three 6s in a row and loses the turn. "
+                        + nextTurnText(game));
+                break;
+            case TURN_PASSED:
+            default:
+                showMessage(name + " rolled " + roll.value() + " - no piece can move. "
+                        + nextTurnText(game));
+                break;
+        }
+        // While a piece must be chosen, the only allowed action is a click on the board.
+        rollButton.setEnabled(game.getPhase() == Game.Phase.WAITING_FOR_ROLL);
+        showCurrentPlayer(game.getCurrentPlayer());
+    }
+
+    /** Observer: describe the move and show whose turn it is now. */
+    @Override
+    public void pieceMoved(Game game, Player mover, MoveResult result) {
+        StringBuilder message = new StringBuilder(mover.getName() + " moved.");
+        if (result.capturedAny()) {
+            message.append(" Captured ").append(result.captured().size()).append(" piece(s)!");
+        }
+        if (game.getRanking().isRanked(mover)) {
+            message.append(" ").append(mover.getName()).append(" finished in place ")
+                   .append(game.getRanking().getRank(mover)).append("!");
+        } else if (result.finished()) {
+            message.append(" A piece reached home!");
+        }
+        if (!game.isOver()) {
+            if (game.getCurrentPlayer() == mover) {
+                message.append(" Rolled a 6 - roll again.");
+            } else {
+                message.append(" ").append(nextTurnText(game));
+            }
+        }
+        showMessage(message.toString());
+        rollButton.setEnabled(game.getPhase() == Game.Phase.WAITING_FOR_ROLL);
+        showCurrentPlayer(game.getCurrentPlayer());
+    }
+
+    /** Observer: no more rolls once the game is over. */
+    @Override
+    public void gameOver(Game game) {
+        rollButton.setEnabled(false);
+        showMessage(game.getWinner().getName() + " won the game!");
+    }
+
+    /** @return e.g. "Now it is Amjad's turn." */
+    private static String nextTurnText(Game game) {
+        return "Now it is " + game.getCurrentPlayer().getName() + "'s turn.";
     }
 
     /** Shows a short message under the dice, e.g. what the player should do now. */
-    public void showMessage(String message) {
+    private void showMessage(String message) {
         // HTML lets a long message wrap onto a second line; escape names like "<Bob>".
         String text = message.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
         messageLabel.setText("<html>" + text + "</html>");
     }
 
-    /** Turns the "Roll Dice" button on or off (off while the player must choose a piece). */
-    public void setRollEnabled(boolean enabled) {
-        rollButton.setEnabled(enabled);
-    }
-
     /** Shows whose turn it is, in the player's colour. */
-    public void showCurrentPlayer(String name, PlayerColor color) {
-        currentPlayerLabel.setText(name + " (" + color.getDisplayName() + ")");
-        currentPlayerLabel.setBackground(BoardColors.light(color));
-    }
-
-    /** Shows the value of the last dice roll. */
-    public void showDiceValue(int value) {
-        diceLabel.setText(String.valueOf(value));
+    private void showCurrentPlayer(Player player) {
+        currentPlayerLabel.setText(player.getName() + " (" + player.getColor().getDisplayName() + ")");
+        currentPlayerLabel.setBackground(BoardColors.light(player.getColor()));
     }
 
     /** Shows the game time, e.g. 75 seconds as "01:15". */
