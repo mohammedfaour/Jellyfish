@@ -22,6 +22,10 @@ import java.util.Random;
  * square takes the next place in the {@link Ranking} and is skipped from then on. The game
  * ends when only one player has not finished; that player takes the last place.
  * With two players, the game therefore ends when the first player finishes.
+ * <p>
+ * <b>Observer pattern.</b> The game is the subject: views and controllers register as
+ * {@link GameListener}s and are told after every roll and move, and when the game is
+ * over. The game does not depend on any View class.
  */
 public class Game {
 
@@ -42,6 +46,8 @@ public class Game {
     private final MoveService moveService;
     private final TurnManager turnManager;
     private final Ranking ranking;
+
+    private final List<GameListener> listeners = new ArrayList<>();
 
     private Phase phase = Phase.WAITING_FOR_ROLL;
     private int lastRoll;
@@ -101,7 +107,11 @@ public class Game {
         } else {
             legalMoves = List.of();
         }
-        return new RollResult(roller, lastRoll, legalMoves, outcome);
+        RollResult result = new RollResult(roller, lastRoll, legalMoves, outcome);
+        for (GameListener listener : List.copyOf(listeners)) {
+            listener.diceRolled(this, result);
+        }
+        return result;
     }
 
     /**
@@ -130,7 +140,39 @@ public class Game {
             turnManager.afterMove(lastRoll);
             phase = Phase.WAITING_FOR_ROLL;
         }
+        for (GameListener listener : List.copyOf(listeners)) {
+            listener.pieceMoved(this, mover, result);
+        }
+        if (phase == Phase.GAME_OVER) {
+            for (GameListener listener : List.copyOf(listeners)) {
+                listener.gameOver(this);
+            }
+        }
         return result;
+    }
+
+    /**
+     * Registers an observer that is told about every roll and move and about the end of
+     * the game. Adding the same listener twice has no effect.
+     *
+     * @param listener the observer to add
+     */
+    public void addListener(GameListener listener) {
+        if (listener == null) {
+            throw new IllegalArgumentException("listener must not be null");
+        }
+        if (!listeners.contains(listener)) {
+            listeners.add(listener);
+        }
+    }
+
+    /**
+     * Stops telling this observer about the game, e.g. when the player leaves the game.
+     *
+     * @param listener the observer to remove
+     */
+    public void removeListener(GameListener listener) {
+        listeners.remove(listener);
     }
 
     /**
