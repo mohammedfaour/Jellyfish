@@ -1,0 +1,43 @@
+package Model;
+
+/**
+ * Observer of a {@link Game} (Observer design pattern, Practice 5).
+ * <p>
+ * The game is the <b>subject</b>: it keeps a list of listeners and tells each of them
+ * when something happens. Listeners, such as the views of the game screen, register
+ * with {@link Game#addListener(GameListener)} and update themselves from the game they
+ * receive. The game does not know what the listeners are or how they show the change,
+ * so new screens can follow the game without any change to the Model.
+ * <p>
+ * All methods have empty default bodies, so a listener overrides only the events it
+ * needs.
+ */
+public interface GameListener {
+
+    /**
+     * Called after the current player rolled.
+     *
+     * @param game the game that changed
+     * @param roll the value, the pieces that may move, and what happens next
+     */
+    default void diceRolled(Game game, RollResult roll) {
+    }
+
+    /**
+     * Called after a piece moved, including captures and a piece reaching the finish.
+     *
+     * @param game   the game that changed
+     * @param mover  the player who moved
+     * @param result what happened in the move
+     */
+    default void pieceMoved(Game game, Player mover, MoveResult result) {
+    }
+
+    /**
+     * Called once, when the ranking is complete and the game is over (FR-M-13).
+     *
+     * @param game the finished game
+     */
+    default void gameOver(Game game) {
+    }
+}
