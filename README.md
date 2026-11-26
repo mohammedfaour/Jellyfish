@@ -30,7 +30,9 @@ Unit tests are in `src/test/java`, in the same package as the class they test.
 ## Design patterns
 
 - **Factory**: `BoardFactory` builds the board for the chosen difficulty.
-- **Strategy**: `Dice` is the common interface for every kind of die (`RegularDie`; Boost and UltraBoost in Iteration 2).
+- **Factory Method**: `DiceFactory` declares `createMultiplierDie()`, and `EasyDiceFactory`, `MediumDiceFactory` and `HardDiceFactory` decide which die is rolled with the regular die: none, `BoostDie` (1–3) or `UltraBoostDie` (1–6). `Game` gets its `DiceSet` from the factory of its level.
+- **Strategy**: `Dice` is the common interface for every kind of die (`RegularDie`, `BoostDie`, `UltraBoostDie`, all built on `UniformDie`).
+- **Observer**: `Game` tells its `GameListener`s about every roll and move and about the end of the game; the game screen and its controller are listeners.
 
 ## Game rules in the model
 
