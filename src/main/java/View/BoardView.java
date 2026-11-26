@@ -2,9 +2,14 @@ package View;
 
 import Model.ArrowSquare;
 import Model.Board;
+import Model.Game;
+import Model.GameListener;
 import Model.HomeSquare;
+import Model.MoveResult;
 import Model.Piece;
+import Model.Player;
 import Model.PlayerColor;
+import Model.RollResult;
 import Model.Square;
 import Model.StartSquare;
 
@@ -35,10 +40,13 @@ import java.util.function.Consumer;
  * where it stands. Pieces the current player may move are highlighted, and clicking
  * one of them is reported to the controller.
  * <p>
- * The view only draws and reports clicks. The board and the pieces come from the
- * Model; the controller passes them in and decides what a click does.
+ * The view only draws and reports clicks; the controller decides what a click does.
+ * <p>
+ * <b>Observer pattern.</b> The board view is an observer ({@link GameListener}) of the
+ * {@link Game}: after a roll it highlights the pieces the game says may move, and after
+ * a move it redraws the pieces where the game put them.
  */
-public class BoardView extends JPanel {
+public class BoardView extends JPanel implements GameListener {
 
     private static final long serialVersionUID = 1L;
 
@@ -67,20 +75,8 @@ public class BoardView extends JPanel {
         });
     }
 
-    /** Sets the board to draw and repaints. */
-    public void setBoard(Board board) {
-        this.board = board;
-        repaint();
-    }
-
-    /** Sets all the pieces of the game; each is drawn where it stands. */
-    public void setPieces(List<Piece> pieces) {
-        this.pieces = List.copyOf(pieces);
-        repaint();
-    }
-
     /** Marks the pieces the current player may move (empty list: none). */
-    public void setHighlighted(List<Piece> movable) {
+    private void setHighlighted(List<Piece> movable) {
         this.highlighted = List.copyOf(movable);
         repaint();
     }
@@ -88,6 +84,35 @@ public class BoardView extends JPanel {
     /** @param listener called with the piece when the user clicks a highlighted piece */
     public void setPieceClickListener(Consumer<Piece> listener) {
         this.pieceClickListener = listener;
+    }
+
+    /** Shows a new game: its board and all its pieces, nothing highlighted. */
+    public void showGame(Game game) {
+        List<Piece> all = new ArrayList<>();
+        for (Player player : game.getPlayers()) {
+            all.addAll(player.getPieces());
+        }
+        board = game.getBoard();
+        pieces = List.copyOf(all);
+        setHighlighted(List.of());
+    }
+
+    /** Observer: highlight the pieces the current player may move now. */
+    @Override
+    public void diceRolled(Game game, RollResult roll) {
+        setHighlighted(game.getLegalMoves());
+    }
+
+    /** Observer: the pieces know their new places, so drawing again is enough. */
+    @Override
+    public void pieceMoved(Game game, Player mover, MoveResult result) {
+        setHighlighted(List.of());
+    }
+
+    /** Observer: nothing can move any more. */
+    @Override
+    public void gameOver(Game game) {
+        setHighlighted(List.of());
     }
 
     @Override
