@@ -32,6 +32,18 @@ Unit tests are in `src/test/java`, in the same package as the class they test.
 - **Factory**: `BoardFactory` builds the board for the chosen difficulty.
 - **Strategy**: `Dice` is the common interface for every kind of die (`RegularDie`; Boost and UltraBoost in Iteration 2).
 
+## Game history
+
+Every finished game is added to `game_history.csv`, next to the runnable JAR (or in the working folder when the game runs from the IDE). The file follows the course template exactly:
+
+```
+gameID,difficulty,timestamp(DD/MM/YYYY; HH:MM:SS),1st_place_name,2nd_place_name,3rd_place_name,4rd_place_name,game_duration(HH:MM:SS)
+```
+
+- `GameHistory` adds rows at the end and never rewrites earlier ones. A file with a different header is left unchanged and the player is told.
+- `HistoryRecorder` observes a game: its first roll starts the play time, and the end of the game saves the row. A game the players leave is not saved.
+- With 2 or 3 players the unused place columns stay empty.
+
 ## Game rules in the model
 
 - `MoveService`: leaving the castle on a 6, moving along the route and the home path, exact finish.

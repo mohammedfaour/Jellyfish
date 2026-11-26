@@ -2,6 +2,7 @@ package Controller;
 
 import Model.Game;
 import Model.GameConfig;
+import Model.GameHistory;
 import View.GameView;
 import View.MainFrame;
 import View.MainMenuView;
@@ -32,6 +33,8 @@ public class AppController {
     private final SetupView setupView = new SetupView();
     private final GameView gameView = new GameView();
     private final ResultsView resultsView = new ResultsView();
+    /** Finished games, saved next to the runnable JAR (FR-H-01); read by the history screen. */
+    private final GameHistory history = new GameHistory(GameHistory.defaultFile());
     private GameController gameController;
     private ResultsController resultsController;
 
@@ -44,7 +47,7 @@ public class AppController {
 
         new SetupController(setupView, this::showMenu, this::showGame);
         resultsController = new ResultsController(resultsView, this::showSetup, this::showMenu);
-        gameController = new GameController(gameView, this::showMenu, this::showResults);
+        gameController = new GameController(gameView, history, this::showMenu, this::showResults);
 
         menuView.addNewGameListener(e -> showSetup());
         // Screens that are not built yet in iteration 1 show an information message.
