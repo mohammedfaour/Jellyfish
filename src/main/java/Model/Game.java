@@ -28,6 +28,14 @@ import java.util.Random;
  * the step die; the multiplier die of Medium and Hard turns it into
  * regular &times; (N &minus; 1) steps through the movement rules (FR-G-11).
  * <p>
+ * <b>Movement (Strategy pattern).</b> The game chooses its {@link MovementStrategy} from its
+ * dice when it starts ({@link MovementStrategy#forDice}) and gives it to the
+ * {@link MoveService}, which uses it for every ordinary move: {@link RegularMovement} on
+ * Easy, {@link MultiplierMovement} on Medium and Hard.
+ * <p>
+ * <b>Question effects (FR-Q-06..09).</b> After a primary move lands on a Question square and
+ * the question is answered, the question flow calls {@link #applyQuestionEffect}.
+ * <p>
  * <b>Observer pattern.</b> The game is the subject: views and controllers register as
  * {@link GameListener}s and are told after every roll and move, and when the game is
  * over. The game does not depend on any View class.
@@ -49,6 +57,7 @@ public class Game {
     private final List<Player> players;
     private final DiceSet dice;
     private final MoveService moveService;
+    private final QuestionEffect questionEffect;
     private final TurnManager turnManager;
     private final Ranking ranking;
 
@@ -56,6 +65,7 @@ public class Game {
 
     private Phase phase = Phase.WAITING_FOR_ROLL;
     private int lastRoll;
+    private DiceRoll lastDiceRoll;
     private List<Piece> legalMoves = List.of();
 
     /**
@@ -103,7 +113,9 @@ public class Game {
             list.add(new Player(config.getPlayerNames().get(i), config.getPlayerColors().get(i)));
         }
         this.players = Collections.unmodifiableList(list);
-        this.moveService = new MoveService(board, players);
+        this.moveService = new MoveService(board, players, MovementStrategy.forDice(dice));
+        this.questionEffect = new QuestionEffect(board, moveService.getDoubleBlockRules(),
+                moveService.getCaptureRules());
         this.turnManager = new TurnManager(players.size());
         this.ranking = new Ranking(players);
     }
@@ -117,16 +129,19 @@ public class Game {
     }
 
     /**
-     * Rolls the die for the current player.
+     * Rolls the dice for the current player: the regular die and, on Medium and Hard, the
+     * multiplier die. The six rules use the regular die only (FR-G-12, FR-G-14).
      *
-     * @return the value, the pieces that may move, and what happens next
+     * @return the values, the pieces that may move, and what happens next
      * @throws IllegalStateException if the game is not waiting for a roll
      */
     public RollResult roll() {
         requirePhase(Phase.WAITING_FOR_ROLL);
         Player roller = getCurrentPlayer();
         lastRoll = dice.getStepDie().roll();
-        List<Piece> movable = moveService.legalMoves(roller, lastRoll);
+        int multiplier = dice.getMultiplierDie().map(Dice::roll).orElse(DiceRoll.NO_MULTIPLIER);
+        lastDiceRoll = new DiceRoll(lastRoll, multiplier);
+        List<Piece> movable = moveService.legalMoves(roller, lastDiceRoll);
         TurnManager.Outcome outcome = turnManager.afterRoll(lastRoll, !movable.isEmpty());
         if (outcome == TurnManager.Outcome.CHOOSE_PIECE) {
             legalMoves = List.copyOf(movable);
@@ -134,7 +149,7 @@ public class Game {
         } else {
             legalMoves = List.of();
         }
-        RollResult result = new RollResult(roller, lastRoll, legalMoves, outcome);
+        RollResult result = new RollResult(roller, lastRoll, legalMoves, outcome, multiplier);
         for (GameListener listener : List.copyOf(listeners)) {
             listener.diceRolled(this, result);
         }
@@ -159,7 +174,7 @@ public class Game {
             throw new IllegalArgumentException(piece + " cannot move now");
         }
         Player mover = getCurrentPlayer();
-        MoveResult result = moveService.apply(piece, lastRoll);
+        MoveResult result = moveService.apply(piece, lastDiceRoll);
         legalMoves = List.of();
         if (mover.hasWon(board)) {
             playerFinished(mover);
@@ -200,6 +215,62 @@ public class Game {
      */
     public void removeListener(GameListener listener) {
         listeners.remove(listener);
+    }
+
+    /**
+     * Applies the effect of an answered question to the piece that landed on the Question
+     * square (FR-Q-06..09): forward 1/2/3 steps for a correct Easy/Medium/Hard answer, back
+     * as many for a wrong one, stopping at the owner's Start square and before a Double
+     * Block, with no move past the finish and a possible capture where it lands.
+     * <p>
+     * <b>Integration (question flow, FR-Q-03..05).</b> Call it after {@link #move(Piece)}
+     * reported that the piece landed on a {@link QuestionSquare} and the player answered,
+     * and before the next {@link #roll()}. Pass the square's level
+     * ({@link QuestionSquare#getLevel()}). The effect is a secondary move: it never starts a
+     * new Question or Surprise event (FR-Q-09) and does not change whose turn it is. Turn
+     * order and who may answer (FR-G-15) stay with the question flow.
+     * <p>
+     * Listeners are told through {@link GameListener#questionEffectApplied}; if the move
+     * finishes the owner's last piece the ranking is updated as after a normal move.
+     *
+     * @param piece   the piece standing on the Question square
+     * @param level   the level of the question that was answered
+     * @param correct true if the answer was correct
+     * @return what the effect did
+     * @throws IllegalStateException    if the game is not waiting for a roll (a move is
+     *                                  pending or the game is over)
+     * @throws IllegalArgumentException if piece or level is null, the piece is not in this
+     *                                  game, or it is in its castle or finished
+     */
+    public QuestionEffectResult applyQuestionEffect(Piece piece, QuestionLevel level,
+                                                    boolean correct) {
+        requirePhase(Phase.WAITING_FOR_ROLL);
+        Player owner = ownerOf(piece);
+        QuestionEffectResult result = questionEffect.apply(piece, level, correct);
+        if (owner.hasWon(board) && !ranking.isRanked(owner)) {
+            playerFinished(owner);
+        }
+        for (GameListener listener : List.copyOf(listeners)) {
+            listener.questionEffectApplied(this, result);
+        }
+        if (phase == Phase.GAME_OVER) {
+            for (GameListener listener : List.copyOf(listeners)) {
+                listener.gameOver(this);
+            }
+        }
+        return result;
+    }
+
+    private Player ownerOf(Piece piece) {
+        if (piece == null) {
+            throw new IllegalArgumentException("piece must not be null");
+        }
+        for (Player player : players) {
+            if (player.getPieces().contains(piece)) {
+                return player;
+            }
+        }
+        throw new IllegalArgumentException(piece + " is not in this game");
     }
 
     /**
@@ -254,9 +325,41 @@ public class Game {
         return phase;
     }
 
-    /** @return the most recent roll, or 0 before the first roll */
+    /** @return the most recent roll of the regular die, or 0 before the first roll */
     public int getLastRoll() {
         return lastRoll;
+    }
+
+    /**
+     * @return the most recent roll of the regular and multiplier dice, or {@code null}
+     *         before the first roll
+     */
+    public DiceRoll getLastDiceRoll() {
+        return lastDiceRoll;
+    }
+
+    /** @return the strategy this game uses to turn a roll into steps (FR-G-10, FR-G-11) */
+    public MovementStrategy getMovementStrategy() {
+        return moveService.getMovementStrategy();
+    }
+
+    /** @return the Double Blocks on the board now, for the board view (FR-M-06, FR-UI-07) */
+    public List<DoubleBlock> getDoubleBlocks() {
+        return moveService.getDoubleBlockRules().getBlocks();
+    }
+
+    /**
+     * @param piece a piece on the board
+     * @return how many steps the last roll gives this piece, before the movement rules are
+     *         checked (the side panel can show regular &times; (N &minus; 1), FR-G-11)
+     * @throws IllegalStateException    if nothing has been rolled yet
+     * @throws IllegalArgumentException if the piece is null or still in its castle
+     */
+    public int stepsFor(Piece piece) {
+        if (lastDiceRoll == null) {
+            throw new IllegalStateException("no roll yet");
+        }
+        return moveService.stepsFor(piece, lastDiceRoll);
     }
 
     /** @return the pieces the current player may move now; empty unless waiting for a move */
