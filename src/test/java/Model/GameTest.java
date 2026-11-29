@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -174,6 +176,35 @@ class GameTest {
 
         int value = game.roll().value();
         assertTrue(value >= 1 && value <= 6);
+    }
+
+    @Test
+    void easyGameGetsTheDiceOfItsLevelFromTheFactory() {
+        Game game = new Game(TWO_PLAYERS);
+
+        assertInstanceOf(RegularDie.class, game.getDice().getStepDie());
+        assertFalse(game.getDice().hasMultiplierDie(), "Easy rolls the regular die only");
+    }
+
+    @Test
+    void everyRollUsesTheStepDie() {
+        DiceSet dice = new DiceSet(new ScriptedDie(4, 2), new ScriptedDie(3, 3));
+        Game game = new Game(TWO_PLAYERS, dice, new Random(2026));
+
+        assertEquals(4, game.roll().value());
+        assertEquals(2, game.roll().value());
+        assertSame(dice, game.getDice());
+    }
+
+    @Test
+    void missingArgumentsAreRejected() {
+        assertThrows(IllegalArgumentException.class, () -> new Game(null));
+        assertThrows(IllegalArgumentException.class,
+                () -> new Game(TWO_PLAYERS, (Dice) null, new Random(1)));
+        assertThrows(IllegalArgumentException.class,
+                () -> new Game(TWO_PLAYERS, (DiceSet) null, new Random(1)));
+        assertThrows(IllegalArgumentException.class,
+                () -> new Game(TWO_PLAYERS, new RegularDie(), null));
     }
 
     @Test

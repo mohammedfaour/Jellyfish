@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * One game of Ludo: the board, the players and their pieces, the die, and whose turn it
+ * One game of Ludo: the board, the players and their pieces, the dice, and whose turn it
  * is. This is the object the controller talks to.
  * <p>
  * A turn is a loop of {@link #roll()} and, when the roll lets a piece move,
@@ -22,6 +22,11 @@ import java.util.Random;
  * square takes the next place in the {@link Ranking} and is skipped from then on. The game
  * ends when only one player has not finished; that player takes the last place.
  * With two players, the game therefore ends when the first player finishes.
+ * <p>
+ * <b>Dice (Factory Method pattern).</b> The game gets its {@link DiceSet} from the
+ * {@link DiceFactory} of its level (FR-G-06) and never names a die class. Every roll uses
+ * the step die; the multiplier die of Medium and Hard turns it into
+ * regular &times; (N &minus; 1) steps through the movement rules (FR-G-11).
  * <p>
  * <b>Observer pattern.</b> The game is the subject: views and controllers register as
  * {@link GameListener}s and are told after every roll and move, and when the game is
@@ -42,7 +47,7 @@ public class Game {
     private final GameConfig config;
     private final Board board;
     private final List<Player> players;
-    private final Dice dice;
+    private final DiceSet dice;
     private final MoveService moveService;
     private final TurnManager turnManager;
     private final Ranking ranking;
@@ -54,25 +59,39 @@ public class Game {
     private List<Piece> legalMoves = List.of();
 
     /**
-     * Starts a game with a regular die and a new random board.
+     * Starts a game with the dice of its level and a new random board.
      *
      * @param config the setup chosen by the players
      * @throws UnsupportedOperationException if the board for the difficulty is not built yet
      */
     public Game(GameConfig config) {
-        this(config, new RegularDie(), new Random());
+        this(config, diceOfLevel(config), new Random());
+    }
+
+    /**
+     * Starts a game whose only die is the given step die. Tests use it with a scripted
+     * die to play an exact sequence of rolls.
+     *
+     * @param config  the setup chosen by the players
+     * @param stepDie the die to roll for the number of steps
+     * @param random  random source for the board's random squares; pass a seeded
+     *                {@code Random} in tests to get the same board every time
+     * @throws UnsupportedOperationException if the board for the difficulty is not built yet
+     */
+    public Game(GameConfig config, Dice stepDie, Random random) {
+        this(config, stepDie == null ? null : new DiceSet(stepDie, null), random);
     }
 
     /**
      * Starts a game.
      *
      * @param config the setup chosen by the players
-     * @param dice   the die to roll
+     * @param dice   the dice to roll, normally from {@link DiceFactory#createDice(Random)}
      * @param random random source for the board's random squares; pass a seeded
      *               {@code Random} in tests to get the same board every time
      * @throws UnsupportedOperationException if the board for the difficulty is not built yet
      */
-    public Game(GameConfig config, Dice dice, Random random) {
+    public Game(GameConfig config, DiceSet dice, Random random) {
         if (config == null || dice == null || random == null) {
             throw new IllegalArgumentException("config, dice and random must not be null");
         }
@@ -89,6 +108,14 @@ public class Game {
         this.ranking = new Ranking(players);
     }
 
+    /** The factory of the chosen level creates the dice (Factory Method, FR-G-06). */
+    private static DiceSet diceOfLevel(GameConfig config) {
+        if (config == null) {
+            throw new IllegalArgumentException("config must not be null");
+        }
+        return DiceFactory.forDifficulty(config.getDifficulty()).createDice(new Random());
+    }
+
     /**
      * Rolls the die for the current player.
      *
@@ -98,7 +125,7 @@ public class Game {
     public RollResult roll() {
         requirePhase(Phase.WAITING_FOR_ROLL);
         Player roller = getCurrentPlayer();
-        lastRoll = dice.roll();
+        lastRoll = dice.getStepDie().roll();
         List<Piece> movable = moveService.legalMoves(roller, lastRoll);
         TurnManager.Outcome outcome = turnManager.afterRoll(lastRoll, !movable.isEmpty());
         if (outcome == TurnManager.Outcome.CHOOSE_PIECE) {
@@ -199,6 +226,14 @@ public class Game {
     /** @return the board of this game */
     public Board getBoard() {
         return board;
+    }
+
+    /**
+     * @return the dice of this game: the step die and, on Medium and Hard, the multiplier
+     *         die (FR-G-06)
+     */
+    public DiceSet getDice() {
+        return dice;
     }
 
     /** @return the players in turn order (read-only) */
