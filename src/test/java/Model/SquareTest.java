@@ -54,7 +54,31 @@ class SquareTest {
     }
 
     @Test
+    void questionSquareIsNotProtectedButSurpriseSquareIs() {
+        assertFalse(new QuestionSquare(7, QuestionLevel.EASY).isProtected());
+        assertTrue(new SurpriseSquare(9).isProtected());
+    }
+
+    @Test
+    void questionAndSurpriseSquaresReportTheirTypeAndSymbol() {
+        assertEquals(SquareType.QUESTION, new QuestionSquare(7, QuestionLevel.HARD).getType());
+        assertEquals("?", new QuestionSquare(7, QuestionLevel.HARD).getSymbol());
+        assertEquals(SquareType.SURPRISE, new SurpriseSquare(9).getType());
+        assertEquals("!", new SurpriseSquare(9).getSymbol());
+    }
+
+    @Test
+    void questionSquareKeepsItsLevelAndColour() {
+        assertEquals(QuestionLevel.EASY, new QuestionSquare(1, QuestionLevel.EASY).getLevel());
+        assertEquals("green", QuestionLevel.EASY.getColorName());
+        assertEquals("yellow", QuestionLevel.MEDIUM.getColorName());
+        assertEquals("red", QuestionLevel.HARD.getColorName());
+    }
+
+    @Test
     void invalidSquaresAreRejected() {
+        assertThrows(IllegalArgumentException.class, () -> new QuestionSquare(3, null));
+        assertThrows(IllegalArgumentException.class, () -> new SurpriseSquare(-1));
         assertThrows(IllegalArgumentException.class, () -> new RegularSquare(-1));
         assertThrows(IllegalArgumentException.class, () -> new HomeSquare(0, PlayerColor.RED));
         assertThrows(IllegalArgumentException.class, () -> new HomeSquare(7, PlayerColor.RED));
