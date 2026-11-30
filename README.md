@@ -33,6 +33,7 @@ Unit tests are in `src/test/java`, in the same package as the class they test.
 - **Factory Method**: `DiceFactory` declares `createMultiplierDie()`, and `EasyDiceFactory`, `MediumDiceFactory` and `HardDiceFactory` decide which die is rolled with the regular die: none, `BoostDie` (1–3) or `UltraBoostDie` (1–6). `Game` gets its `DiceSet` from the factory of its level.
 - **Strategy**: `Dice` is the common interface for every kind of die (`RegularDie`, `BoostDie`, `UltraBoostDie`, all built on `UniformDie`).
 - **Observer**: `Game` tells its `GameListener`s about every roll and move and about the end of the game; the game screen and its controller are listeners.
+- **Strategy (movement)**: `MovementStrategy` turns a roll into a step count. `RegularMovement` moves by the regular die (Easy, FR-G-10); `MultiplierMovement` moves regular × (N − 1) (Medium and Hard, FR-G-11; pieces on the home path use the regular die only). `MoveService` is the context; `Game` picks the strategy from the dice its factory created. See [`docs/iteration2/strategy-pattern.md`](docs/iteration2/strategy-pattern.md).
 
 ## Game history
 
@@ -48,12 +49,16 @@ gameID,difficulty,timestamp(DD/MM/YYYY; HH:MM:SS),1st_place_name,2nd_place_name,
 
 ## Game rules in the model
 
-- `MoveService`: leaving the castle on a 6, moving along the route and the home path, exact finish.
+- `MoveService`: leaving the castle on a regular 6, moving along the route and the home path by the step count of the `MovementStrategy`, exact finish.
+- `DoubleBlockRules`: two pieces of one player on a square form a Double Block that opponents can neither land on nor pass; it dissolves when a piece moves away. A blocked piece stops before the block only when it is the player's only possible move (FR-M-06..08, Ludo V2).
+- `QuestionEffect`: after an answer, the piece moves forward (correct) or back (wrong) 1/2/3 steps by level, never back past its Start, stopping before a block, may capture, never triggers another event (FR-Q-06..09). Entry point: `Game.applyQuestionEffect`.
 - `CaptureRules`: a piece landing on an unprotected square with exactly one opponent piece captures it, never on Start, Protection or Home squares, and never a piece that is only passed (FR-M-03..05).
 - `TurnManager`: turn order, extra roll on a 6, third 6 cancelled, finished players skipped.
 - `Ranking`: places in finishing order. The game ends when only one player has not finished, and that player is last (FR-M-09..13).
 
-Iteration 1 acceptance tests and the JAR release checklist are in [`docs/iteration1`](docs/iteration1).
+Iteration 1 acceptance tests and the JAR release checklist are in [`docs/iteration1`](docs/iteration1). Iteration 2 notes (Strategy pattern, integration guide) are in [`docs/iteration2`](docs/iteration2).
+
+Test coverage: `mvn test` also writes a JaCoCo report to `target/site/jacoco/index.html`.
 
 ## Easy board reference
 

@@ -1,6 +1,7 @@
 package Model;
 
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
@@ -17,14 +18,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 /**
- * Product Owner acceptance test for Iteration 1 (SDP 5.2.1, last two task rows):
- * whole Easy games with the regular die, from setup to the final ranking, for 2, 3 and 4
- * players. The die and the players' piece choices are seeded, so every run is the same.
+ * Product Owner acceptance test for Iteration 1 (SDP 5.2.1, last two task rows), extended in
+ * Iteration 2: whole games from setup to the final ranking, for 2, 3 and 4 players, with the
+ * dice of each level. The dice and the players' piece choices are seeded, so every run is
+ * the same. Medium and Hard dice are played on the Easy board until those boards exist.
  * <p>
- * After every roll and move, the rules of user stories US-2 to US-5 are checked:
- * turn order and finished players (FR-G-14..16, FR-M-12), leaving the castle on a 6
- * (FR-G-12), exact finish (FR-M-09..11), captures (FR-M-03..05) and the end of the game with a
- * complete ranking (FR-M-12, FR-M-13).
+ * After every roll and move, the rules are checked: turn order and finished players
+ * (FR-G-14..16, FR-M-12), leaving the castle on a regular 6 (FR-G-12), exact finish
+ * (FR-M-09..11), captures (FR-M-03..05), Double Blocks never landed on or passed by an
+ * opponent (FR-M-06..08) and the end of the game with a complete ranking (FR-M-12, FR-M-13).
  */
 class FullGameAcceptanceTest {
 
@@ -34,29 +36,50 @@ class FullGameAcceptanceTest {
 
     private static final List<String> NAMES = List.of("Dana", "Omar", "Lior", "Noa");
 
+    /** Totals over the games of one test, to show that the rules were really exercised. */
+    private static final class Totals {
+        int captures;
+        int blocksSeen;
+    }
+
     @ParameterizedTest(name = "{0} players")
     @ValueSource(ints = {2, 3, 4})
     void everyGameEndsWithACompleteAndValidRanking(int playerCount) {
-        int captures = 0;
+        Totals totals = new Totals();
         for (int seed = 0; seed < GAMES_PER_SIZE; seed++) {
-            captures += playWholeGame(playerCount, seed);
+            playWholeGame(playerCount, seed, Difficulty.EASY, totals);
         }
-        assertTrue(captures > 0, "the simulated games include captures");
+        assertTrue(totals.captures > 0, "the simulated games include captures");
+        assertTrue(totals.blocksSeen > 0, "the simulated games include Double Blocks");
     }
 
-    /** Plays one game to the end and returns how many pieces were captured. */
-    private static int playWholeGame(int playerCount, long seed) {
+    @ParameterizedTest(name = "{0} dice")
+    @EnumSource(value = Difficulty.class, names = {"MEDIUM", "HARD"})
+    void gamesWithMultiplierDiceAlsoEndWithAValidRanking(Difficulty diceLevel) {
+        Totals totals = new Totals();
+        for (int playerCount = 2; playerCount <= 4; playerCount++) {
+            for (int seed = 0; seed < GAMES_PER_SIZE; seed++) {
+                playWholeGame(playerCount, seed, diceLevel, totals);
+            }
+        }
+        assertTrue(totals.captures > 0, "the simulated games include captures");
+        assertTrue(totals.blocksSeen > 0, "the simulated games include Double Blocks");
+    }
+
+    /** Plays one game to the end, adding its captures and blocks to the totals. */
+    private static void playWholeGame(int playerCount, long seed, Difficulty diceLevel,
+                                      Totals totals) {
         List<PlayerColor> colors = new ArrayList<>(List.of(PlayerColor.values()));
         Collections.shuffle(colors, new Random(seed));
         GameConfig config = new GameConfig(Difficulty.EASY,
                 NAMES.subList(0, playerCount), colors.subList(0, playerCount));
-        Game game = new Game(config, new RegularDie(new Random(seed)), new Random(seed));
+        DiceSet dice = DiceFactory.forDifficulty(diceLevel).createDice(new Random(seed));
+        Game game = new Game(config, dice, new Random(seed));
         Random choices = new Random(seed * 31 + 7);
         Board board = game.getBoard();
-        String context = playerCount + " players, seed " + seed;
+        String context = playerCount + " players, " + diceLevel + " dice, seed " + seed;
 
         int rolls = 0;
-        int captures = 0;
         while (!game.isOver()) {
             if (++rolls > MAX_ROLLS) {
                 fail("game did not end: " + context);
@@ -70,9 +93,11 @@ class FullGameAcceptanceTest {
                 assertEquals(roller.getColor(), piece.getColor());
                 assertFalse(piece.isFinished(board), "finished pieces never move");
                 if (piece.isInCastle()) {
-                    assertEquals(MoveService.ENTRY_ROLL, roll.value(), "castle needs a 6");
+                    assertEquals(MoveService.ENTRY_ROLL, roll.value(), "castle needs a regular 6");
                 } else {
-                    assertTrue(piece.getProgress() + roll.value()
+                    int steps = game.stepsFor(piece);
+                    assertTrue(steps > 0, "a piece never moves 0 steps");
+                    assertTrue(piece.getProgress() + steps
                             <= board.getFinishProgress(piece.getColor()), "exact finish");
                 }
             }
@@ -80,9 +105,13 @@ class FullGameAcceptanceTest {
                 continue;
             }
             Piece chosen = roll.legalMoves().get(choices.nextInt(roll.legalMoves().size()));
+            List<DoubleBlock> blocksBefore = game.getDoubleBlocks();
+            totals.blocksSeen += blocksBefore.size();
+            int from = chosen.getProgress();
             MoveResult move = game.move(chosen);
             checkMove(board, move, context);
-            captures += move.captured().size();
+            checkNoOpponentBlockOnPath(board, move, from, blocksBefore, context);
+            totals.captures += move.captured().size();
         }
 
         Ranking ranking = game.getRanking();
@@ -100,7 +129,6 @@ class FullGameAcceptanceTest {
         }
         Player last = ranking.getStandings().get(playerCount - 1).player();
         assertFalse(last.hasWon(board), "the last player did not finish: " + context);
-        return captures;
     }
 
     private static void checkMove(Board board, MoveResult move, String context) {
@@ -117,5 +145,21 @@ class FullGameAcceptanceTest {
             assertTrue(captured.isInCastle(), "captured pieces go back to the castle");
         }
         assertEquals(move.finished(), piece.isFinished(board));
+    }
+
+    /** FR-M-07: the squares the piece crossed or landed on held no opponent block. */
+    private static void checkNoOpponentBlockOnPath(Board board, MoveResult move, int from,
+                                                   List<DoubleBlock> blocksBefore,
+                                                   String context) {
+        PlayerColor color = move.piece().getColor();
+        int first = from == Piece.IN_CASTLE ? 0 : from + 1;
+        for (int progress = first; progress <= move.toProgress(); progress++) {
+            Square square = board.getSquareAtProgress(color, progress);
+            for (DoubleBlock block : blocksBefore) {
+                if (block.owner() != color) {
+                    assertNotEquals(block.square(), square, "passed an opponent block: " + context);
+                }
+            }
+        }
     }
 }

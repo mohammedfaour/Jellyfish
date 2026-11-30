@@ -34,6 +34,16 @@ public interface GameListener {
     }
 
     /**
+     * Called after an answered question moved a piece forward or back, or left it where it
+     * was (FR-Q-06..09). The board and side panel can show the result (FR-UI-04, QUAL-07).
+     *
+     * @param game   the game that changed
+     * @param result what the question effect did
+     */
+    default void questionEffectApplied(Game game, QuestionEffectResult result) {
+    }
+
+    /**
      * Called once, when the ranking is complete and the game is over (FR-M-13).
      *
      * @param game the finished game
