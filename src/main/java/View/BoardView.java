@@ -35,7 +35,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 /**
- * Draws the Easy board (FR-UI-04): the 52 route squares with their symbols
+ * Draws the board of any difficulty (FR-UI-04): the route squares with their symbols
  * (FR-B-09), the four castles, the home paths and the centre goal, and every piece
  * where it stands. Pieces the current player may move are highlighted, and clicking
  * one of them is reported to the controller.
@@ -55,6 +55,7 @@ public class BoardView extends JPanel implements GameListener {
     private static final int[][] CASTLE_PLACES = {{2, 2}, {3, 2}, {2, 3}, {3, 3}};
 
     private transient Board board;
+    private transient BoardLayout layout;
     private transient List<Piece> pieces = List.of();
     private transient List<Piece> highlighted = List.of();
     private transient Consumer<Piece> pieceClickListener = piece -> { };
@@ -93,6 +94,12 @@ public class BoardView extends JPanel implements GameListener {
             all.addAll(player.getPieces());
         }
         board = game.getBoard();
+        layout = BoardLayout.forDifficulty(board.getDifficulty());
+        if (layout.getRouteLength() != board.getRouteLength()) {
+            throw new IllegalStateException("the " + board.getDifficulty() + " layout file has "
+                    + layout.getRouteLength() + " squares but the board has "
+                    + board.getRouteLength());
+        }
         pieces = List.copyOf(all);
         setHighlighted(List.of());
     }
@@ -125,8 +132,8 @@ public class BoardView extends JPanel implements GameListener {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
         // The board is square: use the smaller side and centre it.
-        int cell = Math.min(getWidth(), getHeight()) / BoardLayout.GRID_SIZE;
-        int boardSize = cell * BoardLayout.GRID_SIZE;
+        int cell = Math.min(getWidth(), getHeight()) / layout.getGridSize();
+        int boardSize = cell * layout.getGridSize();
         g.translate((getWidth() - boardSize) / 2, (getHeight() - boardSize) / 2);
 
         for (PlayerColor color : PlayerColor.values()) {
@@ -135,14 +142,14 @@ public class BoardView extends JPanel implements GameListener {
         }
         drawCentre(g, cell);
         for (int i = 0; i < board.getRouteLength(); i++) {
-            drawRouteSquare(g, board.getRouteSquare(i), BoardLayout.routeCell(i), cell);
+            drawRouteSquare(g, board.getRouteSquare(i), layout.routeCell(i), cell);
         }
         drawPieces(g, cell);
         g.dispose();
     }
 
     private void drawCastle(Graphics2D g, PlayerColor color, int cell) {
-        Point corner = BoardLayout.castleCorner(color);
+        Point corner = layout.castleCorner(color);
         int size = BoardLayout.CASTLE_SIZE * cell;
         int x = corner.x * cell;
         int y = corner.y * cell;
@@ -159,7 +166,7 @@ public class BoardView extends JPanel implements GameListener {
             if (square.isFinish()) {
                 continue; // the finish is the colour's triangle in the centre (drawn in drawCentre)
             }
-            Point p = BoardLayout.homeCell(color, square.getIndex());
+            Point p = layout.homeCell(color, square.getIndex());
             fillCell(g, p, cell, BoardColors.light(color));
             drawSymbol(g, square.getSymbol(), p, cell);
         }
@@ -170,10 +177,11 @@ public class BoardView extends JPanel implements GameListener {
      * Each triangle is the colour's finish square, marked with the house symbol.
      */
     private void drawCentre(Graphics2D g, int cell) {
-        int x0 = 6 * cell;
-        int y0 = 6 * cell;
-        int x1 = 9 * cell;
-        int y1 = 9 * cell;
+        Point corner = layout.centreCorner();
+        int x0 = corner.x * cell;
+        int y0 = corner.y * cell;
+        int x1 = x0 + 3 * cell;
+        int y1 = y0 + 3 * cell;
         int cx = (x0 + x1) / 2;
         int cy = (y0 + y1) / 2;
         fillTriangle(g, BoardColors.strong(PlayerColor.RED), x0, y1, x1, y1, cx, cy);
@@ -182,7 +190,7 @@ public class BoardView extends JPanel implements GameListener {
         fillTriangle(g, BoardColors.strong(PlayerColor.BLUE), x1, y0, x1, y1, cx, cy);
         String finish = board.getHomePath(PlayerColor.RED).get(Board.HOME_PATH_LENGTH - 1).getSymbol();
         for (PlayerColor color : PlayerColor.values()) {
-            drawSymbol(g, finish, BoardLayout.homeCell(color, Board.HOME_PATH_LENGTH), cell);
+            drawSymbol(g, finish, layout.homeCell(color, Board.HOME_PATH_LENGTH), cell);
         }
     }
 
@@ -202,27 +210,12 @@ public class BoardView extends JPanel implements GameListener {
             background = BoardColors.strong(start.getColor());
         } else if (square instanceof ArrowSquare arrow) {
             background = BoardColors.light(arrow.getColor());
-            symbol = arrowPointingHome(arrow.getColor());
+            symbol = layout.arrowTowardsCentre(p);
         } else if (square.isProtected()) {
             background = BoardColors.PROTECTION;
         }
         fillCell(g, p, cell, background);
         drawSymbol(g, symbol, p, cell);
-    }
-
-    /** The arrow on the board points into the home path, so its direction depends on the colour. */
-    private static String arrowPointingHome(PlayerColor color) {
-        switch (color) {
-            case RED:
-                return "\u2191"; // up
-            case GREEN:
-                return "\u2192"; // right
-            case YELLOW:
-                return "\u2193"; // down
-            case BLUE:
-            default:
-                return "\u2190"; // left
-        }
     }
 
     private static void fillCell(Graphics2D g, Point p, int cell, Color color) {
@@ -255,8 +248,8 @@ public class BoardView extends JPanel implements GameListener {
         for (Piece piece : pieces) {
             byCell.computeIfAbsent(cellOf(piece), p -> new ArrayList<>()).add(piece);
         }
-        int offsetX = (getWidth() - cell * BoardLayout.GRID_SIZE) / 2;
-        int offsetY = (getHeight() - cell * BoardLayout.GRID_SIZE) / 2;
+        int offsetX = (getWidth() - cell * layout.getGridSize()) / 2;
+        int offsetY = (getHeight() - cell * layout.getGridSize()) / 2;
         for (Map.Entry<Point, List<Piece>> entry : byCell.entrySet()) {
             List<Piece> here = entry.getValue();
             int columns = here.size() == 1 ? 1 : 2;
@@ -274,15 +267,15 @@ public class BoardView extends JPanel implements GameListener {
     /** @return the grid cell where the piece is drawn */
     private Point cellOf(Piece piece) {
         if (piece.isInCastle()) {
-            Point corner = BoardLayout.castleCorner(piece.getColor());
+            Point corner = layout.castleCorner(piece.getColor());
             int[] place = CASTLE_PLACES[piece.getNumber()];
             return new Point(corner.x + place[0], corner.y + place[1]);
         }
         Square square = piece.getSquare(board);
         if (square instanceof HomeSquare home) {
-            return BoardLayout.homeCell(home.getColor(), home.getIndex());
+            return layout.homeCell(home.getColor(), home.getIndex());
         }
-        return BoardLayout.routeCell(square.getIndex());
+        return layout.routeCell(square.getIndex());
     }
 
     private static void drawPiece(Graphics2D g, PlayerColor color, int x, int y, int size,

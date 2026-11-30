@@ -1,120 +1,221 @@
 package View;
 
+import Model.Board;
+import Model.Difficulty;
 import Model.PlayerColor;
 
 import java.awt.Point;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
- * Where every square of the Easy board is drawn on the 15x15 grid (FR-UI-04).
+ * Where every square of a board is drawn on the screen grid (FR-UI-04, risk R3).
  * <p>
- * The Model only knows the route order (index 0 is Red's Start square, indexes grow
- * clockwise); this class turns a route index or a home step into a grid cell
- * (column, row). Castles: Red bottom-left, Green top-left, Yellow top-right,
- * Blue bottom-right; the 3x3 centre is the goal.
+ * The Model only knows the route order; this class turns a route index into a grid cell
+ * (column, row). The cells of the route are read from a layout data file for each
+ * difficulty ({@code /boards/easy.txt}, {@code medium.txt}, {@code hard.txt}), so a board
+ * shape can be changed without changing code.
+ * <ul>
+ *   <li>Easy: a 15 x 15 grid with the 52-square route.</li>
+ *   <li>Medium: a 17 x 17 grid - the Easy board plus an outer ring of 64 squares.</li>
+ *   <li>Hard: a 19 x 19 grid - the Medium board plus another ring of 72 squares.</li>
+ * </ul>
+ * The castles, home paths and centre are the Easy ones, moved inwards by the width of the
+ * extra rings. Castles: Red bottom-left, Green top-left, Yellow top-right, Blue
+ * bottom-right.
  */
 public final class BoardLayout {
 
-    /** Number of cells in each row and column of the grid. */
-    public static final int GRID_SIZE = 15;
+    /** Grid size of the Easy board; bigger boards add rings around it. */
+    public static final int EASY_GRID_SIZE = 15;
     /** Width of a castle, in cells. */
     public static final int CASTLE_SIZE = 6;
+    /** First row and column of the 3 x 3 centre on the Easy grid. */
+    private static final int EASY_CENTRE = 6;
 
-    private static final List<Point> ROUTE = createRoute();
-    private static final Map<PlayerColor, List<Point>> HOME_PATHS = createHomePaths();
-    private static final Map<PlayerColor, Point> CASTLE_CORNERS = createCastleCorners();
+    private static final Map<Difficulty, BoardLayout> CACHE = new EnumMap<>(Difficulty.class);
 
-    private BoardLayout() {
+    private final int gridSize;
+    private final int offset;
+    private final List<Point> route;
+
+    private BoardLayout(int gridSize, List<Point> route) {
+        if (gridSize < EASY_GRID_SIZE || (gridSize - EASY_GRID_SIZE) % 2 != 0) {
+            throw new IllegalArgumentException("grid size must be 15, 17, 19, ...: " + gridSize);
+        }
+        this.gridSize = gridSize;
+        this.offset = (gridSize - EASY_GRID_SIZE) / 2;
+        this.route = Collections.unmodifiableList(new ArrayList<>(route));
     }
 
-    /** @return number of route cells (52) */
-    public static int getRouteLength() {
-        return ROUTE.size();
+    /**
+     * @return the layout of the board of this difficulty, read once from its data file
+     * @throws IllegalStateException if the file is missing or not valid
+     */
+    public static synchronized BoardLayout forDifficulty(Difficulty difficulty) {
+        BoardLayout layout = CACHE.get(difficulty);
+        if (layout == null) {
+            String file = "/boards/" + difficulty.name().toLowerCase(Locale.ROOT) + ".txt";
+            try (InputStream in = BoardLayout.class.getResourceAsStream(file)) {
+                if (in == null) {
+                    throw new IllegalStateException("board layout file not found: " + file);
+                }
+                layout = parse(new InputStreamReader(in, StandardCharsets.UTF_8));
+            } catch (IOException e) {
+                throw new IllegalStateException("cannot read board layout " + file, e);
+            }
+            CACHE.put(difficulty, layout);
+        }
+        return layout;
+    }
+
+    /**
+     * Reads a layout: a line {@code grid N}, then one line {@code index column row} per route
+     * square, indexes 0, 1, 2, ... in order. Empty lines and lines starting with # are
+     * ignored.
+     *
+     * @throws IllegalArgumentException if the text is not a valid layout
+     */
+    static BoardLayout parse(Reader text) throws IOException {
+        int gridSize = -1;
+        List<Point> cells = new ArrayList<>();
+        Set<Point> used = new HashSet<>();
+        BufferedReader reader = new BufferedReader(text);
+        String line;
+        int lineNumber = 0;
+        while ((line = reader.readLine()) != null) {
+            lineNumber++;
+            line = line.trim();
+            if (line.isEmpty() || line.startsWith("#")) {
+                continue;
+            }
+            String[] parts = line.split("\\s+");
+            try {
+                if (parts[0].equals("grid") && parts.length == 2) {
+                    gridSize = Integer.parseInt(parts[1]);
+                    continue;
+                }
+                if (parts.length != 3 || gridSize < 0) {
+                    throw new IllegalArgumentException("expected 'grid N' first, then "
+                            + "'index column row'");
+                }
+                int index = Integer.parseInt(parts[0]);
+                Point cell = new Point(Integer.parseInt(parts[1]), Integer.parseInt(parts[2]));
+                if (index != cells.size()) {
+                    throw new IllegalArgumentException("expected index " + cells.size());
+                }
+                if (cell.x < 0 || cell.y < 0 || cell.x >= gridSize || cell.y >= gridSize) {
+                    throw new IllegalArgumentException("cell outside the grid");
+                }
+                if (!used.add(cell)) {
+                    throw new IllegalArgumentException("cell used twice");
+                }
+                cells.add(cell);
+            } catch (RuntimeException e) {
+                throw new IllegalArgumentException("board layout line " + lineNumber + ": "
+                        + e.getMessage(), e);
+            }
+        }
+        if (gridSize < 0 || cells.isEmpty()) {
+            throw new IllegalArgumentException("board layout has no grid size or no squares");
+        }
+        return new BoardLayout(gridSize, cells);
+    }
+
+    /** @return number of cells in each row and column */
+    public int getGridSize() {
+        return gridSize;
+    }
+
+    /** @return number of route squares in the layout */
+    public int getRouteLength() {
+        return route.size();
     }
 
     /** @return grid cell (x = column, y = row) of a route index */
-    public static Point routeCell(int index) {
-        return new Point(ROUTE.get(index));
+    public Point routeCell(int index) {
+        return new Point(route.get(index));
     }
 
     /**
-     * @param step 1-6, as in {@link Model.HomeSquare#getIndex()}
+     * @param step 1-6, as in {@link Model.HomeSquare#getIndex()}; step 6 is the finish,
+     *             which lies in the colour's triangle of the centre
      * @return grid cell of that step on the colour's home path
      */
-    public static Point homeCell(PlayerColor color, int step) {
-        return new Point(HOME_PATHS.get(color).get(step - 1));
-    }
-
-    /** @return top-left grid cell of the colour's 6x6 castle */
-    public static Point castleCorner(PlayerColor color) {
-        return new Point(CASTLE_CORNERS.get(color));
-    }
-
-    /**
-     * Builds the 52 route cells clockwise, starting at Red's Start square,
-     * just above the Red castle on the bottom arm.
-     */
-    private static List<Point> createRoute() {
-        List<Point> route = new ArrayList<>();
-        addLine(route, 6, 13, 6, 9);   // bottom arm, going up
-        addLine(route, 5, 8, 0, 8);    // left arm, going left
-        route.add(new Point(0, 7));
-        addLine(route, 0, 6, 5, 6);    // left arm, going right
-        addLine(route, 6, 5, 6, 0);    // top arm, going up
-        route.add(new Point(7, 0));
-        addLine(route, 8, 0, 8, 5);    // top arm, going down
-        addLine(route, 9, 6, 14, 6);   // right arm, going right
-        route.add(new Point(14, 7));
-        addLine(route, 14, 8, 9, 8);   // right arm, going left
-        addLine(route, 8, 9, 8, 14);   // bottom arm, going down
-        route.add(new Point(7, 14));
-        route.add(new Point(6, 14));
-        return Collections.unmodifiableList(route);
-    }
-
-    /**
-     * Each home path starts next to the colour's Arrow square. Steps 1-5 are on the arm;
-     * step 6, the finish, is the cell of the centre that lies in the colour's triangle.
-     */
-    private static Map<PlayerColor, List<Point>> createHomePaths() {
-        Map<PlayerColor, List<Point>> paths = new EnumMap<>(PlayerColor.class);
-        paths.put(PlayerColor.RED, line(7, 13, 7, 8));
-        paths.put(PlayerColor.GREEN, line(1, 7, 6, 7));
-        paths.put(PlayerColor.YELLOW, line(7, 1, 7, 6));
-        paths.put(PlayerColor.BLUE, line(13, 7, 8, 7));
-        return paths;
-    }
-
-    private static Map<PlayerColor, Point> createCastleCorners() {
-        Map<PlayerColor, Point> corners = new EnumMap<>(PlayerColor.class);
-        corners.put(PlayerColor.RED, new Point(0, 9));
-        corners.put(PlayerColor.GREEN, new Point(0, 0));
-        corners.put(PlayerColor.YELLOW, new Point(9, 0));
-        corners.put(PlayerColor.BLUE, new Point(9, 9));
-        return corners;
-    }
-
-    private static List<Point> line(int x1, int y1, int x2, int y2) {
-        List<Point> cells = new ArrayList<>();
-        addLine(cells, x1, y1, x2, y2);
-        return Collections.unmodifiableList(cells);
-    }
-
-    /** Adds the cells of a straight horizontal or vertical line, both ends included. */
-    private static void addLine(List<Point> cells, int x1, int y1, int x2, int y2) {
-        int dx = Integer.signum(x2 - x1);
-        int dy = Integer.signum(y2 - y1);
-        int x = x1;
-        int y = y1;
-        cells.add(new Point(x, y));
-        while (x != x2 || y != y2) {
-            x += dx;
-            y += dy;
-            cells.add(new Point(x, y));
+    public Point homeCell(PlayerColor color, int step) {
+        if (step < 1 || step > Board.HOME_PATH_LENGTH) {
+            throw new IllegalArgumentException("home step must be 1-6: " + step);
         }
+        // On the Easy grid the home paths run from next to the Arrow towards the centre.
+        Point p;
+        switch (color) {
+            case RED:
+                p = new Point(7, 14 - step);
+                break;
+            case GREEN:
+                p = new Point(step, 7);
+                break;
+            case YELLOW:
+                p = new Point(7, step);
+                break;
+            case BLUE:
+            default:
+                p = new Point(14 - step, 7);
+                break;
+        }
+        return moved(p);
+    }
+
+    /** @return top-left grid cell of the colour's 6 x 6 castle */
+    public Point castleCorner(PlayerColor color) {
+        switch (color) {
+            case RED:
+                return moved(new Point(0, 9));
+            case GREEN:
+                return moved(new Point(0, 0));
+            case YELLOW:
+                return moved(new Point(9, 0));
+            case BLUE:
+            default:
+                return moved(new Point(9, 9));
+        }
+    }
+
+    /** @return top-left grid cell of the 3 x 3 centre */
+    public Point centreCorner() {
+        return moved(new Point(EASY_CENTRE, EASY_CENTRE));
+    }
+
+    /**
+     * The direction an Arrow square points: towards the centre of the board, across the
+     * side of the board it is on.
+     *
+     * @return one of the arrow characters up, down, left or right
+     */
+    public String arrowTowardsCentre(Point cell) {
+        int middle = (gridSize - 1) / 2;
+        int dx = cell.x - middle;
+        int dy = cell.y - middle;
+        if (Math.abs(dx) > Math.abs(dy)) {
+            return dx < 0 ? "→" : "←";
+        }
+        return dy < 0 ? "↓" : "↑";
+    }
+
+    /** Moves a cell of the Easy grid to the same place on this (maybe bigger) grid. */
+    private Point moved(Point easyCell) {
+        return new Point(easyCell.x + offset, easyCell.y + offset);
     }
 }
