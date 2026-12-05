@@ -5,6 +5,7 @@ import Model.GameListener;
 import Model.MoveResult;
 import Model.Piece;
 import Model.Player;
+import Model.QuestionEffectResult;
 import Model.RollResult;
 
 import javax.swing.BorderFactory;
@@ -43,6 +44,9 @@ public class GameView extends JPanel implements GameListener {
     private final JLabel difficultyLabel = new JLabel(" ");
     private final JLabel currentPlayerLabel = new JLabel(" ");
     private final JLabel diceLabel = new JLabel("-", JLabel.CENTER);
+    /** The Boost or UltraBoost die on Medium and Hard (FR-G-06); hidden on Easy. */
+    private final JLabel multiplierLabel = new JLabel("-", JLabel.CENTER);
+    private final JLabel diceCaption = new JLabel(" ");
     private final JLabel messageLabel = new JLabel(" ");
     private final JLabel timerLabel = new JLabel("00:00");
     private final JButton rollButton = new JButton("Roll Dice");
@@ -77,6 +81,12 @@ public class GameView extends JPanel implements GameListener {
         diceLabel.setBorder(BorderFactory.createLineBorder(Color.DARK_GRAY, 2));
         diceLabel.setPreferredSize(new Dimension(70, 70));
         diceLabel.setMaximumSize(new Dimension(70, 70));
+        multiplierLabel.setFont(new Font("Arial", Font.BOLD, 40));
+        multiplierLabel.setOpaque(true);
+        multiplierLabel.setBackground(new Color(255, 236, 179));
+        multiplierLabel.setBorder(BorderFactory.createLineBorder(Color.DARK_GRAY, 2));
+        multiplierLabel.setPreferredSize(new Dimension(70, 70));
+        diceCaption.setFont(new Font("Arial", Font.PLAIN, 13));
 
         for (JButton button : new JButton[] {rollButton, menuButton}) {
             button.setFont(new Font("Arial", Font.BOLD, 16));
@@ -90,8 +100,15 @@ public class GameView extends JPanel implements GameListener {
         addLeft(side, turnTitle);
         addLeft(side, currentPlayerLabel);
         side.add(Box.createVerticalStrut(12));
-        addLeft(side, diceLabel);
-        side.add(Box.createVerticalStrut(8));
+        JPanel diceRow = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 0, 0));
+        diceRow.setOpaque(false);
+        diceRow.add(diceLabel);
+        diceRow.add(Box.createHorizontalStrut(10));
+        diceRow.add(multiplierLabel);
+        diceRow.setMaximumSize(new Dimension(300, 70));
+        addLeft(side, diceRow);
+        addLeft(side, diceCaption);
+        side.add(Box.createVerticalStrut(6));
         addLeft(side, rollButton);
         side.add(Box.createVerticalStrut(6));
         addLeft(side, messageLabel);
@@ -117,6 +134,13 @@ public class GameView extends JPanel implements GameListener {
         boardView.showGame(game);
         difficultyLabel.setText("Difficulty: " + game.getBoard().getDifficulty());
         diceLabel.setText("-");
+        multiplierLabel.setText("-");
+        // Medium and Hard also roll a Boost or UltraBoost die (FR-G-06).
+        boolean multiplier = game.getDice().hasMultiplierDie();
+        multiplierLabel.setVisible(multiplier);
+        diceCaption.setText(multiplier
+                ? "Regular die  and  " + game.getDice().getMultiplierDie().get().getName()
+                : "Regular die");
         timerLabel.setText("Time: 00:00");
         rollButton.setEnabled(true);
         showCurrentPlayer(game.getCurrentPlayer());
@@ -136,9 +160,15 @@ public class GameView extends JPanel implements GameListener {
     public void diceRolled(Game game, RollResult roll) {
         diceLabel.setText(String.valueOf(roll.value()));
         String name = roll.player().getName();
+        String rolled = String.valueOf(roll.value());
+        if (roll.hasMultiplier()) {
+            multiplierLabel.setText(String.valueOf(roll.multiplierValue()));
+            rolled += " and " + roll.multiplierValue();
+        }
         switch (roll.outcome()) {
             case CHOOSE_PIECE:
-                showMessage(name + " rolled " + roll.value() + ". Click a highlighted piece.");
+                showMessage(name + " rolled " + rolled + stepsText(game, roll)
+                        + ". Click a highlighted piece.");
                 break;
             case ROLL_AGAIN:
                 showMessage(name + " rolled a 6 but no piece can move. Roll again.");
@@ -149,7 +179,7 @@ public class GameView extends JPanel implements GameListener {
                 break;
             case TURN_PASSED:
             default:
-                showMessage(name + " rolled " + roll.value() + " - no piece can move. "
+                showMessage(name + " rolled " + rolled + " - no piece can move. "
                         + nextTurnText(game));
                 break;
         }
@@ -181,6 +211,53 @@ public class GameView extends JPanel implements GameListener {
         showMessage(message.toString());
         rollButton.setEnabled(game.getPhase() == Game.Phase.WAITING_FOR_ROLL);
         showCurrentPlayer(game.getCurrentPlayer());
+    }
+
+    /** Observer: say what the answered question did to the piece (FR-Q-06..09, QUAL-07). */
+    @Override
+    public void questionEffectApplied(Game game, QuestionEffectResult result) {
+        String answer = result.correct() ? "Correct answer" : "Wrong answer";
+        String move;
+        switch (result.limit()) {
+            case STOPPED_AT_START:
+                move = "the piece went back to its Start square";
+                break;
+            case STOPPED_BEFORE_BLOCK:
+                move = "the piece stopped before a Double Block";
+                break;
+            case OVERSHOOT_NO_MOVE:
+                move = "the piece cannot pass the finish, so it stays";
+                break;
+            case NONE:
+            default:
+                int steps = result.stepsMoved();
+                move = steps == 0 ? "the piece stays"
+                        : "the piece moves " + (steps > 0 ? "forward " : "back ")
+                          + Math.abs(steps) + (Math.abs(steps) == 1 ? " step" : " steps");
+                break;
+        }
+        StringBuilder message = new StringBuilder(answer + ": " + move + ".");
+        if (result.capturedAny()) {
+            message.append(" Captured ").append(result.captured().size()).append(" piece(s)!");
+        }
+        if (result.finished()) {
+            message.append(" A piece reached home!");
+        }
+        showMessage(message.toString());
+        rollButton.setEnabled(game.getPhase() == Game.Phase.WAITING_FOR_ROLL);
+        showCurrentPlayer(game.getCurrentPlayer());
+    }
+
+    /**
+     * On Medium and Hard: the number of steps the Model gives for this roll (FR-G-11), e.g.
+     * " (8 steps)". Empty on Easy, where the die value is the number of steps.
+     */
+    private static String stepsText(Game game, RollResult roll) {
+        if (!roll.hasMultiplier() || roll.legalMoves().isEmpty()) {
+            return "";
+        }
+        int steps = game.stepsFor(roll.legalMoves().get(0));
+        return " (" + steps + (steps == 1 ? " step" : " steps") + ")";
     }
 
     /** Observer: no more rolls once the game is over. */
