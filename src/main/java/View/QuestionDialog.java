@@ -1,0 +1,192 @@
+package View;
+
+import Model.QuestionLevel;
+
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.ButtonGroup;
+import javax.swing.JButton;
+import javax.swing.JComponent;
+import javax.swing.JDialog;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JRadioButton;
+import javax.swing.JTextArea;
+import javax.swing.SwingUtilities;
+import javax.swing.WindowConstants;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.Window;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The four-option question window (FR-UI-04, FR-Q-02, FR-Q-05).
+ * <p>
+ * It shows who must answer, the question level in its board colour, the question and
+ * four options. The player chooses one option and presses Submit - only once. The window
+ * then marks the correct option in green (and a wrong choice in red), says whether the
+ * answer was correct, and the player closes it with Continue.
+ * <p>
+ * The window only asks and shows; what the answer does to the piece is decided by the
+ * Model. It is modal: {@link #ask} returns only after the player pressed Continue.
+ */
+public final class QuestionDialog extends JDialog {
+
+    private static final long serialVersionUID = 1L;
+
+    private static final Color RIGHT = new Color(200, 235, 200);
+    private static final Color WRONG = new Color(245, 195, 195);
+    private static final Color RIGHT_TEXT = new Color(30, 120, 50);
+    private static final Color WRONG_TEXT = new Color(180, 30, 30);
+
+    private final ArrayList<String> options;
+    private final int correctIndex;
+    private final ArrayList<JRadioButton> optionButtons = new ArrayList<>();
+    private final JButton actionButton = new JButton("Submit");
+    private final JLabel resultLabel = new JLabel(" ");
+    private int chosenIndex = -1;
+    private boolean submitted;
+
+    private QuestionDialog(Window owner, String playerName, QuestionLevel level, String question,
+                           List<String> options, int correctIndex) {
+        super(owner, "Question", ModalityType.APPLICATION_MODAL);
+        this.options = new ArrayList<>(options);
+        this.correctIndex = correctIndex;
+        // The player must answer: closing the window does nothing until the answer is shown.
+        setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
+
+        JPanel content = new JPanel(new BorderLayout(0, 12));
+        content.setBorder(BorderFactory.createEmptyBorder(16, 20, 16, 20));
+        content.add(createHeader(playerName, level), BorderLayout.NORTH);
+        content.add(createBody(question), BorderLayout.CENTER);
+        content.add(createFooter(), BorderLayout.SOUTH);
+        setContentPane(content);
+
+        actionButton.addActionListener(e -> {
+            if (submitted) {
+                dispose();
+            } else {
+                submit();
+            }
+        });
+        getRootPane().setDefaultButton(actionButton);
+        pack();
+        setMinimumSize(new Dimension(560, getHeight()));
+        setLocationRelativeTo(owner);
+    }
+
+    /**
+     * Shows the question and waits until the player has answered and pressed Continue.
+     *
+     * @param parent       the window the question belongs to (used for position and modality)
+     * @param playerName   the player who must answer
+     * @param level        the level of the Question square
+     * @param question     the question text
+     * @param options      exactly four distinct answer options (FR-Q-02)
+     * @param correctIndex index (0-3) of the correct option
+     * @return the index (0-3) of the option the player submitted
+     */
+    public static int ask(Component parent, String playerName, QuestionLevel level, String question,
+                          List<String> options, int correctIndex) {
+        if (options.size() != 4 || options.stream().distinct().count() != 4) {
+            throw new IllegalArgumentException("a question needs four different options");
+        }
+        if (correctIndex < 0 || correctIndex > 3) {
+            throw new IllegalArgumentException("correct option must be 0-3: " + correctIndex);
+        }
+        Window owner = parent == null ? null : SwingUtilities.getWindowAncestor(parent);
+        if (owner == null && parent instanceof Window window) {
+            owner = window;
+        }
+        QuestionDialog dialog = new QuestionDialog(owner, playerName, level, question, options,
+                correctIndex);
+        dialog.setVisible(true); // blocks until the dialog is closed
+        return dialog.chosenIndex;
+    }
+
+    private JComponent createHeader(String playerName, QuestionLevel level) {
+        JLabel header = new JLabel(playerName + " - " + level.getDisplayName() + " question");
+        header.setFont(new Font("Arial", Font.BOLD, 18));
+        header.setOpaque(true);
+        header.setBackground(BoardColors.question(level));
+        header.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
+        return header;
+    }
+
+    private JComponent createBody(String question) {
+        JPanel body = new JPanel();
+        body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
+
+        JTextArea text = new JTextArea(question);
+        text.setFont(new Font("Arial", Font.PLAIN, 17));
+        text.setLineWrap(true);
+        text.setWrapStyleWord(true);
+        text.setEditable(false);
+        text.setFocusable(false);
+        text.setOpaque(false);
+        text.setColumns(36);
+        text.setAlignmentX(Component.LEFT_ALIGNMENT);
+        body.add(text);
+        body.add(Box.createVerticalStrut(12));
+
+        ButtonGroup group = new ButtonGroup();
+        for (int i = 0; i < options.size(); i++) {
+            JRadioButton button = new JRadioButton((char) ('A' + i) + ".  " + options.get(i));
+            button.setFont(new Font("Arial", Font.PLAIN, 15));
+            button.setOpaque(true);
+            button.setAlignmentX(Component.LEFT_ALIGNMENT);
+            button.setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
+            int index = i;
+            button.addActionListener(e -> {
+                if (submitted) {
+                    // One submission only: keep the answer that was submitted.
+                    optionButtons.get(chosenIndex).setSelected(true);
+                    return;
+                }
+                chosenIndex = index;
+                actionButton.setEnabled(true);
+            });
+            group.add(button);
+            optionButtons.add(button);
+            body.add(button);
+            body.add(Box.createVerticalStrut(4));
+        }
+        return body;
+    }
+
+    private JComponent createFooter() {
+        JPanel footer = new JPanel(new BorderLayout(12, 0));
+        resultLabel.setFont(new Font("Arial", Font.BOLD, 15));
+        footer.add(resultLabel, BorderLayout.CENTER);
+
+        actionButton.setFont(new Font("Arial", Font.BOLD, 15));
+        actionButton.setEnabled(false); // nothing chosen yet
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        buttons.add(actionButton);
+        footer.add(buttons, BorderLayout.EAST);
+        return footer;
+    }
+
+    /** The answer is submitted once (FR-Q-05): lock the options and show the result. */
+    private void submit() {
+        submitted = true;
+        optionButtons.get(correctIndex).setBackground(RIGHT);
+        if (chosenIndex == correctIndex) {
+            resultLabel.setForeground(RIGHT_TEXT);
+            resultLabel.setText("Correct!");
+        } else {
+            optionButtons.get(chosenIndex).setBackground(WRONG);
+            resultLabel.setForeground(WRONG_TEXT);
+            resultLabel.setText("<html>Wrong. The correct answer is "
+                    + (char) ('A' + correctIndex) + ".</html>");
+        }
+        actionButton.setText("Continue");
+        setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+    }
+}
