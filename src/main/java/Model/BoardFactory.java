@@ -8,8 +8,8 @@ import java.util.Random;
  * know how each board is built.
  * <p>
  * The building itself is done by a {@link BoardBuilder} subclass (Template Method
- * pattern): this factory only chooses which builder to use. The Easy board is described in
- * {@link EasyBoardBuilder}. Medium and Hard boards are planned for Iteration 2.
+ * pattern): this factory only chooses which builder to use. The boards are described in
+ * {@link EasyBoardBuilder}, {@link MediumBoardBuilder} and {@link HardBoardBuilder}.
  */
 public final class BoardFactory {
 
@@ -28,7 +28,6 @@ public final class BoardFactory {
      * @param difficulty level chosen in the game setup
      * @param random     random source for the random special squares
      * @return a new board
-     * @throws UnsupportedOperationException for Medium and Hard (Iteration 2)
      */
     public static Board createBoard(Difficulty difficulty, Random random) {
         if (difficulty == null) {
@@ -58,10 +57,11 @@ public final class BoardFactory {
             case EASY:
                 return new EasyBoardBuilder(random);
             case MEDIUM:
+                return new MediumBoardBuilder(random);
             case HARD:
+                return new HardBoardBuilder(random);
             default:
-                throw new UnsupportedOperationException(
-                        difficulty + " board is planned for Iteration 2");
+                throw new UnsupportedOperationException("no board for " + difficulty);
         }
     }
 }
