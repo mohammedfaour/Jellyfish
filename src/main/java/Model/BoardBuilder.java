@@ -3,6 +3,7 @@ package Model;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -36,6 +37,7 @@ public abstract class BoardBuilder {
     private Square[] route;
     private Map<PlayerColor, Integer> startIndexes;
     private Map<PlayerColor, Integer> arrowIndexes;
+    private Map<Integer, Integer> arrowTargets;
     private Map<PlayerColor, List<HomeSquare>> homePaths;
 
     /**
@@ -72,8 +74,18 @@ public abstract class BoardBuilder {
     /** @return the difficulty of the boards this builder makes */
     protected abstract Difficulty difficulty();
 
-    /** @return the number of squares on the shared route */
+    /** @return the number of squares on the shared route, all rings together */
     protected abstract int routeLength();
+
+    /**
+     * Optional step: boards with outer rings (Medium, Hard) list their rings here.
+     *
+     * @return the number of squares of each ring, innermost first; they must add up to
+     *         {@link #routeLength()}. The default is one ring of the whole route.
+     */
+    protected List<Integer> ringLengths() {
+        return List.of(routeLength());
+    }
 
     /**
      * Places each colour's Start and Arrow squares at their fixed indexes, using
@@ -110,10 +122,19 @@ public abstract class BoardBuilder {
         startIndexes.put(color, index);
     }
 
-    /** Puts the Arrow square of a colour on the route. */
+    /** Puts the Arrow square that leads a colour into its home path on the route. */
     protected final void placeArrow(PlayerColor color, int index) {
         put(new ArrowSquare(index, color));
         arrowIndexes.put(color, index);
+    }
+
+    /**
+     * Puts an Arrow square of a colour on an outer ring; it leads that colour's pieces to
+     * the square {@code leadsTo} on the next ring inwards (SRS FR-B-08).
+     */
+    protected final void placeArrowInwards(PlayerColor color, int index, int leadsTo) {
+        put(new ArrowSquare(index, color));
+        arrowTargets.put(index, leadsTo);
     }
 
     // ---- Common steps -----------------------------------------------------------------------
@@ -122,6 +143,7 @@ public abstract class BoardBuilder {
         route = new Square[routeLength()];
         startIndexes = new EnumMap<>(PlayerColor.class);
         arrowIndexes = new EnumMap<>(PlayerColor.class);
+        arrowTargets = new HashMap<>();
     }
 
     /** Protection, Question and Surprise squares go on random squares that are still free. */
@@ -175,7 +197,13 @@ public abstract class BoardBuilder {
     }
 
     private Board assemble() {
-        return new Board(difficulty(), List.of(route), homePaths, startIndexes, arrowIndexes);
+        try {
+            return new Board(difficulty(), List.of(route), ringLengths(), homePaths,
+                    startIndexes, arrowIndexes, arrowTargets);
+        } catch (IllegalArgumentException | IndexOutOfBoundsException e) {
+            throw new IllegalStateException("the steps did not make a valid board: "
+                    + e.getMessage(), e);
+        }
     }
 
     private void put(Square square) {
