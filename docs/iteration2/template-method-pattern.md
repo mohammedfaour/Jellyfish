@@ -168,7 +168,7 @@ The same diagram as plain text, for the Word document:
 public final Board build() {
     createEmptyRoute();
     placeStartAndArrowSquares();   // filled in by each level
-    placeRandomSquares();          // shared: uses protectionCount(), questionCountPerLevel(), surpriseCount()
+    placeRandomSquares();          // shared: Protection, Question, Surprise squares
     fillRegularSquares();          // shared
     createHomePaths();             // shared
     return assemble();             // shared: creates the Board
@@ -282,4 +282,4 @@ FR-B-01 (Easy board), FR-B-02 (Medium board), FR-B-03 (Hard board), FR-B-04 (spe
 
 Also checked: before and after the refactoring, 200 seeded Easy boards, every colour's path and every next-square link were compared and are identical, so Easy games did not change.
 
-Result on 05/12/2026: `mvn clean package` gives **350 tests, 0 failures, 0 errors** (built for Java 17, run on JDK 21.0.13). JaCoCo line coverage: `BoardBuilder` 98.6%, `EasyBoardBuilder` 100%, `MediumBoardBuilder` 100%, `HardBoardBuilder` 100%, `RingLayout` 100%, `Board` 93.3%, and the whole Model package 96.8%.
+Result on 05/12/2026: `mvn clean package` gives **362 tests, 0 failures, 0 errors** (built for Java 17, run on JDK 21.0.13). JaCoCo line coverage: `BoardBuilder` 98.6%, `EasyBoardBuilder` 100%, `MediumBoardBuilder` 100%, `HardBoardBuilder` 100%, `RingLayout` 100%, `Board` 93.3%, and the whole Model package 96.8%.
