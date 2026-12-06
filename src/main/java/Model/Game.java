@@ -82,13 +82,15 @@ public class Game {
     private AskedQuestion askedQuestion;
 
     /**
-     * Starts a game with the dice of its level and a new random board.
+     * Starts a game with the dice of its level, a new random board and the questions of the
+     * team's questions file (FR-Q-01, FR-Q-03): a move onto a Question square asks one.
      *
      * @param config the setup chosen by the players
      * @throws UnsupportedOperationException if the board for the difficulty is not built yet
+     * @throws IllegalStateException if the questions file is missing or has a bad row
      */
     public Game(GameConfig config) {
-        this(config, diceOfLevel(config), new Random());
+        this(config, diceOfLevel(config), new Random(), QuestionLoader.loadDefault(new Random()));
     }
 
     /**

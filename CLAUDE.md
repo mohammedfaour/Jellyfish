@@ -11,8 +11,8 @@ Ludo with Software Engineering quiz questions — a Java 17 / Swing desktop game
 Requires JDK 17+ and Maven 3.8+. There is no linter or formatter configured.
 
 ```bash
-mvn clean package                              # compile, run all tests, build target/iteration1_Jellyfish.jar
-java -jar target/iteration1_Jellyfish.jar      # run the game (main class: Controller.Main)
+mvn clean package                              # compile, run all tests, build target/iteration2_Jellyfish.jar
+java -jar target/iteration2_Jellyfish.jar      # run the game (main class: Controller.Main)
 mvn test                                       # tests only
 mvn test -Dtest=BoardFactoryTest               # one test class
 mvn test -Dtest=BoardFactoryTest#sameSeedGivesTheSameBoard   # one test method

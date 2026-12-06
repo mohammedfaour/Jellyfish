@@ -11,7 +11,7 @@ Ludo with Software Engineering questions. Group Jellyfish, Software Engineering 
 
 ```bash
 mvn clean package               # compiles, runs the JUnit tests, builds the JAR
-java -jar target/iteration1_Jellyfish.jar
+java -jar target/iteration2_Jellyfish.jar
 ```
 
 In IntelliJ IDEA: **File → Open** the folder, wait for Maven to import, then run `Controller.Main`.

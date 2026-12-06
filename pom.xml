@@ -26,8 +26,8 @@
     </dependencies>
 
     <build>
-        <!-- The runnable file is target/iteration1_Jellyfish.jar -->
-        <finalName>iteration1_Jellyfish</finalName>
+        <!-- The runnable file is target/iteration2_Jellyfish.jar -->
+        <finalName>iteration2_Jellyfish</finalName>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
