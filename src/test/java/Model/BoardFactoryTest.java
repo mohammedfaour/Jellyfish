@@ -159,13 +159,14 @@ class BoardFactoryTest {
     }
 
     @Test
-    void factoryBuildsEasyAndRejectsLevelsPlannedForLater() {
-        assertEquals(Difficulty.EASY,
-                BoardFactory.createBoard(Difficulty.EASY, new Random(1)).getDifficulty());
-        assertThrows(UnsupportedOperationException.class,
-                () -> BoardFactory.createBoard(Difficulty.MEDIUM, new Random(1)));
-        assertThrows(UnsupportedOperationException.class,
-                () -> BoardFactory.createBoard(Difficulty.HARD, new Random(1)));
+    void factoryBuildsTheBoardOfEveryDifficulty() {
+        for (Difficulty difficulty : Difficulty.values()) {
+            assertEquals(difficulty,
+                    BoardFactory.createBoard(difficulty, new Random(1)).getDifficulty());
+        }
+        assertEquals(52, BoardFactory.createBoard(Difficulty.EASY, new Random(1)).getRouteLength());
+        assertEquals(116, BoardFactory.createBoard(Difficulty.MEDIUM, new Random(1)).getRouteLength());
+        assertEquals(188, BoardFactory.createBoard(Difficulty.HARD, new Random(1)).getRouteLength());
         assertThrows(IllegalArgumentException.class,
                 () -> BoardFactory.createBoard(null, new Random(1)));
         assertThrows(IllegalArgumentException.class, () -> BoardFactory.createEasy(null));

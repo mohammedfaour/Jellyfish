@@ -171,6 +171,39 @@ class BoardBuilderTest {
     }
 
     @Test
+    void ringsThatDoNotAddUpToTheRouteAreRejected() {
+        BoardBuilder wrongRings = new BuilderWithAllSquareTypes(new Random(1), 4, 0, 0) {
+            @Override
+            protected List<Integer> ringLengths() {
+                return List.of(40, 10);
+            }
+        };
+        assertThrows(IllegalStateException.class, wrongRings::build);
+    }
+
+    @Test
+    void aColourThatCannotReachItsHomeArrowIsRejected() {
+        BoardBuilder noWayHome = new BuilderWithAllSquareTypes(new Random(1), 4, 0, 0) {
+            @Override
+            protected List<Integer> ringLengths() {
+                return List.of(26, 26);
+            }
+
+            @Override
+            protected void placeStartAndArrowSquares() {
+                // Every Start square is on the outer ring (26-51), but there is no arrow
+                // leading inwards, while the home arrows are on the inner ring (0-25).
+                PlayerColor[] colors = PlayerColor.values();
+                for (int i = 0; i < colors.length; i++) {
+                    placeStart(colors[i], 26 + i * 6);
+                    placeArrow(colors[i], i * 6);
+                }
+            }
+        };
+        assertThrows(IllegalStateException.class, noWayHome::build);
+    }
+
+    @Test
     void nullRandomIsRejected() {
         assertThrows(IllegalArgumentException.class, () -> new EasyBoardBuilder(null));
     }

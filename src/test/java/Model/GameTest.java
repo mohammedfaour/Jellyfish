@@ -208,10 +208,14 @@ class GameTest {
     }
 
     @Test
-    void boardsPlannedForLaterAreNotAvailableYet() {
-        GameConfig medium = new GameConfig(Difficulty.MEDIUM,
-                List.of("Dana", "Omar"), List.of(PlayerColor.RED, PlayerColor.GREEN));
+    void mediumAndHardGamesUseTheirOwnBoard() {
+        for (Difficulty difficulty : List.of(Difficulty.MEDIUM, Difficulty.HARD)) {
+            GameConfig config = new GameConfig(difficulty,
+                    List.of("Dana", "Omar"), List.of(PlayerColor.RED, PlayerColor.GREEN));
 
-        assertThrows(UnsupportedOperationException.class, () -> new Game(medium));
+            Game game = new Game(config);
+
+            assertEquals(difficulty, game.getBoard().getDifficulty());
+        }
     }
 }
