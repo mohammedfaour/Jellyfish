@@ -258,13 +258,22 @@ public class GameView extends JPanel implements GameListener {
     /**
      * On Medium and Hard: the number of steps the Model gives for this roll (FR-G-11), e.g.
      * " (8 steps)". Empty on Easy, where the die value is the number of steps.
+     * <p>
+     * The steps are counted for a legal piece that is already on the board. A piece in its
+     * castle has no step count: it enters with the regular 6 (FR-G-12), and asking the Model
+     * for its steps throws. When only castle pieces can move, the text is empty.
      */
-    private static String stepsText(Game game, RollResult roll) {
-        if (!roll.hasMultiplier() || roll.legalMoves().isEmpty()) {
+    static String stepsText(Game game, RollResult roll) {
+        if (!roll.hasMultiplier()) {
             return "";
         }
-        int steps = game.stepsFor(roll.legalMoves().get(0));
-        return " (" + steps + (steps == 1 ? " step" : " steps") + ")";
+        for (Piece piece : roll.legalMoves()) {
+            if (!piece.isInCastle()) {
+                int steps = game.stepsFor(piece);
+                return " (" + steps + (steps == 1 ? " step" : " steps") + ")";
+            }
+        }
+        return "";
     }
 
     /** Observer: no more rolls once the game is over. */
