@@ -14,6 +14,9 @@ import java.util.Random;
  * <pre>
  *   WAITING_FOR_ROLL --roll()--&gt; WAITING_FOR_MOVE --move()--&gt; WAITING_FOR_ROLL
  *         (no piece can move: stays WAITING_FOR_ROLL)  (one player left: GAME_OVER)
+ *                                                      (landed on a Question square:
+ *                                                       WAITING_FOR_ANSWER --answerQuestion()--&gt;
+ *                                                       WAITING_FOR_ROLL or GAME_OVER)
  * </pre>
  * The movement rules are in {@link MoveService}, the capture rules in {@link CaptureRules}
  * and the turn rules in {@link TurnManager}.
@@ -33,8 +36,10 @@ import java.util.Random;
  * {@link MoveService}, which uses it for every ordinary move: {@link RegularMovement} on
  * Easy, {@link MultiplierMovement} on Medium and Hard.
  * <p>
- * <b>Question effects (FR-Q-06..09).</b> After a primary move lands on a Question square and
- * the question is answered, the question flow calls {@link #applyQuestionEffect}.
+ * <b>Questions (FR-Q-03..09).</b> When a move ends on a Question square, the game picks a
+ * question of the square's level from its {@link QuestionBank} and waits for
+ * {@link #answerQuestion(int)}, which applies the effect ({@link #applyQuestionEffect}).
+ * A game created without a question bank asks no questions.
  * <p>
  * <b>Observer pattern.</b> The game is the subject: views and controllers register as
  * {@link GameListener}s and are told after every roll and move, and when the game is
@@ -48,6 +53,11 @@ public class Game {
         WAITING_FOR_ROLL,
         /** The current player must choose one of {@link #getLegalMoves()} to move. */
         WAITING_FOR_MOVE,
+        /**
+         * A piece landed on a Question square: {@link #getAskedQuestion()} must be answered
+         * with {@link #answerQuestion(int)} before the next roll (FR-Q-03).
+         */
+        WAITING_FOR_ANSWER,
         /** Only one player has not finished; the ranking is complete; no more rolls or moves. */
         GAME_OVER
     }
@@ -60,6 +70,8 @@ public class Game {
     private final QuestionEffect questionEffect;
     private final TurnManager turnManager;
     private final Ranking ranking;
+    /** The questions to ask, or {@code null} if this game asks none (e.g. in rule tests). */
+    private final QuestionBank questionBank;
 
     private final List<GameListener> listeners = new ArrayList<>();
 
@@ -67,6 +79,7 @@ public class Game {
     private int lastRoll;
     private DiceRoll lastDiceRoll;
     private List<Piece> legalMoves = List.of();
+    private AskedQuestion askedQuestion;
 
     /**
      * Starts a game with the dice of its level and a new random board.
@@ -93,18 +106,33 @@ public class Game {
     }
 
     /**
-     * Starts a game.
+     * Starts a game that asks no questions: a piece on a Question square is treated like on
+     * any other square. Rule tests use it.
      *
      * @param config the setup chosen by the players
      * @param dice   the dice to roll, normally from {@link DiceFactory#createDice(Random)}
      * @param random random source for the board's random squares; pass a seeded
      *               {@code Random} in tests to get the same board every time
-     * @throws UnsupportedOperationException if the board for the difficulty is not built yet
      */
     public Game(GameConfig config, DiceSet dice, Random random) {
+        this(config, dice, random, null);
+    }
+
+    /**
+     * Starts a game.
+     *
+     * @param config       the setup chosen by the players
+     * @param dice         the dice to roll, normally from {@link DiceFactory#createDice(Random)}
+     * @param random       random source for the board's random squares; pass a seeded
+     *                     {@code Random} in tests to get the same board every time
+     * @param questionBank the questions asked on Question squares (FR-Q-03, FR-Q-04), or
+     *                     {@code null} for a game that asks none
+     */
+    public Game(GameConfig config, DiceSet dice, Random random, QuestionBank questionBank) {
         if (config == null || dice == null || random == null) {
             throw new IllegalArgumentException("config, dice and random must not be null");
         }
+        this.questionBank = questionBank;
         this.config = config;
         this.dice = dice;
         this.board = BoardFactory.createBoard(config.getDifficulty(), random);
@@ -181,6 +209,7 @@ public class Game {
         } else {
             turnManager.afterMove(lastRoll);
             phase = Phase.WAITING_FOR_ROLL;
+            askIfOnQuestionSquare(mover, piece);
         }
         for (GameListener listener : List.copyOf(listeners)) {
             listener.pieceMoved(this, mover, result);
@@ -245,6 +274,47 @@ public class Game {
     public QuestionEffectResult applyQuestionEffect(Piece piece, QuestionLevel level,
                                                     boolean correct) {
         requirePhase(Phase.WAITING_FOR_ROLL);
+        return applyEffect(piece, level, correct);
+    }
+
+    /**
+     * A primary move that ends on a Question square asks a question of the square's level
+     * (FR-Q-03, FR-Q-04). Only {@link #move(Piece)} calls this, so a question effect never
+     * asks another question (FR-Q-09).
+     */
+    private void askIfOnQuestionSquare(Player mover, Piece piece) {
+        if (questionBank != null && piece.getSquare(board) instanceof QuestionSquare square) {
+            askedQuestion = new AskedQuestion(mover, piece, questionBank.pick(square.getLevel()));
+            phase = Phase.WAITING_FOR_ANSWER;
+        }
+    }
+
+    /**
+     * Answers the question asked after the last move (FR-Q-05) and applies its effect to the
+     * piece on the Question square (FR-Q-06..09, see {@link #applyQuestionEffect}). Then the
+     * game waits for the next roll, or is over if the effect finished the last player.
+     *
+     * @param chosenIndex the option the player chose, 0 to 3
+     * @return whether the answer was correct and what the effect did
+     * @throws IllegalStateException    if no question is waiting for an answer
+     * @throws IllegalArgumentException if the index is not an option; nothing changes then
+     */
+    public QuestionAnswer answerQuestion(int chosenIndex) {
+        requirePhase(Phase.WAITING_FOR_ANSWER);
+        AskedQuestion asked = askedQuestion;
+        boolean correct = asked.question().isCorrect(chosenIndex);
+        askedQuestion = null;
+        phase = Phase.WAITING_FOR_ROLL;
+        QuestionEffectResult effect = applyEffect(asked.piece(), asked.level(), correct);
+        return new QuestionAnswer(asked, chosenIndex, correct, effect);
+    }
+
+    /** @return the question waiting for an answer, or {@code null} if there is none */
+    public AskedQuestion getAskedQuestion() {
+        return askedQuestion;
+    }
+
+    private QuestionEffectResult applyEffect(Piece piece, QuestionLevel level, boolean correct) {
         Player owner = ownerOf(piece);
         QuestionEffectResult result = questionEffect.apply(piece, level, correct);
         if (owner.hasWon(board) && !ranking.isRanked(owner)) {
