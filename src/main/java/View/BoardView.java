@@ -2,16 +2,20 @@ package View;
 
 import Model.ArrowSquare;
 import Model.Board;
+import Model.DoubleBlock;
 import Model.Game;
 import Model.GameListener;
 import Model.HomeSquare;
 import Model.MoveResult;
+import Model.QuestionEffectResult;
 import Model.Piece;
 import Model.Player;
 import Model.PlayerColor;
+import Model.QuestionSquare;
 import Model.RollResult;
 import Model.Square;
 import Model.StartSquare;
+import Model.SurpriseSquare;
 
 import javax.swing.JPanel;
 import java.awt.BasicStroke;
@@ -54,6 +58,7 @@ public class BoardView extends JPanel implements GameListener {
     /** Places of the four pieces inside a castle, as (column, row) from the castle corner. */
     private static final int[][] CASTLE_PLACES = {{2, 2}, {3, 2}, {2, 3}, {3, 3}};
 
+    private transient Game game;
     private transient Board board;
     private transient BoardLayout layout;
     private transient List<Piece> pieces = List.of();
@@ -93,6 +98,7 @@ public class BoardView extends JPanel implements GameListener {
         for (Player player : game.getPlayers()) {
             all.addAll(player.getPieces());
         }
+        this.game = game;
         board = game.getBoard();
         layout = BoardLayout.forDifficulty(board.getDifficulty());
         if (layout.getRouteLength() != board.getRouteLength()) {
@@ -113,6 +119,12 @@ public class BoardView extends JPanel implements GameListener {
     /** Observer: the pieces know their new places, so drawing again is enough. */
     @Override
     public void pieceMoved(Game game, Player mover, MoveResult result) {
+        setHighlighted(List.of());
+    }
+
+    /** Observer: a question moved a piece forward or back - draw it in its new place. */
+    @Override
+    public void questionEffectApplied(Game game, QuestionEffectResult result) {
         setHighlighted(List.of());
     }
 
@@ -145,6 +157,7 @@ public class BoardView extends JPanel implements GameListener {
             drawRouteSquare(g, board.getRouteSquare(i), layout.routeCell(i), cell);
         }
         drawPieces(g, cell);
+        drawDoubleBlocks(g, cell);
         g.dispose();
     }
 
@@ -211,6 +224,10 @@ public class BoardView extends JPanel implements GameListener {
         } else if (square instanceof ArrowSquare arrow) {
             background = BoardColors.light(arrow.getColor());
             symbol = layout.arrowTowardsCentre(p);
+        } else if (square instanceof QuestionSquare question) {
+            background = BoardColors.question(question.getLevel());
+        } else if (square instanceof SurpriseSquare) {
+            background = BoardColors.SURPRISE;
         } else if (square.isProtected()) {
             background = BoardColors.PROTECTION;
         }
@@ -254,13 +271,39 @@ public class BoardView extends JPanel implements GameListener {
             List<Piece> here = entry.getValue();
             int columns = here.size() == 1 ? 1 : 2;
             int size = cell / columns;
+            int rows = (here.size() + columns - 1) / columns;
+            int top = (cell - Math.min(rows, columns) * size) / 2; // centre one row of two
             for (int i = 0; i < here.size(); i++) {
                 int x = entry.getKey().x * cell + (i % columns) * size;
-                int y = entry.getKey().y * cell + (i / columns % columns) * size;
+                int y = entry.getKey().y * cell + top + (i / columns % columns) * size;
                 Piece piece = here.get(i);
                 drawPiece(g, piece.getColor(), x, y, size, highlighted.contains(piece));
                 pieceBounds.put(piece, new Rectangle(x + offsetX, y + offsetY, size, size));
             }
+        }
+    }
+
+    /**
+     * Marks every Double Block (FR-M-06, FR-UI-07): a thick frame in the owner's colour
+     * around the square, so opponents see it cannot be passed.
+     */
+    private void drawDoubleBlocks(Graphics2D g, int cell) {
+        if (game == null) {
+            return;
+        }
+        for (DoubleBlock block : game.getDoubleBlocks()) {
+            Point p = cellOf(block.pieces().get(0));
+            int frame = Math.max(3, cell / 8);
+            int x = p.x * cell + frame / 2;
+            int y = p.y * cell + frame / 2;
+            // A black frame with a white line inside stands out on any square colour.
+            g.setStroke(new BasicStroke(frame));
+            g.setColor(Color.BLACK);
+            g.drawRect(x, y, cell - frame, cell - frame);
+            g.setStroke(new BasicStroke(1.5f));
+            g.setColor(Color.WHITE);
+            g.drawRect(x + frame / 2 + 1, y + frame / 2 + 1, cell - 2 * frame - 2, cell - 2 * frame - 2);
+            g.setStroke(new BasicStroke(1f));
         }
     }
 

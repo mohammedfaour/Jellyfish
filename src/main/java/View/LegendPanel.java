@@ -1,6 +1,7 @@
 package View;
 
 import Model.PlayerColor;
+import Model.QuestionLevel;
 
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
@@ -30,6 +31,11 @@ public class LegendPanel extends JPanel {
         add(entry(BoardColors.light(PlayerColor.RED), "\u2191", "Arrow - turn into your home path"));
         add(entry(BoardColors.light(PlayerColor.RED), "", "Home path - only your colour (safe)"));
         add(entry(BoardColors.light(PlayerColor.RED), "\u2302", "Finish - the piece is done"));
+        add(entry(BoardColors.question(QuestionLevel.EASY), "?", "Easy question - 1 step"));
+        add(entry(BoardColors.question(QuestionLevel.MEDIUM), "?", "Medium question - 2 steps"));
+        add(entry(BoardColors.question(QuestionLevel.HARD), "?", "Hard question - 3 steps"));
+        add(entry(BoardColors.SURPRISE, "!", "Surprise (safe)"));
+        add(entry(Color.WHITE, "\u25A3", "Double Block - can't be passed"));
     }
 
     private static JPanel entry(Color background, String symbol, String text) {
