@@ -164,6 +164,29 @@ class QuestionTriggerTest {
     }
 
     @Test
+    void aGameStartedFromTheSetupScreenAsksQuestionsFromTheQuestionsFile() {
+        // Game(GameConfig) is what the setup screen uses; it loads questions_Jellyfish.xlsx.
+        Game game = new Game(config(Difficulty.MEDIUM));
+        Random choices = new Random(5);
+        for (int step = 0; step < 100_000 && !game.isOver(); step++) {
+            switch (game.getPhase()) {
+                case WAITING_FOR_ROLL -> game.roll();
+                case WAITING_FOR_MOVE -> {
+                    List<Piece> legal = game.getLegalMoves();
+                    game.move(legal.get(choices.nextInt(legal.size())));
+                }
+                case WAITING_FOR_ANSWER -> {
+                    Question question = game.getAskedQuestion().question();
+                    assertEquals(game.getAskedQuestion().level(), question.getLevel());
+                    return; // a question from the file was asked
+                }
+                default -> fail("unexpected phase " + game.getPhase());
+            }
+        }
+        fail("no question was asked in a whole Medium game");
+    }
+
+    @Test
     void anInvalidAnswerChangesNothing() {
         Game game = gameAfterMovingOntoAQuestionSquare();
         AskedQuestion asked = game.getAskedQuestion();
