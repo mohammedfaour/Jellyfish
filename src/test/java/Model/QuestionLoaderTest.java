@@ -40,6 +40,14 @@ class QuestionLoaderTest {
     }
 
     @Test
+    void theQuestionsFileHasAtLeastTenQuestionsOfEveryLevel() {
+        QuestionBank bank = QuestionLoader.loadDefault(new Random(1));
+
+        assertTrue(bank.meetsMinimum(), "FR-Q-01");
+        assertTrue(bank.size() >= QuestionBank.MIN_TOTAL, "FR-Q-01");
+    }
+
+    @Test
     void theQuestionsFileIsReadRowByRow() throws IOException {
         List<Question> questions;
         try (InputStream in = QuestionLoader.class.getResourceAsStream(QuestionLoader.RESOURCE)) {
