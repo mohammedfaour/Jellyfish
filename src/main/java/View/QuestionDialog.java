@@ -44,6 +44,10 @@ public final class QuestionDialog extends JDialog {
     private static final Color WRONG = new Color(245, 195, 195);
     private static final Color RIGHT_TEXT = new Color(30, 120, 50);
     private static final Color WRONG_TEXT = new Color(180, 30, 30);
+    /** Options longer than this wrap onto a second line. */
+    private static final int MAX_OPTION_CHARS = 60;
+    /** Width of a wrapped option, so the window keeps its normal width of about 560 pixels. */
+    private static final int OPTION_WRAP_WIDTH = 440;
 
     private final ArrayList<String> options;
     private final int correctIndex;
@@ -131,13 +135,17 @@ public final class QuestionDialog extends JDialog {
         text.setFocusable(false);
         text.setOpaque(false);
         text.setColumns(36);
+        // pack() asks for the height of the text before the text has a width, so a long
+        // question counted as one line: the window was too short and the last options were
+        // cut off. Giving the text its width first makes its height count every wrapped line.
+        text.setSize(text.getPreferredSize().width, Short.MAX_VALUE);
         text.setAlignmentX(Component.LEFT_ALIGNMENT);
         body.add(text);
         body.add(Box.createVerticalStrut(12));
 
         ButtonGroup group = new ButtonGroup();
         for (int i = 0; i < options.size(); i++) {
-            JRadioButton button = new JRadioButton((char) ('A' + i) + ".  " + options.get(i));
+            JRadioButton button = new JRadioButton(optionLabel(i, options.get(i)));
             button.setFont(new Font("Arial", Font.PLAIN, 15));
             button.setOpaque(true);
             button.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -158,6 +166,20 @@ public final class QuestionDialog extends JDialog {
             body.add(Box.createVerticalStrut(4));
         }
         return body;
+    }
+
+    /**
+     * @return "A.  option"; a long option wraps onto more lines (HTML with a fixed width),
+     *         so the window does not grow wider than the screen
+     */
+    static String optionLabel(int index, String option) {
+        String label = (char) ('A' + index) + ".  " + option;
+        if (label.length() <= MAX_OPTION_CHARS) {
+            return label;
+        }
+        String escaped = label.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                .replaceFirst("\\.  ", ".&nbsp; "); // HTML would join the two spaces after "A."
+        return "<html><body style='width: " + OPTION_WRAP_WIDTH + "px'>" + escaped + "</body></html>";
     }
 
     private JComponent createFooter() {
