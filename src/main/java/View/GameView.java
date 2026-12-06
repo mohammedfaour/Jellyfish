@@ -201,7 +201,11 @@ public class GameView extends JPanel implements GameListener {
         } else if (result.finished()) {
             message.append(" A piece reached home!");
         }
-        if (!game.isOver()) {
+        if (game.getPhase() == Game.Phase.WAITING_FOR_ANSWER) {
+            // FR-Q-03: the question window opens now; the turn text follows the answer.
+            message.append(" Question square - ").append(mover.getName())
+                   .append(" must answer a question.");
+        } else if (!game.isOver()) {
             if (game.getCurrentPlayer() == mover) {
                 message.append(" Rolled a 6 - roll again.");
             } else {
@@ -242,6 +246,9 @@ public class GameView extends JPanel implements GameListener {
         }
         if (result.finished()) {
             message.append(" A piece reached home!");
+        }
+        if (!game.isOver()) {
+            message.append(" ").append(nextTurnText(game));
         }
         showMessage(message.toString());
         rollButton.setEnabled(game.getPhase() == Game.Phase.WAITING_FOR_ROLL);

@@ -1,12 +1,15 @@
 package Controller;
 
+import Model.AskedQuestion;
 import Model.Game;
 import Model.GameConfig;
 import Model.GameHistory;
 import Model.GameListener;
 import Model.HistoryRecorder;
 import Model.Piece;
+import Model.Question;
 import View.GameView;
+import View.QuestionDialog;
 
 import javax.swing.JOptionPane;
 import javax.swing.Timer;
@@ -18,6 +21,8 @@ import java.time.Clock;
  * <ul>
  *   <li>"Roll Dice" calls {@link Game#roll()};</li>
  *   <li>clicking a highlighted piece calls {@link Game#move(Piece)};</li>
+ *   <li>if the piece landed on a Question square, the question window is shown and the
+ *       chosen option is passed to {@link Game#answerQuestion(int)} (FR-Q-03..05);</li>
  *   <li>a timer shows how long the game has been running.</li>
  * </ul>
  * <b>Observer pattern.</b> The controller does not update the screen after a roll or a
@@ -104,7 +109,29 @@ public class GameController implements GameListener {
     private void movePiece(Piece piece) {
         if (game != null && game.getPhase() == Game.Phase.WAITING_FOR_MOVE) {
             game.move(piece);
+            askQuestionIfWaiting();
         }
+    }
+
+    /**
+     * After a move that ended on a Question square, the game waits for an answer
+     * (FR-Q-03, FR-Q-04). Shows the question window to the player who moved and passes the
+     * chosen option to the Model, which applies the effect (FR-Q-05..09). The views show the
+     * effect as observers ({@code questionEffectApplied}).
+     * <p>
+     * The window is opened here, after {@link Game#move(Piece)} has returned, and not inside
+     * an observer method: a modal window inside a notification would block the other
+     * observers until the player answers.
+     */
+    private void askQuestionIfWaiting() {
+        if (game == null || game.getPhase() != Game.Phase.WAITING_FOR_ANSWER) {
+            return;
+        }
+        AskedQuestion asked = game.getAskedQuestion();
+        Question question = asked.question();
+        int choice = QuestionDialog.ask(view, asked.player().getName(), asked.level(),
+                question.getText(), question.getOptions(), question.getCorrectIndex());
+        game.answerQuestion(choice);
     }
 
     /** Observer: the game is over - stop the clock and show the results. */
