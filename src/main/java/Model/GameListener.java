@@ -44,6 +44,17 @@ public interface GameListener {
     }
 
     /**
+     * Called after a Surprise event was applied (FR-S-09: report the event and its outcome).
+     * For event 2 it is called after the player chose the opponent piece. The board, the
+     * pieces and whose turn it is already show the result of the event.
+     *
+     * @param game   the game that changed
+     * @param result the event and what it did
+     */
+    default void surpriseEventApplied(Game game, SurpriseResult result) {
+    }
+
+    /**
      * Called once, when the ranking is complete and the game is over (FR-M-13).
      *
      * @param game the finished game

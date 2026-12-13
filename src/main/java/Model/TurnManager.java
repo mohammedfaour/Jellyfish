@@ -10,6 +10,8 @@ package Model;
  *   <li>Any other roll ends the turn after the move, or at once if no piece can move.</li>
  *   <li>A player who has finished all four pieces is skipped from then on
  *       ({@link #markFinished}, SRS FR-M-12).</li>
+ *   <li>A player hit by Surprise event 5 loses the next turn once ({@link #loseNextTurn},
+ *       SRS FR-S-07).</li>
  * </ul>
  * Created by {@link Game}, which calls {@link #afterRoll} and {@link #afterMove}.
  */
@@ -34,6 +36,7 @@ public class TurnManager {
 
     private final int playerCount;
     private final boolean[] finished;
+    private final boolean[] losesNextTurn;
     private int finishedCount;
     private int currentPlayer;
     private int sixesInARow;
@@ -45,6 +48,39 @@ public class TurnManager {
         }
         this.playerCount = playerCount;
         this.finished = new boolean[playerCount];
+        this.losesNextTurn = new boolean[playerCount];
+    }
+
+    /**
+     * Surprise event 5 (SRS FR-S-07): the current player loses the next turn opportunity,
+     * exactly once. The turn passes now.
+     * <ul>
+     *   <li>If the move that triggered the event earned an extra roll (a regular 6), that
+     *       extra roll is the opportunity that is lost (assumption A7).</li>
+     *   <li>Otherwise the player's next regular turn is skipped once.</li>
+     * </ul>
+     *
+     * @param playerIndex      the player whose turn it is
+     * @param extraRollPending true if the triggering move was made with a regular 6
+     * @throws IllegalArgumentException if the index is not the current player
+     */
+    void loseNextTurn(int playerIndex, boolean extraRollPending) {
+        if (playerIndex != currentPlayer) {
+            throw new IllegalArgumentException("player " + playerIndex
+                    + " is not the current player " + currentPlayer);
+        }
+        if (!extraRollPending) {
+            losesNextTurn[playerIndex] = true;
+        }
+        passTurn();
+    }
+
+    /** @return true if the player will lose their next turn (SRS FR-S-07) */
+    public boolean losesNextTurn(int playerIndex) {
+        if (playerIndex < 0 || playerIndex >= playerCount) {
+            throw new IllegalArgumentException("no player " + playerIndex);
+        }
+        return losesNextTurn[playerIndex];
     }
 
     /**
@@ -135,11 +171,17 @@ public class TurnManager {
         return Outcome.TURN_PASSED;
     }
 
-    /** Gives the turn to the next player who has not finished. */
+    /**
+     * Gives the turn to the next player who has not finished. A player who loses a turn
+     * (FR-S-07) is skipped once and the mark is cleared.
+     */
     private void passTurn() {
+        boolean skip;
         do {
             currentPlayer = (currentPlayer + 1) % playerCount;
-        } while (finished[currentPlayer]); // ends: markFinished keeps one player playing
+            skip = finished[currentPlayer] || losesNextTurn[currentPlayer];
+            losesNextTurn[currentPlayer] = false;
+        } while (skip); // ends: one player keeps playing, and each mark is used only once
         sixesInARow = 0;
     }
 }
