@@ -16,6 +16,7 @@ import View.SurpriseDialog;
 import javax.swing.JOptionPane;
 import javax.swing.Timer;
 import java.time.Clock;
+import java.util.OptionalInt;
 
 /**
  * Controller of the game screen. It passes the user's actions to the game rules in the
@@ -179,6 +180,16 @@ public class GameController implements GameListener {
     public void gameOver(Game finished) {
         timer.stop();
         gameOverHandler.gameOver(finished, seconds);
+    }
+
+    /**
+     * @return the Game History number of the game that just ended (FR-H-02), or empty if it
+     *         was not saved. The recorder saves the game before the results screen opens.
+     */
+    public OptionalInt getSavedGameId() {
+        return recorder == null ? OptionalInt.empty()
+                : recorder.getSavedRecord().map(record -> OptionalInt.of(record.gameId()))
+                        .orElse(OptionalInt.empty());
     }
 
     /** Tells the players that the finished game could not be saved (DATA-02, DATA-06). */
