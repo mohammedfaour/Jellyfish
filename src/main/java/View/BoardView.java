@@ -15,6 +15,7 @@ import Model.QuestionSquare;
 import Model.RollResult;
 import Model.Square;
 import Model.StartSquare;
+import Model.SurpriseResult;
 import Model.SurpriseSquare;
 
 import javax.swing.JPanel;
@@ -125,6 +126,15 @@ public class BoardView extends JPanel implements GameListener {
     /** Observer: a question moved a piece forward or back - draw it in its new place. */
     @Override
     public void questionEffectApplied(Game game, QuestionEffectResult result) {
+        setHighlighted(List.of());
+    }
+
+    /**
+     * Observer: a Surprise event moved a piece or sent it to its castle - draw the pieces
+     * in their new places (FR-S-03..06, QUAL-07).
+     */
+    @Override
+    public void surpriseEventApplied(Game game, SurpriseResult result) {
         setHighlighted(List.of());
     }
 

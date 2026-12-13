@@ -8,8 +8,10 @@ import Model.GameListener;
 import Model.HistoryRecorder;
 import Model.Piece;
 import Model.Question;
+import Model.SurpriseResult;
 import View.GameView;
 import View.QuestionDialog;
+import View.SurpriseDialog;
 
 import javax.swing.JOptionPane;
 import javax.swing.Timer;
@@ -23,12 +25,16 @@ import java.time.Clock;
  *   <li>clicking a highlighted piece calls {@link Game#move(Piece)};</li>
  *   <li>if the piece landed on a Question square, the question window is shown and the
  *       chosen option is passed to {@link Game#answerQuestion(int)} (FR-Q-03..05);</li>
+ *   <li>if the piece landed on a Surprise square, event 2 asks for an opponent piece
+ *       ({@link Game#chooseSurpriseTarget(Piece)}) and every event is reported in a window
+ *       (FR-S-04, FR-S-09);</li>
  *   <li>a timer shows how long the game has been running.</li>
  * </ul>
  * <b>Observer pattern.</b> The controller does not update the screen after a roll or a
  * move: the views are observers of the game and update themselves
- * ({@link GameView#watch(Game)}). The controller is an observer too, but only of the end
- * of the game, when it stops the timer and opens the results screen.
+ * ({@link GameView#watch(Game)}). The controller is an observer too, of the end of the
+ * game, when it stops the timer and opens the results screen, and of Surprise events,
+ * which it reports in a window once the action that caused them has returned.
  * <p>
  * Every game also gets a {@link HistoryRecorder}, which saves it in the game history when
  * it ends (FR-H-01). It is registered before the controller, so the game is saved before
@@ -50,6 +56,8 @@ public class GameController implements GameListener {
     private Game game;
     private HistoryRecorder recorder;
     private int seconds;
+    /** The last Surprise event, shown after the action that caused it has returned. */
+    private SurpriseResult surpriseToShow;
 
     /**
      * @param view            the game screen
@@ -108,9 +116,41 @@ public class GameController implements GameListener {
 
     private void movePiece(Piece piece) {
         if (game != null && game.getPhase() == Game.Phase.WAITING_FOR_MOVE) {
-            game.move(piece);
+            Game current = game;
+            current.move(piece);
             askQuestionIfWaiting();
+            chooseSurpriseTargetIfWaiting();
+            showSurpriseIfAny(current);
         }
+    }
+
+    /**
+     * Surprise event 2 (FR-S-04): the player who landed on the Surprise square chooses the
+     * opponent piece; the Model rolls the die and moves it. Like the question window, this
+     * window is opened after {@link Game#move(Piece)} has returned.
+     */
+    private void chooseSurpriseTargetIfWaiting() {
+        if (game != null && game.getPhase() == Game.Phase.WAITING_FOR_SURPRISE_TARGET) {
+            game.chooseSurpriseTarget(SurpriseDialog.chooseTarget(view, game));
+        }
+    }
+
+    /** Reports the Surprise event of the last action, if there was one (FR-S-09). */
+    private void showSurpriseIfAny(Game current) {
+        SurpriseResult result = surpriseToShow;
+        surpriseToShow = null;
+        if (result != null) {
+            SurpriseDialog.showEvent(view, current, result);
+        }
+    }
+
+    /**
+     * Observer: remembers the event; the window is shown after the action has returned, so
+     * the other observers (board, side panel) are not blocked by a modal window.
+     */
+    @Override
+    public void surpriseEventApplied(Game changed, SurpriseResult result) {
+        surpriseToShow = result;
     }
 
     /**

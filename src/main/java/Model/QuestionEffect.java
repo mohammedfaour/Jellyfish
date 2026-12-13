@@ -1,8 +1,5 @@
 package Model;
 
-import java.util.List;
-import java.util.OptionalInt;
-
 /**
  * Moves the piece that answered a question (SRS FR-Q-06..09, user story US-8).
  * <ul>
@@ -26,8 +23,7 @@ import java.util.OptionalInt;
 public class QuestionEffect {
 
     private final Board board;
-    private final DoubleBlockRules blockRules;
-    private final CaptureRules captureRules;
+    private final SpecialMove specialMove;
 
     /**
      * @param board        the board of the game
@@ -35,12 +31,8 @@ public class QuestionEffect {
      * @param captureRules the capture rules of the game
      */
     QuestionEffect(Board board, DoubleBlockRules blockRules, CaptureRules captureRules) {
-        if (board == null || blockRules == null || captureRules == null) {
-            throw new IllegalArgumentException("board and rules must not be null");
-        }
+        this.specialMove = new SpecialMove(board, blockRules, captureRules);
         this.board = board;
-        this.blockRules = blockRules;
-        this.captureRules = captureRules;
     }
 
     /**
@@ -83,36 +75,9 @@ public class QuestionEffect {
             throw new IllegalArgumentException(piece + " is not on the route or home path");
         }
         int steps = stepsFor(level);
-        int from = piece.getProgress();
-        int to;
-        QuestionEffectResult.Limit limit = QuestionEffectResult.Limit.NONE;
-
-        if (correct) {
-            to = from + steps;
-            if (to > board.getFinishProgress(piece.getColor())) {
-                to = from;                                       // FR-Q-08: no overshoot
-                limit = QuestionEffectResult.Limit.OVERSHOOT_NO_MOVE;
-            }
-        } else {
-            to = from - steps;
-            if (to < 0) {
-                to = 0;                                          // FR-Q-07: own Start square
-                limit = QuestionEffectResult.Limit.STOPPED_AT_START;
-            }
-        }
-
-        OptionalInt block = blockRules.firstBlockOnPath(piece.getColor(), from, to);
-        if (block.isPresent()) {                                 // FR-Q-08: stop before it
-            to = block.getAsInt() + (correct ? -1 : 1);
-            limit = QuestionEffectResult.Limit.STOPPED_BEFORE_BLOCK;
-        }
-
-        List<Piece> captured = List.of();
-        if (to != from) {
-            piece.moveTo(to);
-            captured = captureRules.captureAt(piece);            // FR-Q-09
-        }
-        return new QuestionEffectResult(piece, level, correct, from, to, captured,
-                piece.isFinished(board), limit);
+        // FR-Q-07 (stop at Start), FR-Q-08 (blocks, finish), FR-Q-09 (capture, no new event)
+        SpecialMove.Outcome moved = specialMove.moveBy(piece, correct ? steps : -steps);
+        return new QuestionEffectResult(piece, level, correct, moved.fromProgress(),
+                moved.toProgress(), moved.captured(), piece.isFinished(board), moved.limit());
     }
 }

@@ -278,6 +278,10 @@ class MultiRingBoardTest {
                         List<Piece> legal = roll.legalMoves();
                         game.move(legal.get(choices.nextInt(legal.size())));
                     }
+                    if (game.getPhase() == Game.Phase.WAITING_FOR_SURPRISE_TARGET) {  // FR-S-04
+                        List<Piece> targets = game.getSurpriseTargets();
+                        game.chooseSurpriseTarget(targets.get(choices.nextInt(targets.size())));
+                    }
                 }
                 assertTrue(game.getRanking().isComplete(), context);
                 assertEquals(players, game.getRanking().getStandings().size(), context);

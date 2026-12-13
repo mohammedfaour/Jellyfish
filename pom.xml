@@ -31,8 +31,8 @@
     </dependencies>
 
     <build>
-        <!-- The runnable file is target/iteration2_Jellyfish.jar -->
-        <finalName>iteration2_Jellyfish</finalName>
+        <!-- The runnable file is target/iteration3_Jellyfish.jar -->
+        <finalName>iteration3_Jellyfish</finalName>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -72,6 +72,47 @@
                         </manifest>
                     </archive>
                 </configuration>
+            </plugin>
+            <!-- Fat JAR: puts every library the game needs at run time (such as the SQLite
+                 driver of the questions database) inside the JAR, so the game still opens
+                 with a double-click and needs nothing else installed but Java 17+.
+                 The fat JAR replaces target/iteration3_Jellyfish.jar. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-shade-plugin</artifactId>
+                <version>3.5.3</version>
+                <executions>
+                    <execution>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>shade</goal>
+                        </goals>
+                        <configuration>
+                            <createDependencyReducedPom>false</createDependencyReducedPom>
+                            <transformers>
+                                <!-- Double-click: the JAR must name the class to start -->
+                                <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
+                                    <mainClass>${main.class}</mainClass>
+                                </transformer>
+                                <!-- Keeps the libraries' service files (e.g. the JDBC driver
+                                     registration), merged instead of overwritten -->
+                                <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
+                            </transformers>
+                            <filters>
+                                <!-- A library's signature files would make Java reject the
+                                     merged JAR -->
+                                <filter>
+                                    <artifact>*:*</artifact>
+                                    <excludes>
+                                        <exclude>META-INF/*.SF</exclude>
+                                        <exclude>META-INF/*.DSA</exclude>
+                                        <exclude>META-INF/*.RSA</exclude>
+                                    </excludes>
+                                </filter>
+                            </filters>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>

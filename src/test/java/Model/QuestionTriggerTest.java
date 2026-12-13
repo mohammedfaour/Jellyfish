@@ -266,6 +266,10 @@ class QuestionTriggerTest {
                             game.answerQuestion(choices.nextInt(Question.OPTION_COUNT));
                             questionsAsked++;
                         }
+                        case WAITING_FOR_SURPRISE_TARGET -> {                        // FR-S-04
+                            List<Piece> targets = game.getSurpriseTargets();
+                            game.chooseSurpriseTarget(targets.get(choices.nextInt(targets.size())));
+                        }
                         default -> fail("unexpected phase " + game.getPhase());
                     }
                 }
