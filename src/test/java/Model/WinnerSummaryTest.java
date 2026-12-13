@@ -3,7 +3,14 @@ package Model;
 import Model.WinnerSummary.Medal;
 import Model.WinnerSummary.Place;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalInt;
 import java.util.Random;
@@ -21,13 +28,24 @@ class WinnerSummaryTest {
 
     private static final List<String> NAMES = List.of("Dana", "Omar", "Lior", "Noa");
 
-    /** Plays a seeded game to the end with random legal choices. */
-    private static Game finishedGame(Difficulty difficulty, int players, long seed) {
+    @TempDir
+    Path folder;
+
+    /** A seeded game that has not started yet. */
+    private static Game newGame(Difficulty difficulty, int players, long seed) {
         GameConfig config = new GameConfig(difficulty, NAMES.subList(0, players),
                 List.of(PlayerColor.values()).subList(0, players));
-        Game game = new Game(config,
+        return new Game(config,
                 DiceFactory.forDifficulty(difficulty).createDice(new Random(seed)),
                 new Random(seed), QuestionLoader.loadDefault(new Random(seed)));
+    }
+
+    /** Plays a seeded game to the end with random legal choices. */
+    private static Game finishedGame(Difficulty difficulty, int players, long seed) {
+        return playToTheEnd(newGame(difficulty, players, seed), seed);
+    }
+
+    private static Game playToTheEnd(Game game, long seed) {
         Random choices = new Random(seed * 31 + 7);
         for (int step = 0; !game.isOver(); step++) {
             if (step > 100_000) {
@@ -240,5 +258,79 @@ class WinnerSummaryTest {
 
         assertThrows(UnsupportedOperationException.class,
                 () -> places.add(place(3, "Lior", PlayerColor.YELLOW, 0)));
+    }
+
+    // UT-W-19 (black-box test BB-3, FR-UI-05)
+    @Test
+    void aThreePlayerMediumGameShowsThreeRanksTheDifficultyAndTheGameTime() {
+        Game game = finishedGame(Difficulty.MEDIUM, 3, 5);
+
+        WinnerSummary summary = WinnerSummary.of(game, 754, OptionalInt.empty());
+
+        assertEquals(List.of(1, 2, 3), summary.getPlaces().stream().map(Place::rank).toList());
+        assertEquals(game.getRanking().getStandings().stream().map(s -> s.player().getName()).toList(),
+                summary.getPlaces().stream().map(Place::name).toList());
+        assertEquals(Difficulty.MEDIUM, summary.getDifficulty());
+        assertEquals("Medium", summary.getDifficultyText());
+        assertEquals(754, summary.getSeconds());
+        assertEquals("12:34", summary.getDurationText());
+    }
+
+    // UT-W-21
+    @Test
+    void missingOrInvalidValuesAreRejected() {
+        List<Place> places = List.of(place(1, "Dana", PlayerColor.RED, 4),
+                place(2, "Omar", PlayerColor.GREEN, 0));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> WinnerSummary.of(null, 0, OptionalInt.empty()));
+        assertThrows(IllegalArgumentException.class,
+                () -> new WinnerSummary(null, Difficulty.EASY, 0, OptionalInt.empty()));
+        assertThrows(IllegalArgumentException.class,
+                () -> new WinnerSummary(places, null, 0, OptionalInt.empty()));
+        assertThrows(IllegalArgumentException.class,
+                () -> new WinnerSummary(places, Difficulty.EASY, 0, null));
+        assertThrows(IllegalArgumentException.class, () -> place(0, "Dana", PlayerColor.RED, 4));
+        assertThrows(IllegalArgumentException.class, () -> place(1, null, PlayerColor.RED, 4));
+        assertThrows(IllegalArgumentException.class, () -> place(1, " ", PlayerColor.RED, 4));
+        assertThrows(IllegalArgumentException.class, () -> place(1, "Dana", null, 4));
+        assertThrows(IllegalArgumentException.class,
+                () -> new Place(1, "Dana", PlayerColor.RED, 4, null));
+    }
+
+    // UT-W-20 (black-box test BB-4, FR-H-02)
+    @Test
+    void theWinnerScreenShowsTheNumberEachGameWasSavedUnder() throws IOException {
+        GameHistory history = new GameHistory(folder.resolve("history.csv"));
+        List<String> savedTexts = new ArrayList<>();
+        for (long seed = 1; seed <= 2; seed++) {
+            Game game = newGame(Difficulty.EASY, 2, seed);
+            HistoryRecorder recorder = new HistoryRecorder(history, Clock.systemUTC(),
+                    error -> fail("the game should be saved: " + error));
+            game.addListener(recorder);
+            playToTheEnd(game, seed);
+
+            OptionalInt savedId = recorder.getSavedRecord()
+                    .map(record -> OptionalInt.of(record.gameId())).orElse(OptionalInt.empty());
+            savedTexts.add(WinnerSummary.of(game, 0, savedId).getSavedText());
+        }
+
+        assertEquals(List.of("Saved to Game History (game #1)", "Saved to Game History (game #2)"),
+                savedTexts);
+        assertEquals(2, history.read().records().size(), "one record per game, none rewritten");
+
+        // A history file with a wrong header is not overwritten (DATA-02): no number is shown.
+        Path broken = folder.resolve("broken.csv");
+        Files.writeString(broken, "not the course header\r\n", StandardCharsets.UTF_8);
+        Game game = newGame(Difficulty.EASY, 2, 3);
+        List<Exception> failures = new ArrayList<>();
+        HistoryRecorder recorder = new HistoryRecorder(new GameHistory(broken), Clock.systemUTC(),
+                failures::add);
+        game.addListener(recorder);
+        playToTheEnd(game, 3);
+
+        assertEquals(1, failures.size());
+        assertTrue(recorder.getSavedRecord().isEmpty());
+        assertEquals("", WinnerSummary.of(game, 0, OptionalInt.empty()).getSavedText());
     }
 }

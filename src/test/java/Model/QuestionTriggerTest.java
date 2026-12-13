@@ -180,6 +180,11 @@ class QuestionTriggerTest {
                     assertEquals(game.getAskedQuestion().level(), question.getLevel());
                     return; // a question from the file was asked
                 }
+                // The game is not seeded, so Surprise event 2 (FR-S-04) may come before a question.
+                case WAITING_FOR_SURPRISE_TARGET -> {
+                    List<Piece> targets = game.getSurpriseTargets();
+                    game.chooseSurpriseTarget(targets.get(choices.nextInt(targets.size())));
+                }
                 default -> fail("unexpected phase " + game.getPhase());
             }
         }
