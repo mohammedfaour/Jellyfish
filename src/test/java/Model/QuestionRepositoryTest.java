@@ -3,6 +3,7 @@ package Model;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -50,6 +51,17 @@ class QuestionRepositoryTest {
         }
     }
 
+    /** The questions of the bundled questions file, read the same way the game reads them. */
+    private static List<Question> bundled() throws Exception {
+        try (InputStream in = QuestionLoader.class.getResourceAsStream(QuestionLoader.RESOURCE)) {
+            return QuestionLoader.read(in);
+        }
+    }
+
+    private static long bundledOfLevel(QuestionLevel level) throws Exception {
+        return bundled().stream().filter(q -> q.getLevel() == level).count();
+    }
+
     private static Question question(String text, int correctIndex, QuestionLevel level) {
         return new Question(text, List.of("Answer A", "Answer B", "Answer C", "Answer D"),
                 correctIndex, level);
@@ -64,10 +76,12 @@ class QuestionRepositoryTest {
         int imported = repository.createIfMissing();
 
         assertTrue(Files.exists(file()));
-        assertEquals(30, imported);
-        assertEquals(30, repository.count());
+        assertEquals(bundled().size(), imported);
+        assertEquals(bundled().size(), repository.count());
         for (QuestionLevel level : QuestionLevel.values()) {
-            assertEquals(10, repository.findByLevel(level).size(), "questions of " + level);
+            assertEquals(bundledOfLevel(level), repository.findByLevel(level).size(),
+                    "questions of " + level);
+            assertTrue(repository.findByLevel(level).size() >= QuestionBank.MIN_PER_LEVEL);
         }
     }
 
@@ -80,7 +94,7 @@ class QuestionRepositoryTest {
         int importedAgain = repository.createIfMissing();
 
         assertEquals(0, importedAgain);
-        assertEquals(31, repository.count());
+        assertEquals(bundled().size() + 1, repository.count());
     }
 
     // ------------------------------------------------------------------ adding and reading
@@ -220,8 +234,9 @@ class QuestionRepositoryTest {
 
         QuestionBank bank = repository.loadBank(new Random(1));
 
-        assertEquals(31, bank.size());
-        assertEquals(11, bank.getQuestions(QuestionLevel.MEDIUM).size());
+        assertEquals(bundled().size() + 1, bank.size());
+        assertEquals(bundledOfLevel(QuestionLevel.MEDIUM) + 1,
+                bank.getQuestions(QuestionLevel.MEDIUM).size());
         assertTrue(bank.meetsMinimum());
     }
 
