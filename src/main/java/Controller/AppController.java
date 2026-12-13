@@ -89,9 +89,9 @@ public class AppController {
         }
     }
 
-    /** Opens the results screen when a game is over (FR-UI-05). */
+    /** Opens the winner screen when a game is over (FR-UI-05). */
     private void showResults(Game game, int seconds) {
-        resultsController.showResults(game, seconds);
+        resultsController.showResults(game, seconds, gameController.getSavedGameId());
         frame.showScreen(RESULTS);
     }
 
