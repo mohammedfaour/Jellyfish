@@ -41,6 +41,13 @@ import java.util.Random;
  * {@link #answerQuestion(int)}, which applies the effect ({@link #applyQuestionEffect}).
  * A game created without a question bank asks no questions.
  * <p>
+ * <b>Surprise events (FR-S-01..09).</b> When an ordinary move ({@link #move}) lands on a
+ * {@link SurpriseSquare}, the game draws one event from its {@link SurpriseDeck} and applies
+ * it before the turn moves on, so the event can change who plays next. Event 2 waits for
+ * {@link #chooseSurpriseTarget(Piece)}; event 6 makes the next {@link #roll()} a special
+ * roll of the regular and UltraBoost dice. Moves caused by an event, by a question, or by
+ * the special roll never start another event (FR-S-09, FR-Q-09).
+ * <p>
  * <b>Observer pattern.</b> The game is the subject: views and controllers register as
  * {@link GameListener}s and are told after every roll and move, and when the game is
  * over. The game does not depend on any View class.
@@ -58,6 +65,11 @@ public class Game {
          * with {@link #answerQuestion(int)} before the next roll (FR-Q-03).
          */
         WAITING_FOR_ANSWER,
+        /**
+         * Surprise event 2: the current player must choose one of
+         * {@link #getSurpriseTargets()} with {@link #chooseSurpriseTarget(Piece)} (FR-S-04).
+         */
+        WAITING_FOR_SURPRISE_TARGET,
         /** Only one player has not finished; the ranking is complete; no more rolls or moves. */
         GAME_OVER
     }
@@ -80,6 +92,23 @@ public class Game {
     private DiceRoll lastDiceRoll;
     private List<Piece> legalMoves = List.of();
     private AskedQuestion askedQuestion;
+
+    // ---- Surprise events (FR-S-01..09) ----
+    private final SurpriseEffect surpriseEffect;
+    private SurpriseDeck surpriseDeck;
+    /** The UltraBoost die of the special roll of event 6, on every level (FR-S-08). */
+    private Dice specialRollDie;
+    /** Event 6 was drawn: the next roll is the special roll. */
+    private boolean specialRollPending;
+    /** The special roll let a piece move: the next move is the special move. */
+    private boolean specialMovePending;
+    /** The strategy to restore after the special roll. */
+    private MovementStrategy strategyBeforeSpecialRoll;
+    /** The regular die of the move that started an event; it decides the turn afterwards. */
+    private int eventTurnRoll;
+    /** Event 2: the piece that landed on the Surprise square, and the pieces to choose from. */
+    private Piece surprisePiece;
+    private List<Piece> surpriseTargets = List.of();
 
     /**
      * Starts a game with the dice of its level, a new random board and the questions of the
@@ -148,6 +177,12 @@ public class Game {
                 moveService.getCaptureRules());
         this.turnManager = new TurnManager(players.size());
         this.ranking = new Ranking(players);
+        this.surpriseEffect = new SurpriseEffect(board, players,
+                moveService.getDoubleBlockRules(), moveService.getCaptureRules());
+        this.surpriseDeck = new SurpriseDeck(random);
+        // The Hard level's factory creates the UltraBoost die (Factory Method, A. Hassan).
+        this.specialRollDie = DiceFactory.forDifficulty(Difficulty.HARD).createDice(random)
+                .getMultiplierDie().orElseThrow();
     }
 
     /** The factory of the chosen level creates the dice (Factory Method, FR-G-06). */
@@ -161,12 +196,16 @@ public class Game {
     /**
      * Rolls the dice for the current player: the regular die and, on Medium and Hard, the
      * multiplier die. The six rules use the regular die only (FR-G-12, FR-G-14).
+     * After Surprise event 6 this is the special roll instead ({@link #isSpecialRollPending()}).
      *
      * @return the values, the pieces that may move, and what happens next
      * @throws IllegalStateException if the game is not waiting for a roll
      */
     public RollResult roll() {
         requirePhase(Phase.WAITING_FOR_ROLL);
+        if (specialRollPending) {
+            return specialRoll();
+        }
         Player roller = getCurrentPlayer();
         lastRoll = dice.getStepDie().roll();
         int multiplier = dice.getMultiplierDie().map(Dice::roll).orElse(DiceRoll.NO_MULTIPLIER);
@@ -206,15 +245,30 @@ public class Game {
         Player mover = getCurrentPlayer();
         MoveResult result = moveService.apply(piece, lastDiceRoll);
         legalMoves = List.of();
+        // The special move of event 6 is a secondary move: it starts no event (FR-S-09) and
+        // the turn goes on as after the move that started the event.
+        boolean specialMove = specialMovePending;
+        int turnRoll = specialMove ? eventTurnRoll : lastRoll;
+        if (specialMove) {
+            endSpecialRoll();
+        }
+        SurpriseResult surprise = null;
         if (mover.hasWon(board)) {
             playerFinished(mover);
+        } else if (!specialMove && piece.getSquare(board) instanceof SurpriseSquare) {
+            surprise = startSurprise(mover, piece, turnRoll);              // FR-S-01
         } else {
-            turnManager.afterMove(lastRoll);
+            turnManager.afterMove(turnRoll);
             phase = Phase.WAITING_FOR_ROLL;
-            askIfOnQuestionSquare(mover, piece);
+            if (!specialMove) {
+                askIfOnQuestionSquare(mover, piece);
+            }
         }
         for (GameListener listener : List.copyOf(listeners)) {
             listener.pieceMoved(this, mover, result);
+        }
+        if (surprise != null) {
+            notifySurprise(surprise);
         }
         if (phase == Phase.GAME_OVER) {
             for (GameListener listener : List.copyOf(listeners)) {
@@ -246,6 +300,176 @@ public class Game {
      */
     public void removeListener(GameListener listener) {
         listeners.remove(listener);
+    }
+
+    // ---- Surprise events (FR-S-01..09) ----------------------------------------------------
+
+    /**
+     * Surprise event 2 (FR-S-04, Ludo V2): the current player chooses the opponent piece to
+     * push back. A regular die is rolled and the piece moves back half the roll, rounded up.
+     * Afterwards the turn goes on as after the move that started the event.
+     *
+     * @param target one of {@link #getSurpriseTargets()}
+     * @return what the event did
+     * @throws IllegalStateException    if the game is not waiting for a surprise target
+     * @throws IllegalArgumentException if the piece cannot be chosen; nothing changes then
+     */
+    public SurpriseResult chooseSurpriseTarget(Piece target) {
+        requirePhase(Phase.WAITING_FOR_SURPRISE_TARGET);
+        if (target == null || !surpriseTargets.contains(target)) {
+            throw new IllegalArgumentException(target + " cannot be chosen for this event");
+        }
+        Player chooser = getCurrentPlayer();
+        int roll = dice.getStepDie().roll();
+        SurpriseResult result = surpriseEffect.moveOpponentBack(chooser, surprisePiece, target,
+                roll);
+        surprisePiece = null;
+        surpriseTargets = List.of();
+        finishTurnAfterEvent(chooser, eventTurnRoll);
+        notifySurprise(result);
+        return result;
+    }
+
+    /**
+     * @return the opponent pieces the current player may choose for event 2 (read-only);
+     *         empty unless the game is waiting for a surprise target
+     */
+    public List<Piece> getSurpriseTargets() {
+        return surpriseTargets;
+    }
+
+    /** @return true if Surprise event 6 was drawn and the next roll is the special roll */
+    public boolean isSpecialRollPending() {
+        return specialRollPending;
+    }
+
+    /** @return true if the special roll let a piece move and that move is awaited */
+    public boolean isSpecialMovePending() {
+        return specialMovePending;
+    }
+
+    /** Package-private, for tests: the deck to draw the next events from. */
+    void setSurpriseDeck(SurpriseDeck deck) {
+        if (deck == null) {
+            throw new IllegalArgumentException("deck must not be null");
+        }
+        this.surpriseDeck = deck;
+    }
+
+    /** Package-private, for tests: the UltraBoost die of the special roll. */
+    void setSpecialRollDie(Dice die) {
+        if (die == null) {
+            throw new IllegalArgumentException("die must not be null");
+        }
+        this.specialRollDie = die;
+    }
+
+    /**
+     * Draws a Surprise event for the piece that has just landed on a Surprise square and
+     * applies it (FR-S-02..08). Called before the turn moves on.
+     *
+     * @return the report, or {@code null} while event 2 waits for the player's choice
+     */
+    private SurpriseResult startSurprise(Player mover, Piece piece, int turnRoll) {
+        eventTurnRoll = turnRoll;
+        SurpriseEvent event = surpriseDeck.draw();
+        SurpriseResult result;
+        switch (event) {
+            case GO_TO_FINISH:
+                result = surpriseEffect.goToFinish(mover, piece);
+                break;
+            case MOVE_OPPONENT_BACK:
+                List<Piece> targets = surpriseEffect.eligibleTargets(mover);
+                if (!targets.isEmpty()) {
+                    surprisePiece = piece;
+                    surpriseTargets = List.copyOf(targets);
+                    phase = Phase.WAITING_FOR_SURPRISE_TARGET;
+                    return null;
+                }
+                result = surpriseEffect.noMove(event, mover, piece);   // no eligible piece
+                break;
+            case BACK_TO_CASTLE:
+                result = surpriseEffect.backToCastle(mover, piece);
+                break;
+            case BACK_THREE:
+                result = surpriseEffect.backThree(mover, piece);
+                break;
+            case LOSE_NEXT_TURN:
+                turnManager.loseNextTurn(players.indexOf(mover),
+                        turnRoll == TurnManager.BONUS_ROLL);
+                phase = Phase.WAITING_FOR_ROLL;
+                return surpriseEffect.noMove(event, mover, piece);
+            case SPECIAL_ROLL:
+                specialRollPending = true;                           // same player rolls now
+                phase = Phase.WAITING_FOR_ROLL;
+                return surpriseEffect.noMove(event, mover, piece);
+            default:
+                throw new IllegalStateException("unknown event " + event);
+        }
+        finishTurnAfterEvent(mover, turnRoll);
+        return result;
+    }
+
+    /**
+     * After an event that moved a piece: the player is ranked if all pieces are home
+     * (event 1, FR-M-12), otherwise the turn goes on as after the triggering move.
+     */
+    private void finishTurnAfterEvent(Player mover, int turnRoll) {
+        if (mover.hasWon(board) && !ranking.isRanked(mover)) {
+            playerFinished(mover);
+        } else {
+            turnManager.afterMove(turnRoll);
+            phase = Phase.WAITING_FOR_ROLL;
+        }
+    }
+
+    /**
+     * Surprise event 6 (FR-S-08): a roll of the regular die and the UltraBoost die on any
+     * level, moving regular &times; (N &minus; 1) with {@link MultiplierMovement}. It is not
+     * counted for the three-sixes rule (FR-G-14), a 6 on it gives no further roll, and the
+     * strategy of the level is restored as soon as the roll is resolved.
+     */
+    private RollResult specialRoll() {
+        specialRollPending = false;
+        Player roller = getCurrentPlayer();
+        lastRoll = dice.getStepDie().roll();
+        int multiplier = specialRollDie.roll();
+        lastDiceRoll = new DiceRoll(lastRoll, multiplier);
+        strategyBeforeSpecialRoll = moveService.getMovementStrategy();
+        moveService.setMovementStrategy(new MultiplierMovement());   // Strategy swapped at run time
+        List<Piece> movable = moveService.legalMoves(roller, lastDiceRoll);
+        TurnManager.Outcome outcome;
+        if (movable.isEmpty()) {
+            endSpecialRoll();
+            legalMoves = List.of();
+            outcome = turnManager.afterMove(eventTurnRoll);
+            phase = Phase.WAITING_FOR_ROLL;
+        } else {
+            specialMovePending = true;
+            legalMoves = List.copyOf(movable);
+            outcome = TurnManager.Outcome.CHOOSE_PIECE;
+            phase = Phase.WAITING_FOR_MOVE;
+        }
+        RollResult result = new RollResult(roller, lastRoll, legalMoves, outcome, multiplier);
+        for (GameListener listener : List.copyOf(listeners)) {
+            listener.diceRolled(this, result);
+        }
+        return result;
+    }
+
+    /** Ends the special roll and gives the level's movement strategy back. */
+    private void endSpecialRoll() {
+        specialMovePending = false;
+        if (strategyBeforeSpecialRoll != null) {
+            moveService.setMovementStrategy(strategyBeforeSpecialRoll);
+            strategyBeforeSpecialRoll = null;
+        }
+    }
+
+    private void notifySurprise(SurpriseResult result) {
+        for (GameListener listener : List.copyOf(listeners)) {
+            listener.surpriseEventApplied(this, result);
+        }
     }
 
     /**

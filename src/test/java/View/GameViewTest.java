@@ -60,6 +60,10 @@ class GameViewTest {
                             game.move(legal.get(choices.nextInt(legal.size())));
                         }
                         case WAITING_FOR_ANSWER -> game.answerQuestion(choices.nextInt(4));
+                        case WAITING_FOR_SURPRISE_TARGET -> {                        // FR-S-04
+                            List<Piece> targets = game.getSurpriseTargets();
+                            game.chooseSurpriseTarget(targets.get(choices.nextInt(targets.size())));
+                        }
                         default -> fail("unexpected phase " + game.getPhase());
                     }
                 }
