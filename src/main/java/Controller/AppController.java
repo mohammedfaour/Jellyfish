@@ -5,6 +5,7 @@ import Model.GameConfig;
 import Model.GameHistory;
 import Model.QuestionManager;
 import Model.QuestionRepository;
+import Model.QuestionSource;
 import Model.QuestionStorageException;
 import View.GameView;
 import View.HistoryView;
@@ -63,7 +64,8 @@ public class AppController {
 
         new SetupController(setupView, this::showMenu, this::showGame);
         resultsController = new ResultsController(resultsView, this::showSetup, this::showMenu);
-        gameController = new GameController(gameView, history, this::showMenu, this::showResults);
+        gameController = new GameController(gameView, history, new QuestionSource(questions),
+                this::showMenu, this::showResults);
         historyController = new HistoryController(historyView, history, this::showMenu);
         questionManagerController = new QuestionManagerController(questionManagerView,
                 new QuestionManager(questions), this::showMenu);

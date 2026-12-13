@@ -1,6 +1,7 @@
 package Controller;
 
 import Model.AskedQuestion;
+import Model.DiceFactory;
 import Model.Game;
 import Model.GameConfig;
 import Model.GameHistory;
@@ -8,6 +9,7 @@ import Model.GameListener;
 import Model.HistoryRecorder;
 import Model.Piece;
 import Model.Question;
+import Model.QuestionSource;
 import Model.SurpriseResult;
 import View.GameView;
 import View.QuestionDialog;
@@ -17,6 +19,7 @@ import javax.swing.JOptionPane;
 import javax.swing.Timer;
 import java.time.Clock;
 import java.util.OptionalInt;
+import java.util.Random;
 
 /**
  * Controller of the game screen. It passes the user's actions to the game rules in the
@@ -40,6 +43,10 @@ import java.util.OptionalInt;
  * Every game also gets a {@link HistoryRecorder}, which saves it in the game history when
  * it ends (FR-H-01). It is registered before the controller, so the game is saved before
  * the results screen opens. A game the players leave is not saved (FR-H-05).
+ * <p>
+ * The questions of every new game are read from the questions database
+ * ({@link QuestionSource}, FR-Q-01), so changes made in the Question Manager are used from
+ * the next game on.
  */
 public class GameController implements GameListener {
 
@@ -51,6 +58,7 @@ public class GameController implements GameListener {
 
     private final GameView view;
     private final GameHistory history;
+    private final QuestionSource questionSource;
     private final GameOverHandler gameOverHandler;
     private final Timer timer = new Timer(1000, e -> tick());
 
@@ -63,13 +71,15 @@ public class GameController implements GameListener {
     /**
      * @param view            the game screen
      * @param history         where finished games are saved
+     * @param questionSource  where every new game gets its questions (the database)
      * @param backToMenu      what to do when the player leaves the game
      * @param gameOverHandler what to do when the game is over
      */
-    public GameController(GameView view, GameHistory history, Runnable backToMenu,
-                          GameOverHandler gameOverHandler) {
+    public GameController(GameView view, GameHistory history, QuestionSource questionSource,
+                          Runnable backToMenu, GameOverHandler gameOverHandler) {
         this.view = view;
         this.history = history;
+        this.questionSource = questionSource;
         this.gameOverHandler = gameOverHandler;
         view.addRollListener(e -> rollDice());
         view.setPieceClickListener(this::movePiece);
@@ -89,9 +99,20 @@ public class GameController implements GameListener {
      * @return false if the board for this difficulty is not ready yet (Medium, Hard)
      */
     public boolean startGame(GameConfig config) {
+        Random random = new Random();
+        QuestionSource.Loaded questions = questionSource.load(random); // FR-Q-01
+        if (!questions.fromDatabase()) {
+            // DATA-06: the game goes on with the questions packaged in the JAR.
+            JOptionPane.showMessageDialog(view,
+                    "The questions database could not be read, so this game uses the "
+                            + "built-in questions.\n" + questions.problem(),
+                    "Questions", JOptionPane.WARNING_MESSAGE);
+        }
         Game newGame;
         try {
-            newGame = new Game(config);
+            newGame = new Game(config,
+                    DiceFactory.forDifficulty(config.getDifficulty()).createDice(random),
+                    random, questions.bank());
         } catch (UnsupportedOperationException e) {
             JOptionPane.showMessageDialog(view, config.getDifficulty()
                     + " board is not available yet.\nPlease choose EASY.",
