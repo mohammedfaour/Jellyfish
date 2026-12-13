@@ -1,5 +1,7 @@
 package Controller;
 
+import Model.AdminAuth;
+import Model.AdminCredentials;
 import Model.Game;
 import Model.GameConfig;
 import Model.GameHistory;
@@ -7,6 +9,7 @@ import Model.QuestionManager;
 import Model.QuestionRepository;
 import Model.QuestionSource;
 import Model.QuestionStorageException;
+import View.AdminLoginView;
 import View.GameView;
 import View.HistoryView;
 import View.MainFrame;
@@ -36,6 +39,8 @@ public class AppController {
     /** Name of the Game History screen inside {@link MainFrame}. */
     public static final String HISTORY = "HISTORY";
     public static final String QUESTIONS = "QUESTIONS";
+    /** Name of the administrator login screen inside {@link MainFrame}. */
+    public static final String ADMIN_LOGIN = "ADMIN_LOGIN";
 
     private final MainFrame frame = new MainFrame();
     private final MainMenuView menuView = new MainMenuView();
@@ -48,6 +53,11 @@ public class AppController {
     private final QuestionManagerView questionManagerView = new QuestionManagerView();
     private final QuestionRepository questions =
             new QuestionRepository(QuestionRepository.defaultFile());
+    private final AdminLoginView adminLoginView = new AdminLoginView();
+    /** The administrator login (FR-A-01..05): password file next to the JAR. */
+    private final AdminAuth adminAuth =
+            new AdminAuth(new AdminCredentials(AdminCredentials.defaultFile(), questions.getFile()));
+    private AdminLoginController adminLoginController;
     private GameController gameController;
     private ResultsController resultsController;
     private HistoryController historyController;
@@ -61,6 +71,7 @@ public class AppController {
         frame.addScreen(RESULTS, resultsView);
         frame.addScreen(HISTORY, historyView);
         frame.addScreen(QUESTIONS, questionManagerView);
+        frame.addScreen(ADMIN_LOGIN, adminLoginView);
 
         new SetupController(setupView, this::showMenu, this::showGame);
         resultsController = new ResultsController(resultsView, this::showSetup, this::showMenu);
@@ -68,7 +79,9 @@ public class AppController {
                 this::showMenu, this::showResults);
         historyController = new HistoryController(historyView, history, this::showMenu);
         questionManagerController = new QuestionManagerController(questionManagerView,
-                new QuestionManager(questions), this::showMenu);
+                new QuestionManager(questions, adminAuth), this::leaveQuestionManager);
+        adminLoginController = new AdminLoginController(adminLoginView, adminAuth,
+                this::openQuestionManager, this::showMenu);
 
         menuView.addNewGameListener(e -> showSetup());
         menuView.addHistoryListener(e -> showHistory());
@@ -114,9 +127,9 @@ public class AppController {
     }
 
     /**
-     * Opens the Question Manager (FR-UI-06). The questions database is created the first
-     * time, with the 30 bundled questions. The administrator login (FR-A-01) will be
-     * checked here, before the screen opens.
+     * The Question Manager button (FR-UI-06). The questions database is created the first
+     * time, with the bundled questions. Then the administrator login screen opens
+     * (FR-A-01); the Question Manager itself opens only after a successful login.
      */
     private void showQuestionManager() {
         try {
@@ -126,9 +139,21 @@ public class AppController {
                     JOptionPane.ERROR_MESSAGE);
             return;
         }
+        adminLoginController.open();
+        frame.showScreen(ADMIN_LOGIN);
+    }
+
+    /** Opens the Question Manager once the administrator is logged in (FR-A-01). */
+    private void openQuestionManager() {
         questionManagerView.showMessage(" ", false);
         questionManagerController.refresh();
         frame.showScreen(QUESTIONS);
+    }
+
+    /** Leaving the Question Manager ends the administrator session (FR-A-05). */
+    private void leaveQuestionManager() {
+        adminAuth.logout();
+        showMenu();
     }
 
     private void confirmExit() {

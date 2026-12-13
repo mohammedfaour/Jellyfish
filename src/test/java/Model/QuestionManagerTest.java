@@ -37,7 +37,7 @@ class QuestionManagerTest {
         add(QuestionLevel.EASY, easy);
         add(QuestionLevel.MEDIUM, medium);
         add(QuestionLevel.HARD, hard);
-        return new QuestionManager(repository);
+        return new QuestionManager(repository, () -> { }); // an administrator is logged in
     }
 
     private void add(QuestionLevel level, int count) throws Exception {
@@ -121,5 +121,53 @@ class QuestionManagerTest {
         StoredQuestion stored = repository.findByLevel(QuestionLevel.HARD).get(0);
         assertEquals(id, stored.id());
         assertEquals(changed, stored.question());
+    }
+
+    // ------------------------------------------------- administrator check (FR-A-01, FR-A-12)
+
+    @Test
+    void everyOperationIsRefusedWithoutAnAdministratorAndNothingChanges() throws Exception {
+        managerWith(10, 10, 11);
+        QuestionManager manager = new QuestionManager(repository, () -> {
+            throw new AdminAccessException();
+        });
+        int id = firstIdOf(QuestionLevel.HARD);
+        Question changed = question("A changed hard question?", QuestionLevel.HARD);
+
+        assertThrows(AdminAccessException.class, manager::allQuestions);
+        assertThrows(AdminAccessException.class, manager::countByLevel);
+        assertThrows(AdminAccessException.class,
+                () -> manager.add(question("A new easy question?", QuestionLevel.EASY)));
+        assertThrows(AdminAccessException.class, () -> manager.edit(id, changed));
+        assertThrows(AdminAccessException.class, () -> manager.delete(id));
+
+        assertEquals(31, repository.count(), "no question was added or deleted");
+        assertEquals(id, repository.findByLevel(QuestionLevel.HARD).get(0).id());
+        assertEquals("Hard question number 1?",
+                repository.findByLevel(QuestionLevel.HARD).get(0).question().getText());
+    }
+
+    @Test
+    void theCheckIsMadeOnEveryChangeNotOnlyOnce() throws Exception {
+        managerWith(10, 10, 10);
+        boolean[] loggedIn = {true};
+        QuestionManager manager = new QuestionManager(repository, () -> {
+            if (!loggedIn[0]) {
+                throw new AdminAccessException();
+            }
+        });
+
+        manager.add(question("Added while logged in?", QuestionLevel.EASY));
+        loggedIn[0] = false; // the session ended while the screen was still open
+        assertThrows(AdminAccessException.class,
+                () -> manager.add(question("Added after the session ended?", QuestionLevel.EASY)));
+
+        assertEquals(31, repository.count());
+    }
+
+    @Test
+    void missingAdminCheckIsRejected() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new QuestionManager(new QuestionRepository(folder.resolve("x.db")), null));
     }
 }
