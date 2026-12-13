@@ -35,3 +35,4 @@ out/
 
 # Game history written when the game runs from the project folder
 game_history.csv
+questions.db

@@ -16,12 +16,17 @@
         <main.class>Controller.Main</main.class>
     </properties>
 
-    <dependencies>
+        <dependencies>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
             <version>5.10.2</version>
             <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.xerial</groupId>
+            <artifactId>sqlite-jdbc</artifactId>
+            <version>3.51.2.0</version>
         </dependency>
     </dependencies>
 
