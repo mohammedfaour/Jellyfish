@@ -7,6 +7,8 @@ import Model.Piece;
 import Model.Player;
 import Model.QuestionEffectResult;
 import Model.RollResult;
+import Model.SurpriseEvent;
+import Model.SurpriseResult;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -47,6 +49,8 @@ public class GameView extends JPanel implements GameListener {
     /** The Boost or UltraBoost die on Medium and Hard (FR-G-06); hidden on Easy. */
     private final JLabel multiplierLabel = new JLabel("-", JLabel.CENTER);
     private final JLabel diceCaption = new JLabel(" ");
+    /** Surprise event 6 was drawn: the next roll shows the UltraBoost die (FR-S-08). */
+    private boolean specialRollNext;
     private final JLabel messageLabel = new JLabel(" ");
     private final JLabel timerLabel = new JLabel("00:00");
     private final JButton rollButton = new JButton("Roll Dice");
@@ -135,12 +139,8 @@ public class GameView extends JPanel implements GameListener {
         difficultyLabel.setText("Difficulty: " + game.getBoard().getDifficulty());
         diceLabel.setText("-");
         multiplierLabel.setText("-");
-        // Medium and Hard also roll a Boost or UltraBoost die (FR-G-06).
-        boolean multiplier = game.getDice().hasMultiplierDie();
-        multiplierLabel.setVisible(multiplier);
-        diceCaption.setText(multiplier
-                ? "Regular die  and  " + game.getDice().getMultiplierDie().get().getName()
-                : "Regular die");
+        specialRollNext = false;
+        showDiceCaption(game, false);
         timerLabel.setText("Time: 00:00");
         rollButton.setEnabled(true);
         showCurrentPlayer(game.getCurrentPlayer());
@@ -158,6 +158,8 @@ public class GameView extends JPanel implements GameListener {
     /** Observer: show the roll, whose turn it is, and what to do next. */
     @Override
     public void diceRolled(Game game, RollResult roll) {
+        showDiceCaption(game, specialRollNext);
+        specialRollNext = false;
         diceLabel.setText(String.valueOf(roll.value()));
         String name = roll.player().getName();
         String rolled = String.valueOf(roll.value());
@@ -171,7 +173,10 @@ public class GameView extends JPanel implements GameListener {
                         + ". Click a highlighted piece.");
                 break;
             case ROLL_AGAIN:
-                showMessage(name + " rolled a 6 but no piece can move. Roll again.");
+                // After a special roll (FR-S-08) the extra roll comes from the earlier 6.
+                showMessage(roll.value() == 6
+                        ? name + " rolled a 6 but no piece can move. Roll again."
+                        : name + " rolled " + rolled + " - no piece can move. Roll again.");
                 break;
             case TURN_FORFEITED:
                 showMessage(name + " rolled three 6s in a row and loses the turn. "
@@ -205,6 +210,10 @@ public class GameView extends JPanel implements GameListener {
             // FR-Q-03: the question window opens now; the turn text follows the answer.
             message.append(" Question square - ").append(mover.getName())
                    .append(" must answer a question.");
+        } else if (game.getPhase() == Game.Phase.WAITING_FOR_SURPRISE_TARGET) {
+            // FR-S-04: the choice window opens now; the outcome follows the choice.
+            message.append(" Surprise square - ").append(mover.getName())
+                   .append(" must choose an opponent's piece to push back.");
         } else if (!game.isOver()) {
             if (game.getCurrentPlayer() == mover) {
                 message.append(" Rolled a 6 - roll again.");
@@ -215,6 +224,42 @@ public class GameView extends JPanel implements GameListener {
         showMessage(message.toString());
         rollButton.setEnabled(game.getPhase() == Game.Phase.WAITING_FOR_ROLL);
         showCurrentPlayer(game.getCurrentPlayer());
+    }
+
+    /**
+     * Observer: say which Surprise event happened and what it did, and whose turn it is now
+     * (FR-S-09, QUAL-07). The board view draws the moved pieces.
+     */
+    @Override
+    public void surpriseEventApplied(Game game, SurpriseResult result) {
+        StringBuilder message = new StringBuilder(SurpriseDialog.describe(game, result));
+        if (result.event() == SurpriseEvent.SPECIAL_ROLL) {
+            specialRollNext = true;
+        } else if (!game.isOver()) {
+            message.append(" ").append(game.getCurrentPlayer() == result.player()
+                    ? result.player().getName() + " rolls again."
+                    : nextTurnText(game));
+        }
+        showMessage(message.toString());
+        rollButton.setEnabled(game.getPhase() == Game.Phase.WAITING_FOR_ROLL);
+        showCurrentPlayer(game.getCurrentPlayer());
+    }
+
+    /**
+     * Shows which dice are rolled: the regular die and, on Medium and Hard, the Boost or
+     * UltraBoost die (FR-G-06); for the special roll of Surprise event 6, the UltraBoost die
+     * on every level (FR-S-08).
+     */
+    private void showDiceCaption(Game game, boolean specialRoll) {
+        boolean multiplier = specialRoll || game.getDice().hasMultiplierDie();
+        multiplierLabel.setVisible(multiplier);
+        if (specialRoll) {
+            diceCaption.setText("Special roll: regular die  and  UltraBoost");
+        } else {
+            diceCaption.setText(multiplier
+                    ? "Regular die  and  " + game.getDice().getMultiplierDie().get().getName()
+                    : "Regular die");
+        }
     }
 
     /** Observer: say what the answered question did to the piece (FR-Q-06..09, QUAL-07). */
