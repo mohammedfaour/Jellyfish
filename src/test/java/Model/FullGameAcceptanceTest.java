@@ -66,6 +66,61 @@ class FullGameAcceptanceTest {
         assertTrue(totals.blocksSeen > 0, "the simulated games include Double Blocks");
     }
 
+    /**
+     * Iteration 3 (FR-S-01..09): whole games on the real Medium and Hard boards, with their
+     * Surprise squares and dice. Every game must end with a complete ranking, event 2 may only
+     * offer opponent pieces on the board, and every one of the six events must happen.
+     */
+    @ParameterizedTest(name = "{0} board")
+    @EnumSource(value = Difficulty.class, names = {"MEDIUM", "HARD"})
+    void gamesOnTheRealBoardsMeetEverySurpriseEvent(Difficulty level) {
+        java.util.Map<SurpriseEvent, Integer> seen = new java.util.EnumMap<>(SurpriseEvent.class);
+        for (int playerCount = 2; playerCount <= 4; playerCount++) {
+            for (int seed = 0; seed < GAMES_PER_SIZE; seed++) {
+                GameConfig config = new GameConfig(level, NAMES.subList(0, playerCount),
+                        List.of(PlayerColor.values()).subList(0, playerCount));
+                Game game = new Game(config,
+                        DiceFactory.forDifficulty(level).createDice(new Random(seed)),
+                        new Random(seed));
+                game.addListener(new GameListener() {
+                    @Override
+                    public void surpriseEventApplied(Game changed, SurpriseResult result) {
+                        seen.merge(result.event(), 1, Integer::sum);
+                    }
+                });
+                Random choices = new Random(seed * 31 + 7);
+                String context = level + ", " + playerCount + " players, seed " + seed;
+                int steps = 0;
+                while (!game.isOver()) {
+                    if (++steps > MAX_ROLLS * 2) {
+                        fail("game did not end: " + context);
+                    }
+                    switch (game.getPhase()) {
+                        case WAITING_FOR_ROLL -> game.roll();
+                        case WAITING_FOR_MOVE -> {
+                            List<Piece> legal = game.getLegalMoves();
+                            game.move(legal.get(choices.nextInt(legal.size())));
+                        }
+                        case WAITING_FOR_SURPRISE_TARGET -> {
+                            List<Piece> targets = game.getSurpriseTargets();
+                            for (Piece target : targets) {
+                                assertNotEquals(game.getCurrentPlayer().getColor(), target.getColor());
+                                assertFalse(target.isInCastle() || target.isFinished(game.getBoard()));
+                            }
+                            game.chooseSurpriseTarget(targets.get(choices.nextInt(targets.size())));
+                        }
+                        default -> fail("unexpected phase " + game.getPhase() + ": " + context);
+                    }
+                }
+                assertTrue(game.getRanking().isComplete(), context);
+                assertEquals(playerCount, game.getRanking().getStandings().size(), context);
+            }
+        }
+        for (SurpriseEvent event : SurpriseEvent.values()) {
+            assertTrue(seen.getOrDefault(event, 0) > 0, event + " never happened on " + level);
+        }
+    }
+
     /** Plays one game to the end, adding its captures and blocks to the totals. */
     private static void playWholeGame(int playerCount, long seed, Difficulty diceLevel,
                                       Totals totals) {
