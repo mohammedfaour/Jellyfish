@@ -11,8 +11,12 @@ Ludo with Software Engineering questions. Group Jellyfish, Software Engineering 
 
 ```bash
 mvn clean package               # compiles, runs the JUnit tests, builds the JAR
-java -jar target/iteration2_Jellyfish.jar
+java -jar target/iteration3_Jellyfish.jar
 ```
+
+The JAR is a "fat JAR": the libraries the game needs (such as the SQLite driver) are inside it,
+so it opens with a double-click on any computer with Java 17 or newer. Ignore
+`target/original-iteration3_Jellyfish.jar`: it is the same JAR without the libraries.
 
 In IntelliJ IDEA: **File → Open** the folder, wait for Maven to import, then run `Controller.Main`.
 To run the tests, right-click `src/test/java` → **Run 'All Tests'**.
