@@ -1,62 +1,53 @@
 package View;
 
-import javax.swing.BorderFactory;
-import javax.swing.JButton;
-import javax.swing.JLabel;
-import javax.swing.JPanel;
-import javax.swing.SwingConstants;
-import java.awt.Color;
 import java.awt.Dimension;
-import java.awt.Font;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.event.ActionListener;
 
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.SwingConstants;
+
 /**
  * Main menu screen (FR-UI-01): New Game, Game History, Question Manager and Exit.
+ * The menu is a card in the middle of the screen, drawn by the theme in use (FR-UI-09).
  * <p>
  * The view only displays the buttons. What each button does is decided by the
  * controller, which registers a listener through the {@code add...Listener} methods.
  */
-public class MainMenuView extends JPanel {
+public class MainMenuView extends ThemedPanel {
 
     private static final long serialVersionUID = 1L;
-    private static final Color BACKGROUND = new Color(245, 247, 250);
 
-    private final JButton newGameButton = createButton("New Game");
-    private final JButton historyButton = createButton("Game History");
-    private final JButton questionsButton = createButton("Question Manager");
-    private final JButton exitButton = createButton("Exit");
+    private final JButton newGameButton = createButton("New Game", true);
+    private final JButton historyButton = createButton("Game History", false);
+    private final JButton questionsButton = createButton("Question Manager", false);
+    private final JButton exitButton = createButton("Exit", false);
 
     public MainMenuView() {
-        setLayout(new GridBagLayout()); // keeps the menu centred in the window
-        setBackground(BACKGROUND);
+        super(new GridBagLayout(), Kind.SCREEN); // GridBagLayout keeps the card centred
 
-        JPanel content = new JPanel(new GridLayout(0, 1, 0, 12));
-        content.setOpaque(false);
+        ThemedPanel card = new ThemedPanel(new GridLayout(0, 1, 0, 12), Kind.CARD);
 
-        JLabel title = new JLabel("Ludo - Jellyfish", SwingConstants.CENTER);
-        title.setFont(new Font("Arial", Font.BOLD, 36));
-
-        JLabel subtitle = new JLabel("Educational Ludo for Software Engineering and QA",
+        ThemedLabel title = new ThemedLabel("Jellyfish Ludo", ThemedLabel.Role.TITLE, 40, true,
                 SwingConstants.CENTER);
-        subtitle.setFont(new Font("Arial", Font.PLAIN, 16));
-        subtitle.setBorder(BorderFactory.createEmptyBorder(0, 0, 12, 0));
+        ThemedLabel subtitle = new ThemedLabel("Educational Ludo for Software Engineering and QA",
+                ThemedLabel.Role.BODY, 16, true, SwingConstants.CENTER);
+        subtitle.setBorder(BorderFactory.createEmptyBorder(0, 0, 10, 0));
 
-        content.add(title);
-        content.add(subtitle);
-        content.add(newGameButton);
-        content.add(historyButton);
-        content.add(questionsButton);
-        content.add(exitButton);
-        add(content);
+        card.add(title);
+        card.add(subtitle);
+        card.add(newGameButton);
+        card.add(historyButton);
+        card.add(questionsButton);
+        card.add(exitButton);
+        add(card);
     }
 
-    private static JButton createButton(String text) {
-        JButton button = new JButton(text);
-        button.setFont(new Font("Arial", Font.BOLD, 18));
-        button.setFocusPainted(false);
-        button.setPreferredSize(new Dimension(280, 48));
+    private static JButton createButton(String text, boolean primary) {
+        ThemedButton button = new ThemedButton(text, primary, 18);
+        button.setPreferredSize(new Dimension(320, 54));
         return button;
     }
 

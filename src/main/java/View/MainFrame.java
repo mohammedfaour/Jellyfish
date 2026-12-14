@@ -3,6 +3,8 @@ package View;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
 import java.awt.CardLayout;
+import java.awt.Component;
+import java.awt.Container;
 
 /**
  * The single application window. Every screen of the game (main menu, game setup,
@@ -23,6 +25,24 @@ public class MainFrame extends JFrame {
         setSize(1000, 700);
         setLocationRelativeTo(null);
         setContentPane(root);
+        // A new theme changes fonts and colours on every screen: lay them out again (FR-UI-09).
+        ThemeManager.get().addListener(theme -> refresh());
+    }
+
+    /** Lays out and draws every screen again, for example after the theme changed. */
+    public void refresh() {
+        invalidateAll(root);
+        root.revalidate();
+        root.repaint();
+    }
+
+    private static void invalidateAll(Component component) {
+        component.invalidate();
+        if (component instanceof Container container) {
+            for (Component child : container.getComponents()) {
+                invalidateAll(child);
+            }
+        }
     }
 
     /**

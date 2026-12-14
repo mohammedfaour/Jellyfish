@@ -11,8 +11,8 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
@@ -29,33 +29,37 @@ import java.util.List;
  * The view only collects and shows data. The controller reads the values through
  * the getters, checks them, and calls {@link #showError(String)} when needed.
  */
-public class SetupView extends JPanel {
+public class SetupView extends ThemedPanel {
 
     private static final long serialVersionUID = 1L;
 
     public static final int MIN_PLAYERS = 2;
     public static final int MAX_PLAYERS = 4;
 
-    private static final Color BACKGROUND = new Color(245, 247, 250);
-    private static final Font LABEL_FONT = new Font("Arial", Font.BOLD, 15);
+    private static final Font FIELD_FONT = new Font("Arial", Font.PLAIN, 15);
 
     private final JComboBox<Integer> playerCountBox = new JComboBox<>(new Integer[] {2, 3, 4});
     private final JComboBox<Difficulty> difficultyBox = new JComboBox<>(Difficulty.values());
     private final ArrayList<PlayerRow> rows = new ArrayList<>();
-    private final JLabel errorLabel = new JLabel(" ");
-    private final JButton startButton = new JButton("Start Game");
-    private final JButton backButton = new JButton("Back to Menu");
+    private final JLabel errorLabel = new ThemedLabel(" ", ThemedLabel.Role.ERROR, 14, true,
+            SwingConstants.LEFT);
+    private final JButton startButton = new ThemedButton("Start Game", true, 17);
+    private final JButton backButton = new ThemedButton("Back to Menu", false, 17);
 
     public SetupView() {
-        setLayout(new BorderLayout());
-        setBackground(BACKGROUND);
+        super(new BorderLayout(0, 18), Kind.SCREEN);
         setBorder(BorderFactory.createEmptyBorder(30, 40, 30, 40));
 
-        JLabel title = new JLabel("New Game", SwingConstants.CENTER);
-        title.setFont(new Font("Arial", Font.BOLD, 32));
-        add(title, BorderLayout.NORTH);
+        add(new ThemedLabel("New Game", ThemedLabel.Role.TITLE, 34, false, SwingConstants.CENTER),
+                BorderLayout.NORTH);
 
-        add(createForm(), BorderLayout.CENTER);
+        // The form sits on a card in the middle of the screen (FR-UI-09).
+        JPanel middle = new JPanel(new GridBagLayout());
+        middle.setOpaque(false);
+        ThemedPanel card = new ThemedPanel(new BorderLayout(), Kind.CARD);
+        card.add(createForm(), BorderLayout.CENTER);
+        middle.add(card);
+        add(middle, BorderLayout.CENTER);
         add(createButtons(), BorderLayout.SOUTH);
 
         playerCountBox.addActionListener(e -> updateVisibleRows());
@@ -73,14 +77,14 @@ public class SetupView extends JPanel {
         c.gridy = 0;
         form.add(label("Number of players:"), c);
         c.gridx = 1;
-        playerCountBox.setFont(LABEL_FONT);
+        playerCountBox.setFont(FIELD_FONT);
         form.add(playerCountBox, c);
 
         c.gridx = 0;
         c.gridy = 1;
         form.add(label("Difficulty:"), c);
         c.gridx = 1;
-        difficultyBox.setFont(LABEL_FONT);
+        difficultyBox.setFont(FIELD_FONT);
         form.add(difficultyBox, c);
 
         JPanel rowsPanel = new JPanel();
@@ -101,8 +105,6 @@ public class SetupView extends JPanel {
         form.add(rowsPanel, c);
 
         c.gridy = 3;
-        errorLabel.setForeground(new Color(190, 30, 30));
-        errorLabel.setFont(new Font("Arial", Font.BOLD, 14));
         form.add(errorLabel, c);
         return form;
     }
@@ -111,17 +113,14 @@ public class SetupView extends JPanel {
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.CENTER, 16, 0));
         buttons.setOpaque(false);
         for (JButton button : new JButton[] {backButton, startButton}) {
-            button.setFont(new Font("Arial", Font.BOLD, 17));
-            button.setFocusPainted(false);
+            button.setPreferredSize(new Dimension(190, 50));
             buttons.add(button);
         }
         return buttons;
     }
 
     private static JLabel label(String text) {
-        JLabel label = new JLabel(text);
-        label.setFont(LABEL_FONT);
-        return label;
+        return new ThemedLabel(text, ThemedLabel.Role.STRONG, 15, true, SwingConstants.LEFT);
     }
 
     /** Shows one row per selected player and hides the rest. */

@@ -1,0 +1,76 @@
+package View;
+
+import javax.swing.JLabel;
+import java.awt.Color;
+import java.awt.Font;
+
+/**
+ * A label whose font and colour come from the theme in use (FR-UI-09), so it changes with
+ * the theme without the screen having to set them again.
+ */
+public class ThemedLabel extends JLabel {
+
+    private static final long serialVersionUID = 1L;
+
+    /** What the label is, which decides its font. */
+    public enum Role {
+        /** A screen title, in the theme's title font. */
+        TITLE,
+        /** Ordinary text. */
+        BODY,
+        /** Bold text, for field names. */
+        STRONG,
+        /** An error message, in the theme's error colour. */
+        ERROR
+    }
+
+    private final Role role;
+    private final float size;
+    private final boolean onPanel;
+
+    /**
+     * @param text      the text
+     * @param role      what the label is
+     * @param size      the font size
+     * @param onPanel   true if the label sits on a panel (not straight on the screen)
+     * @param alignment {@link javax.swing.SwingConstants#LEFT}, CENTER ...
+     */
+    public ThemedLabel(String text, Role role, float size, boolean onPanel, int alignment) {
+        super(text, alignment);
+        this.role = role;
+        this.size = size;
+        this.onPanel = onPanel;
+    }
+
+    private Theme theme() {
+        return ThemeManager.get().current();
+    }
+
+    @Override
+    public Font getFont() {
+        if (role == null) { // JLabel's own constructor asks before the fields are set
+            return super.getFont();
+        }
+        switch (role) {
+            case TITLE:
+                return theme().titleFont(size);
+            case BODY:
+                return theme().bodyFont(Font.PLAIN, size);
+            case STRONG:
+            case ERROR:
+            default:
+                return theme().bodyFont(Font.BOLD, size);
+        }
+    }
+
+    @Override
+    public Color getForeground() {
+        if (role == null) {
+            return super.getForeground();
+        }
+        if (role == Role.ERROR) {
+            return theme().errorText();
+        }
+        return onPanel ? theme().panelText() : theme().screenText();
+    }
+}

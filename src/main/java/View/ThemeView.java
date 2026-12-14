@@ -11,7 +11,6 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.Font;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.event.ActionListener;
@@ -27,33 +26,30 @@ import java.util.Map;
  * <p>
  * The view only shows the cards and reports the buttons; the controller changes the theme.
  */
-public class ThemeView extends JPanel {
+public class ThemeView extends ThemedPanel {
 
     private static final long serialVersionUID = 1L;
-    private static final Color BACKGROUND = new Color(245, 247, 250);
     private static final Color CHOSEN = new Color(217, 166, 46);
-    private static final Color NOT_CHOSEN = new Color(200, 200, 200);
+    private static final Color NOT_CHOSEN = new Color(170, 170, 170);
 
     private final JPanel cards = new JPanel(new GridLayout(1, 0, 18, 0));
     private final Map<String, JToggleButton> cardById = new LinkedHashMap<>();
-    private final JButton nextButton = new JButton("Next");
-    private final JButton backButton = new JButton("Back to Menu");
+    private final JButton nextButton = new ThemedButton("Next", true, 16);
+    private final JButton backButton = new ThemedButton("Back to Menu", false, 16);
     private ButtonGroup group = new ButtonGroup();
 
     public ThemeView() {
-        setLayout(new GridBagLayout()); // keeps the content centred in the window
-        setBackground(BACKGROUND);
+        super(new GridBagLayout(), Kind.SCREEN); // keeps the content centred in the window
 
         JPanel content = new JPanel(new BorderLayout(0, 18));
         content.setOpaque(false);
 
         JPanel header = new JPanel(new GridLayout(0, 1, 0, 4));
         header.setOpaque(false);
-        JLabel title = new JLabel("Choose a theme", SwingConstants.CENTER);
-        title.setFont(new Font("Arial", Font.BOLD, 30));
-        JLabel subtitle = new JLabel("Pick the look of the board for this game, then press Next.",
+        JLabel title = new ThemedLabel("Choose a theme", ThemedLabel.Role.TITLE, 32, false,
                 SwingConstants.CENTER);
-        subtitle.setFont(new Font("Arial", Font.PLAIN, 15));
+        JLabel subtitle = new ThemedLabel("Pick the look of the board for this game, then press Next.",
+                ThemedLabel.Role.BODY, 16, false, SwingConstants.CENTER);
         header.add(title);
         header.add(subtitle);
 
@@ -62,9 +58,7 @@ public class ThemeView extends JPanel {
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.CENTER, 14, 0));
         buttons.setOpaque(false);
         for (JButton button : new JButton[] {backButton, nextButton}) {
-            button.setFont(new Font("Arial", Font.BOLD, 16));
-            button.setFocusPainted(false);
-            button.setPreferredSize(new Dimension(200, 44));
+            button.setPreferredSize(new Dimension(200, 50));
             buttons.add(button);
         }
 
@@ -107,11 +101,13 @@ public class ThemeView extends JPanel {
         // The look and feel would paint a chosen toggle button blue; the gold frame is enough.
         card.setContentAreaFilled(false);
         card.setOpaque(true);
-        card.setBackground(Color.WHITE);
+        card.setBackground(theme.panelBackground());
         card.getAccessibleContext().setAccessibleName(theme.displayName());
         ThemePreview preview = new ThemePreview(theme);
+        // Each card's name is written in its own theme's font, a first taste of the theme.
         JLabel name = new JLabel(theme.displayName(), SwingConstants.CENTER);
-        name.setFont(new Font("Arial", Font.BOLD, 16));
+        name.setFont(theme.titleFont(18));
+        name.setForeground(theme.panelText());
         card.add(preview, BorderLayout.CENTER);
         card.add(name, BorderLayout.SOUTH);
         card.addItemListener(e -> {

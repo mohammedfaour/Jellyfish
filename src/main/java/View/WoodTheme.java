@@ -248,6 +248,121 @@ public class WoodTheme implements Theme {
         g.setStroke(new BasicStroke(1f));
     }
 
+    // ------------------------------------------------------------------ screens
+
+    /**
+     * A picture of a Ludo game on a wooden table (made for this game), darkened towards the
+     * edges so the menu card in the middle stands out. Without the picture: plain dark wood.
+     */
+    @Override
+    public void paintScreen(Graphics2D g, int width, int height) {
+        g.setPaint(TABLE_GRAIN);
+        g.fillRect(0, 0, width, height);
+        ThemeImages.get("wood-table.jpg").ifPresent(image -> ThemeImages.drawCover(g, image, width, height));
+        float radius = (float) Math.hypot(width, height) / 2;
+        if (radius > 0) {
+            g.setPaint(new RadialGradientPaint(new Point2D.Float(width / 2f, height / 2f), radius,
+                    new float[] {0.35f, 1f}, new Color[] {new Color(20, 8, 0, 40), new Color(20, 8, 0, 190)}));
+            g.fillRect(0, 0, width, height);
+        }
+    }
+
+    /** A plank of light wood with a dark rim and a shadow under it, and four nails. */
+    @Override
+    public void paintPanel(Graphics2D g, Rectangle b) {
+        int shadow = 6;
+        RoundRectangle2D plank = new RoundRectangle2D.Double(b.x + 1, b.y + 1, b.width - 3,
+                b.height - shadow - 2, 16, 16);
+        g.setColor(DARK_BROWN);
+        g.fill(new RoundRectangle2D.Double(b.x + 1, b.y + shadow + 1, b.width - 3, b.height - shadow - 2, 16, 16));
+        g.setPaint(BOARD_GRAIN);
+        g.fill(plank);
+        g.setColor(new Color(138, 90, 50));
+        g.setStroke(new BasicStroke(3f));
+        g.draw(new RoundRectangle2D.Double(b.x + 2.5, b.y + 2.5, b.width - 6, b.height - shadow - 5, 14, 14));
+        g.setStroke(new BasicStroke(1f));
+        int nail = 8;
+        for (int[] corner : new int[][] {{b.x + 12, b.y + 12}, {b.x + b.width - 12 - nail, b.y + 12},
+            {b.x + 12, b.y + b.height - shadow - 12 - nail},
+            {b.x + b.width - 12 - nail, b.y + b.height - shadow - 12 - nail}}) {
+            g.setColor(TABLE_WOOD);
+            g.fillOval(corner[0], corner[1], nail, nail);
+            g.setColor(new Color(0, 0, 0, 120));
+            g.drawOval(corner[0], corner[1], nail, nail);
+        }
+    }
+
+    /** A chunky wooden button that sinks into its shadow when pressed. */
+    @Override
+    public void paintButton(Graphics2D g, Rectangle b, boolean primary, ButtonState state) {
+        int depth = state == ButtonState.PRESSED ? 1 : 4;
+        int top = state == ButtonState.PRESSED ? 3 : 0;
+        double w = b.width - 3;
+        double h = b.height - 6;
+        g.setColor(DARK_BROWN);
+        g.fill(new RoundRectangle2D.Double(b.x + 1, b.y + top + depth + 1, w, h, 12, 12));
+        Color face = primary ? GOLD : CREAM;
+        if (state == ButtonState.HOVER) {
+            face = primary ? new Color(232, 186, 70) : new Color(250, 238, 212);
+        } else if (state == ButtonState.DISABLED) {
+            face = new Color(205, 190, 165);
+        }
+        RoundRectangle2D body = new RoundRectangle2D.Double(b.x + 1, b.y + top + 1, w, h, 12, 12);
+        g.setColor(face);
+        g.fill(body);
+        g.setColor(DARK_BROWN);
+        g.setStroke(new BasicStroke(2f));
+        g.draw(body);
+        g.setStroke(new BasicStroke(1f));
+    }
+
+    @Override
+    public Color buttonText(boolean primary, ButtonState state) {
+        return state == ButtonState.DISABLED ? new Color(120, 100, 80) : DARK_BROWN;
+    }
+
+    @Override
+    public int pressedTextShift() {
+        return 3;
+    }
+
+    @Override
+    public Color screenText() {
+        return CREAM;
+    }
+
+    @Override
+    public Color panelBackground() {
+        return BOARD_WOOD;
+    }
+
+    @Override
+    public Color panelText() {
+        return DARK_BROWN;
+    }
+
+    @Override
+    public Color errorText() {
+        return new Color(150, 30, 20);
+    }
+
+    @Override
+    public Color accent() {
+        return GOLD;
+    }
+
+    @Override
+    public Font titleFont(float size) {
+        return ThemeFonts.get("Rye-Regular.ttf", Font.SERIF, Font.BOLD, size);
+    }
+
+    @Override
+    public Font bodyFont(int style, float size) {
+        String file = style == Font.BOLD ? "AlegreyaSans-Bold.ttf" : "AlegreyaSans-Regular.ttf";
+        // Alegreya Sans is small for its size; one step bigger reads like Arial at that size.
+        return ThemeFonts.get(file, Font.SANS_SERIF, style, size * 1.12f);
+    }
+
     // ------------------------------------------------------------------ colours
 
     @Override
