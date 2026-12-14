@@ -81,7 +81,7 @@ public class AppController {
         frame.addScreen(THEME, themeView);
 
         new SetupController(setupView, this::showMenu, this::showGame);
-        resultsController = new ResultsController(resultsView, this::showSetup, this::showMenu);
+        resultsController = new ResultsController(resultsView, this::showThemes, this::showMenu);
         gameController = new GameController(gameView, history, new QuestionSource(questions),
                 this::showMenu, this::showResults);
         historyController = new HistoryController(historyView, history, this::showMenu);
@@ -89,12 +89,12 @@ public class AppController {
                 new QuestionManager(questions, adminAuth), this::leaveQuestionManager);
         adminLoginController = new AdminLoginController(adminLoginView, adminAuth,
                 this::openQuestionManager, this::showMenu);
-        themeController = new ThemeController(themeView, ThemeManager.get(), this::showMenu);
+        themeController = new ThemeController(themeView, ThemeManager.get(), this::showMenu,
+                this::showSetup);
 
-        menuView.addNewGameListener(e -> showSetup());
+        menuView.addNewGameListener(e -> showThemes());
         menuView.addHistoryListener(e -> showHistory());
         menuView.addQuestionsListener(e -> showQuestionManager());
-        menuView.addThemeListener(e -> showThemes());
         menuView.addExitListener(e -> confirmExit());
 
         // Closing the window with X behaves exactly like the Exit button.
@@ -130,7 +130,7 @@ public class AppController {
         frame.showScreen(RESULTS);
     }
 
-    /** Opens the "Choose a theme" screen (FR-UI-09). */
+    /** New Game starts with the "Choose a theme" screen; Next opens the setup (FR-UI-09). */
     private void showThemes() {
         themeController.open();
         frame.showScreen(THEME);

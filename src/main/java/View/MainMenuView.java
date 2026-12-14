@@ -13,8 +13,7 @@ import java.awt.GridLayout;
 import java.awt.event.ActionListener;
 
 /**
- * Main menu screen (FR-UI-01): New Game, Game History, Question Manager, Theme (FR-UI-09)
- * and Exit.
+ * Main menu screen (FR-UI-01): New Game, Game History, Question Manager and Exit.
  * <p>
  * The view only displays the buttons. What each button does is decided by the
  * controller, which registers a listener through the {@code add...Listener} methods.
@@ -27,7 +26,6 @@ public class MainMenuView extends JPanel {
     private final JButton newGameButton = createButton("New Game");
     private final JButton historyButton = createButton("Game History");
     private final JButton questionsButton = createButton("Question Manager");
-    private final JButton themeButton = createButton("Theme");
     private final JButton exitButton = createButton("Exit");
 
     public MainMenuView() {
@@ -50,7 +48,6 @@ public class MainMenuView extends JPanel {
         content.add(newGameButton);
         content.add(historyButton);
         content.add(questionsButton);
-        content.add(themeButton);
         content.add(exitButton);
         add(content);
     }
@@ -76,11 +73,6 @@ public class MainMenuView extends JPanel {
     /** @param listener called when "Question Manager" is pressed */
     public void addQuestionsListener(ActionListener listener) {
         questionsButton.addActionListener(listener);
-    }
-
-    /** @param listener called when "Theme" is pressed (FR-UI-09) */
-    public void addThemeListener(ActionListener listener) {
-        themeButton.addActionListener(listener);
     }
 
     /** @param listener called when "Exit" is pressed */

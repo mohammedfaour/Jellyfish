@@ -11,47 +11,68 @@ import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
-/** Tests of the "Choose a theme" screen's controller (FR-UI-09). */
+/** Tests of choosing the theme at the start of a new game (FR-UI-09). */
 class ThemeControllerTest {
 
     @TempDir
     Path folder;
 
-    private int leftScreen;
+    private int wentBack;
+    private int wentToSetup;
 
     private ThemeManager themes() {
         return new ThemeManager(List.of(new WoodTheme(), new ClassicTheme()),
                 folder.resolve(ThemeManager.FILE_NAME));
     }
 
-    @Test
-    void openingTheScreenShowsEveryThemeWithTheOneInUseChosen() {
-        ThemeView view = new ThemeView();
-        new ThemeController(view, themes(), () -> leftScreen++).open();
-
-        assertEquals(List.of(WoodTheme.ID, ClassicTheme.ID), view.getThemeIds());
-        assertEquals(WoodTheme.ID, view.getChosenId());
+    private ThemeController controller(ThemeView view, ThemeManager themes) {
+        return new ThemeController(view, themes, () -> wentBack++, () -> wentToSetup++);
     }
 
     @Test
-    void usingTheChosenThemeSwitchesTheGameAndLeavesTheScreen() {
+    void theScreenOpensWithEveryThemeAndNoneChosen() {
+        ThemeView view = new ThemeView();
+
+        controller(view, themes()).open();
+
+        assertEquals(List.of(WoodTheme.ID, ClassicTheme.ID), view.getThemeIds());
+        assertNull(view.getChosenId());
+    }
+
+    @Test
+    void nextSwitchesTheGameToTheChosenThemeAndOpensTheSetup() {
         ThemeView view = new ThemeView();
         ThemeManager themes = themes();
-        ThemeController controller = new ThemeController(view, themes, () -> leftScreen++);
+        ThemeController controller = controller(view, themes);
         controller.open();
         view.choose(ClassicTheme.ID);
 
         controller.useChosenTheme();
 
         assertEquals(ClassicTheme.ID, themes.current().id());
-        assertEquals(1, leftScreen);
+        assertEquals(1, wentToSetup);
+        assertEquals(0, wentBack);
     }
 
     @Test
-    void theNewThemeIsStillUsedAfterARestart() {
+    void withoutAChosenThemeNextDoesNothing() {
         ThemeView view = new ThemeView();
-        ThemeController controller = new ThemeController(view, themes(), () -> leftScreen++);
+        ThemeManager themes = themes();
+        ThemeController controller = controller(view, themes);
+        controller.open();
+
+        controller.useChosenTheme();
+
+        assertEquals(WoodTheme.ID, themes.current().id());
+        assertEquals(0, wentToSetup);
+    }
+
+    @Test
+    void theChosenThemeIsStillUsedAfterARestart() {
+        ThemeView view = new ThemeView();
+        ThemeController controller = controller(view, themes());
         controller.open();
         view.choose(ClassicTheme.ID);
         controller.useChosenTheme();
@@ -60,14 +81,14 @@ class ThemeControllerTest {
     }
 
     @Test
-    void choosingACardWithoutPressingUseChangesNothing() {
+    void choosingACardWithoutPressingNextChangesNothing() {
         ThemeView view = new ThemeView();
         ThemeManager themes = themes();
-        new ThemeController(view, themes, () -> leftScreen++).open();
+        controller(view, themes).open();
 
         view.choose(ClassicTheme.ID);
 
         assertEquals(WoodTheme.ID, themes.current().id());
-        assertEquals(0, leftScreen);
+        assertEquals(0, wentToSetup);
     }
 }
