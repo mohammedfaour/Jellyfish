@@ -19,11 +19,7 @@ import Model.SurpriseResult;
 import Model.SurpriseSquare;
 
 import javax.swing.JPanel;
-import java.awt.BasicStroke;
-import java.awt.Color;
 import java.awt.Dimension;
-import java.awt.Font;
-import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
@@ -50,15 +46,21 @@ import java.util.function.Consumer;
  * <b>Observer pattern.</b> The board view is an observer ({@link GameListener}) of the
  * {@link Game}: after a roll it highlights the pieces the game says may move, and after
  * a move it redraws the pieces where the game put them.
+ * <p>
+ * <b>Strategy pattern (FR-UI-09).</b> The view decides <i>where</i> things are; the
+ * current {@link Theme} decides <i>how</i> they look. When the player chooses another
+ * theme, {@link ThemeManager} tells the view and it draws itself again.
  */
 public class BoardView extends JPanel implements GameListener {
 
     private static final long serialVersionUID = 1L;
 
-    private static final Color HIGHLIGHT = new Color(255, 140, 0);
     /** Places of the four pieces inside a castle, as (column, row) from the castle corner. */
     private static final int[][] CASTLE_PLACES = {{2, 2}, {3, 2}, {2, 3}, {3, 3}};
 
+    private final transient ThemeManager themes;
+    /** Draws the board again when the player chooses another theme. */
+    private final transient Consumer<Theme> themeListener = theme -> repaint();
     private transient Game game;
     private transient Board board;
     private transient BoardLayout layout;
@@ -69,7 +71,12 @@ public class BoardView extends JPanel implements GameListener {
     private final transient Map<Piece, Rectangle> pieceBounds = new HashMap<>();
 
     public BoardView() {
-        setBackground(BoardColors.BOARD_BACKGROUND);
+        this(ThemeManager.get());
+    }
+
+    /** @param themes gives the theme to draw with; the view redraws when it changes */
+    BoardView(ThemeManager themes) {
+        this.themes = themes;
         setPreferredSize(new Dimension(600, 600));
         addMouseListener(new MouseAdapter() {
             @Override
@@ -80,6 +87,19 @@ public class BoardView extends JPanel implements GameListener {
                 }
             }
         });
+    }
+
+    /** Listens for a new theme only while the view is on the screen, so old views are not kept. */
+    @Override
+    public void addNotify() {
+        super.addNotify();
+        themes.addListener(themeListener);
+    }
+
+    @Override
+    public void removeNotify() {
+        themes.removeListener(themeListener);
+        super.removeNotify();
     }
 
     /** Marks the pieces the current player may move (empty list: none). */
@@ -147,11 +167,14 @@ public class BoardView extends JPanel implements GameListener {
     @Override
     protected void paintComponent(Graphics graphics) {
         super.paintComponent(graphics);
-        if (board == null) {
-            return;
-        }
         Graphics2D g = (Graphics2D) graphics.create();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        Theme theme = themes.current();
+        theme.paintBackground(g, getWidth(), getHeight());
+        if (board == null) {
+            g.dispose();
+            return;
+        }
 
         // The board is square: use the smaller side and centre it.
         int cell = Math.min(getWidth(), getHeight()) / layout.getGridSize();
@@ -159,39 +182,32 @@ public class BoardView extends JPanel implements GameListener {
         g.translate((getWidth() - boardSize) / 2, (getHeight() - boardSize) / 2);
 
         for (PlayerColor color : PlayerColor.values()) {
-            drawCastle(g, color, cell);
-            drawHomePath(g, color, cell);
+            drawCastle(g, theme, color, cell);
+            drawHomePath(g, theme, color, cell);
         }
-        drawCentre(g, cell);
+        drawCentre(g, theme, cell);
         for (int i = 0; i < board.getRouteLength(); i++) {
-            drawRouteSquare(g, board.getRouteSquare(i), layout.routeCell(i), cell);
+            drawRouteSquare(g, theme, board.getRouteSquare(i), layout.routeCell(i), cell);
         }
-        drawPieces(g, cell);
-        drawDoubleBlocks(g, cell);
+        drawPieces(g, theme, cell);
+        drawDoubleBlocks(g, theme, cell);
         g.dispose();
     }
 
-    private void drawCastle(Graphics2D g, PlayerColor color, int cell) {
+    private void drawCastle(Graphics2D g, Theme theme, PlayerColor color, int cell) {
         Point corner = layout.castleCorner(color);
         int size = BoardLayout.CASTLE_SIZE * cell;
-        int x = corner.x * cell;
-        int y = corner.y * cell;
-        g.setColor(BoardColors.strong(color));
-        g.fillRect(x, y, size, size);
-        g.setColor(BoardColors.light(color));
-        g.fillRect(x + cell, y + cell, size - 2 * cell, size - 2 * cell);
-        g.setColor(BoardColors.GRID_LINE);
-        g.drawRect(x, y, size, size);
+        theme.paintCastle(g, color, new Rectangle(corner.x * cell, corner.y * cell, size, size), cell);
     }
 
-    private void drawHomePath(Graphics2D g, PlayerColor color, int cell) {
+    private void drawHomePath(Graphics2D g, Theme theme, PlayerColor color, int cell) {
         for (HomeSquare square : board.getHomePath(color)) {
             if (square.isFinish()) {
                 continue; // the finish is the colour's triangle in the centre (drawn in drawCentre)
             }
             Point p = layout.homeCell(color, square.getIndex());
-            fillCell(g, p, cell, BoardColors.light(color));
-            drawSymbol(g, square.getSymbol(), p, cell);
+            theme.paintSquare(g, new SquareInfo(SquareKind.HOME, color, null, square.getSymbol()),
+                    cellBounds(p, cell));
         }
     }
 
@@ -199,7 +215,7 @@ public class BoardView extends JPanel implements GameListener {
      * The 3x3 centre: four triangles, one per colour, next to the colour's home path.
      * Each triangle is the colour's finish square, marked with the house symbol.
      */
-    private void drawCentre(Graphics2D g, int cell) {
+    private void drawCentre(Graphics2D g, Theme theme, int cell) {
         Point corner = layout.centreCorner();
         int x0 = corner.x * cell;
         int y0 = corner.y * cell;
@@ -207,69 +223,51 @@ public class BoardView extends JPanel implements GameListener {
         int y1 = y0 + 3 * cell;
         int cx = (x0 + x1) / 2;
         int cy = (y0 + y1) / 2;
-        fillTriangle(g, BoardColors.strong(PlayerColor.RED), x0, y1, x1, y1, cx, cy);
-        fillTriangle(g, BoardColors.strong(PlayerColor.GREEN), x0, y0, x0, y1, cx, cy);
-        fillTriangle(g, BoardColors.strong(PlayerColor.YELLOW), x0, y0, x1, y0, cx, cy);
-        fillTriangle(g, BoardColors.strong(PlayerColor.BLUE), x1, y0, x1, y1, cx, cy);
+        theme.paintCentreTriangle(g, PlayerColor.RED, triangle(x0, y1, x1, y1, cx, cy));
+        theme.paintCentreTriangle(g, PlayerColor.GREEN, triangle(x0, y0, x0, y1, cx, cy));
+        theme.paintCentreTriangle(g, PlayerColor.YELLOW, triangle(x0, y0, x1, y0, cx, cy));
+        theme.paintCentreTriangle(g, PlayerColor.BLUE, triangle(x1, y0, x1, y1, cx, cy));
         String finish = board.getHomePath(PlayerColor.RED).get(Board.HOME_PATH_LENGTH - 1).getSymbol();
         for (PlayerColor color : PlayerColor.values()) {
-            drawSymbol(g, finish, layout.homeCell(color, Board.HOME_PATH_LENGTH), cell);
+            theme.paintSymbol(g, finish, cellBounds(layout.homeCell(color, Board.HOME_PATH_LENGTH), cell));
         }
     }
 
-    private static void fillTriangle(Graphics2D g, Color color, int ax, int ay, int bx, int by,
-                                     int cx, int cy) {
-        Polygon triangle = new Polygon(new int[] {ax, bx, cx}, new int[] {ay, by, cy}, 3);
-        g.setColor(color);
-        g.fillPolygon(triangle);
-        g.setColor(BoardColors.GRID_LINE);
-        g.drawPolygon(triangle);
+    private static Polygon triangle(int ax, int ay, int bx, int by, int cx, int cy) {
+        return new Polygon(new int[] {ax, bx, cx}, new int[] {ay, by, cy}, 3);
     }
 
-    private void drawRouteSquare(Graphics2D g, Square square, Point p, int cell) {
-        Color background = Color.WHITE;
-        String symbol = square.getSymbol();
+    private void drawRouteSquare(Graphics2D g, Theme theme, Square square, Point p, int cell) {
+        theme.paintSquare(g, describe(square, p), cellBounds(p, cell));
+    }
+
+    /** @return what the theme needs to know to draw this route square */
+    SquareInfo describe(Square square, Point p) {
         if (square instanceof StartSquare start) {
-            background = BoardColors.strong(start.getColor());
-        } else if (square instanceof ArrowSquare arrow) {
-            background = BoardColors.light(arrow.getColor());
-            symbol = layout.arrowTowardsCentre(p);
-        } else if (square instanceof QuestionSquare question) {
-            background = BoardColors.question(question.getLevel());
-        } else if (square instanceof SurpriseSquare) {
-            background = BoardColors.SURPRISE;
-        } else if (square.isProtected()) {
-            background = BoardColors.PROTECTION;
+            return new SquareInfo(SquareKind.START, start.getColor(), null, square.getSymbol());
         }
-        fillCell(g, p, cell, background);
-        drawSymbol(g, symbol, p, cell);
+        if (square instanceof ArrowSquare arrow) {
+            return new SquareInfo(SquareKind.ARROW, arrow.getColor(), null, layout.arrowTowardsCentre(p));
+        }
+        if (square instanceof QuestionSquare question) {
+            return new SquareInfo(SquareKind.QUESTION, null, question.getLevel(), square.getSymbol());
+        }
+        if (square instanceof SurpriseSquare) {
+            return new SquareInfo(SquareKind.SURPRISE, null, null, square.getSymbol());
+        }
+        SquareKind kind = square.isProtected() ? SquareKind.PROTECTION : SquareKind.REGULAR;
+        return new SquareInfo(kind, null, null, square.getSymbol());
     }
 
-    private static void fillCell(Graphics2D g, Point p, int cell, Color color) {
-        g.setColor(color);
-        g.fillRect(p.x * cell, p.y * cell, cell, cell);
-        g.setColor(BoardColors.GRID_LINE);
-        g.drawRect(p.x * cell, p.y * cell, cell, cell);
-    }
-
-    private static void drawSymbol(Graphics2D g, String symbol, Point p, int cell) {
-        if (symbol == null || symbol.isEmpty()) {
-            return;
-        }
-        // "Dialog" is Java's logical font; it falls back to a font that has symbols like the star.
-        g.setFont(new Font(Font.DIALOG, Font.BOLD, Math.max(10, cell * 3 / 5)));
-        FontMetrics metrics = g.getFontMetrics();
-        int x = p.x * cell + (cell - metrics.stringWidth(symbol)) / 2;
-        int y = p.y * cell + (cell - metrics.getHeight()) / 2 + metrics.getAscent();
-        g.setColor(BoardColors.SYMBOL);
-        g.drawString(symbol, x, y);
+    private static Rectangle cellBounds(Point p, int cell) {
+        return new Rectangle(p.x * cell, p.y * cell, cell, cell);
     }
 
     /**
      * Draws every piece. Pieces that share a square are drawn smaller, side by side,
      * so all of them stay visible and clickable.
      */
-    private void drawPieces(Graphics2D g, int cell) {
+    private void drawPieces(Graphics2D g, Theme theme, int cell) {
         pieceBounds.clear();
         Map<Point, List<Piece>> byCell = new LinkedHashMap<>();
         for (Piece piece : pieces) {
@@ -287,7 +285,7 @@ public class BoardView extends JPanel implements GameListener {
                 int x = entry.getKey().x * cell + (i % columns) * size;
                 int y = entry.getKey().y * cell + top + (i / columns % columns) * size;
                 Piece piece = here.get(i);
-                drawPiece(g, piece.getColor(), x, y, size, highlighted.contains(piece));
+                theme.paintPiece(g, piece.getColor(), new Rectangle(x, y, size, size), highlighted.contains(piece));
                 pieceBounds.put(piece, new Rectangle(x + offsetX, y + offsetY, size, size));
             }
         }
@@ -297,23 +295,12 @@ public class BoardView extends JPanel implements GameListener {
      * Marks every Double Block (FR-M-06, FR-UI-07): a thick frame in the owner's colour
      * around the square, so opponents see it cannot be passed.
      */
-    private void drawDoubleBlocks(Graphics2D g, int cell) {
+    private void drawDoubleBlocks(Graphics2D g, Theme theme, int cell) {
         if (game == null) {
             return;
         }
         for (DoubleBlock block : game.getDoubleBlocks()) {
-            Point p = cellOf(block.pieces().get(0));
-            int frame = Math.max(3, cell / 8);
-            int x = p.x * cell + frame / 2;
-            int y = p.y * cell + frame / 2;
-            // A black frame with a white line inside stands out on any square colour.
-            g.setStroke(new BasicStroke(frame));
-            g.setColor(Color.BLACK);
-            g.drawRect(x, y, cell - frame, cell - frame);
-            g.setStroke(new BasicStroke(1.5f));
-            g.setColor(Color.WHITE);
-            g.drawRect(x + frame / 2 + 1, y + frame / 2 + 1, cell - 2 * frame - 2, cell - 2 * frame - 2);
-            g.setStroke(new BasicStroke(1f));
+            theme.paintDoubleBlock(g, cellBounds(cellOf(block.pieces().get(0)), cell));
         }
     }
 
@@ -329,26 +316,6 @@ public class BoardView extends JPanel implements GameListener {
             return layout.homeCell(home.getColor(), home.getIndex());
         }
         return layout.routeCell(square.getIndex());
-    }
-
-    private static void drawPiece(Graphics2D g, PlayerColor color, int x, int y, int size,
-                                  boolean highlight) {
-        int margin = Math.max(2, size / 8);
-        int diameter = size - 2 * margin;
-        if (highlight) {
-            g.setColor(HIGHLIGHT);
-            g.fillOval(x, y, size, size);
-        }
-        g.setColor(BoardColors.strong(color));
-        g.fillOval(x + margin, y + margin, diameter, diameter);
-        // A white dot in the middle keeps the piece visible on a square of its own colour.
-        int dot = diameter / 3;
-        g.setColor(Color.WHITE);
-        g.fillOval(x + (size - dot) / 2, y + (size - dot) / 2, dot, dot);
-        g.setColor(Color.BLACK);
-        g.setStroke(new BasicStroke(highlight ? 3f : 2f));
-        g.drawOval(x + margin, y + margin, diameter, diameter);
-        g.setStroke(new BasicStroke(1f));
     }
 
     /** @return the highlighted piece at this mouse position, or null */
