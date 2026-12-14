@@ -17,6 +17,8 @@ import View.MainMenuView;
 import View.QuestionManagerView;
 import View.ResultsView;
 import View.SetupView;
+import View.ThemeManager;
+import View.ThemeView;
 
 import javax.swing.JOptionPane;
 import java.awt.event.WindowAdapter;
@@ -41,6 +43,8 @@ public class AppController {
     public static final String QUESTIONS = "QUESTIONS";
     /** Name of the administrator login screen inside {@link MainFrame}. */
     public static final String ADMIN_LOGIN = "ADMIN_LOGIN";
+    /** Name of the "Choose a theme" screen inside {@link MainFrame} (FR-UI-09). */
+    public static final String THEME = "THEME";
 
     private final MainFrame frame = new MainFrame();
     private final MainMenuView menuView = new MainMenuView();
@@ -54,6 +58,7 @@ public class AppController {
     private final QuestionRepository questions =
             new QuestionRepository(QuestionRepository.defaultFile());
     private final AdminLoginView adminLoginView = new AdminLoginView();
+    private final ThemeView themeView = new ThemeView();
     /** The administrator login (FR-A-01..05): password file next to the JAR. */
     private final AdminAuth adminAuth =
             new AdminAuth(new AdminCredentials(AdminCredentials.defaultFile(), questions.getFile()));
@@ -62,6 +67,7 @@ public class AppController {
     private ResultsController resultsController;
     private HistoryController historyController;
     private QuestionManagerController questionManagerController;
+    private ThemeController themeController;
 
     /** Builds the window, wires the menu buttons and shows the main menu. */
     public void start() {
@@ -72,6 +78,7 @@ public class AppController {
         frame.addScreen(HISTORY, historyView);
         frame.addScreen(QUESTIONS, questionManagerView);
         frame.addScreen(ADMIN_LOGIN, adminLoginView);
+        frame.addScreen(THEME, themeView);
 
         new SetupController(setupView, this::showMenu, this::showGame);
         resultsController = new ResultsController(resultsView, this::showSetup, this::showMenu);
@@ -82,10 +89,12 @@ public class AppController {
                 new QuestionManager(questions, adminAuth), this::leaveQuestionManager);
         adminLoginController = new AdminLoginController(adminLoginView, adminAuth,
                 this::openQuestionManager, this::showMenu);
+        themeController = new ThemeController(themeView, ThemeManager.get(), this::showMenu);
 
         menuView.addNewGameListener(e -> showSetup());
         menuView.addHistoryListener(e -> showHistory());
         menuView.addQuestionsListener(e -> showQuestionManager());
+        menuView.addThemeListener(e -> showThemes());
         menuView.addExitListener(e -> confirmExit());
 
         // Closing the window with X behaves exactly like the Exit button.
@@ -119,6 +128,12 @@ public class AppController {
     private void showResults(Game game, int seconds) {
         resultsController.showResults(game, seconds, gameController.getSavedGameId());
         frame.showScreen(RESULTS);
+    }
+
+    /** Opens the "Choose a theme" screen (FR-UI-09). */
+    private void showThemes() {
+        themeController.open();
+        frame.showScreen(THEME);
     }
 
     private void showHistory() {
