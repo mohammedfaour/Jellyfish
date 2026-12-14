@@ -13,9 +13,8 @@ import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableRowSorter;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
-import java.awt.Color;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.Font;
 import java.awt.event.ActionListener;
 import java.util.List;
 
@@ -29,9 +28,9 @@ import java.util.List;
  *   <li>The table cannot be edited (FR-H-07); clicking a column title sorts by it.</li>
  * </ul>
  * The view only shows the rows the controller gives it; reading the CSV file is done in
- * the Model.
+ * the Model. The screen is drawn by the theme in use (FR-UI-09).
  */
-public class HistoryView extends JPanel {
+public class HistoryView extends ThemedPanel {
 
     private static final long serialVersionUID = 1L;
 
@@ -41,7 +40,6 @@ public class HistoryView extends JPanel {
     /** Shown instead of an empty place (FR-H-04). */
     public static final String EMPTY_PLACE = "-";
 
-    private static final Color BACKGROUND = new Color(245, 247, 250);
     private static final String TABLE = "TABLE";
     private static final String NO_GAMES = "NO_GAMES";
 
@@ -56,21 +54,17 @@ public class HistoryView extends JPanel {
     private final JTable table = new JTable(tableModel);
     private final CardLayout centreCards = new CardLayout();
     private final JPanel centre = new JPanel(centreCards);
-    private final JLabel warningLabel = new JLabel(" ");
-    private final JButton menuButton = new JButton("Back to Menu");
+    private final JLabel warningLabel = new ThemedLabel(" ", ThemedLabel.Role.ERROR, 14, true,
+            SwingConstants.LEFT);
+    private final JButton menuButton = new ThemedButton("Back to Menu", false, 17);
 
     public HistoryView() {
-        setLayout(new BorderLayout(0, 12));
-        setBackground(BACKGROUND);
-        setBorder(BorderFactory.createEmptyBorder(30, 40, 30, 40));
+        super(new BorderLayout(0, 16), Kind.SCREEN);
+        setBorder(BorderFactory.createEmptyBorder(30, 40, 26, 40));
 
-        JLabel title = new JLabel("Game History", SwingConstants.CENTER);
-        title.setFont(new Font("Arial", Font.BOLD, 32));
-        add(title, BorderLayout.NORTH);
+        add(new ThemedLabel("Game History", ThemedLabel.Role.TITLE, 34, false, SwingConstants.CENTER),
+                BorderLayout.NORTH);
 
-        table.setFont(new Font("Arial", Font.PLAIN, 15));
-        table.setRowHeight(26);
-        table.getTableHeader().setFont(new Font("Arial", Font.BOLD, 15));
         table.getTableHeader().setReorderingAllowed(false);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.setFillsViewportHeight(true);
@@ -80,25 +74,25 @@ public class HistoryView extends JPanel {
         table.setDefaultRenderer(Object.class, centred);
         table.getColumnModel().getColumn(2).setPreferredWidth(190); // date and time is the longest
 
-        JLabel noGames = new JLabel("No finished games yet.", SwingConstants.CENTER);
-        noGames.setFont(new Font("Arial", Font.PLAIN, 18));
+        JLabel noGames = new ThemedLabel("No finished games yet.", ThemedLabel.Role.BODY, 18, true,
+                SwingConstants.CENTER);
+        JScrollPane scroll = new JScrollPane(table);
+        ThemedTable.style(table, scroll);
         centre.setOpaque(false);
-        centre.add(new JScrollPane(table), TABLE);
+        centre.add(scroll, TABLE);
         centre.add(noGames, NO_GAMES);
-        add(centre, BorderLayout.CENTER);
 
-        warningLabel.setForeground(new Color(190, 30, 30));
-        warningLabel.setFont(new Font("Arial", Font.BOLD, 14));
-        menuButton.setFont(new Font("Arial", Font.BOLD, 17));
-        menuButton.setFocusPainted(false);
-        JPanel bottom = new JPanel(new BorderLayout());
-        bottom.setOpaque(false);
-        bottom.add(warningLabel, BorderLayout.CENTER);
+        // The table and its warning sit on a card in the middle of the screen.
+        ThemedPanel card = new ThemedPanel(new BorderLayout(0, 8), Kind.CARD);
+        card.add(centre, BorderLayout.CENTER);
+        card.add(warningLabel, BorderLayout.SOUTH);
+        add(card, BorderLayout.CENTER);
+
+        menuButton.setPreferredSize(new Dimension(200, 50));
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.CENTER));
         buttons.setOpaque(false);
         buttons.add(menuButton);
-        bottom.add(buttons, BorderLayout.SOUTH);
-        add(bottom, BorderLayout.SOUTH);
+        add(buttons, BorderLayout.SOUTH);
     }
 
     /**

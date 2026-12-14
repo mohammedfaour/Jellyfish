@@ -9,6 +9,7 @@ import javax.swing.SwingConstants;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
@@ -29,9 +30,10 @@ import java.awt.event.ActionListener;
  * Password fields never show the typed characters (FR-A-04), and Enter in a field does the
  * same as its button. The view only shows things and reports clicks; the rules are in
  * {@code Model.AdminAuth} and the decisions in {@code Controller.AdminLoginController}.
- * Components have names, so tests can find them.
+ * Components have names, so tests can find them. The screen is drawn by the theme in use
+ * (FR-UI-09).
  */
-public class AdminLoginView extends JPanel {
+public class AdminLoginView extends ThemedPanel {
 
     private static final long serialVersionUID = 1L;
 
@@ -42,51 +44,52 @@ public class AdminLoginView extends JPanel {
     /** Name of the locked form. */
     public static final String LOCKED = "LOCKED";
 
-    private static final Color BACKGROUND = new Color(245, 247, 250);
     private static final Color ERROR = new Color(190, 30, 30);
     private static final Color INFO = new Color(30, 110, 50);
     private static final Font TEXT = new Font("Arial", Font.PLAIN, 16);
-    private static final Font BUTTON = new Font("Arial", Font.BOLD, 17);
 
-    private final JLabel title = new JLabel(" ", SwingConstants.CENTER);
+    private final JLabel title = new ThemedLabel(" ", ThemedLabel.Role.TITLE, 32, false,
+            SwingConstants.CENTER);
     private final CardLayout cards = new CardLayout();
     private final JPanel forms = new JPanel(cards);
     private final JPasswordField passwordField = new JPasswordField(18);
-    private final JButton loginButton = new JButton("Log In");
+    private final JButton loginButton = new ThemedButton("Log In", true, 17);
     private final JPasswordField newPasswordField = new JPasswordField(18);
     private final JPasswordField confirmField = new JPasswordField(18);
-    private final JButton saveButton = new JButton("Save Password");
-    private final JLabel lockedText = new JLabel(" ", SwingConstants.CENTER);
-    private final JLabel messageLabel = new JLabel(" ", SwingConstants.CENTER);
-    private final JButton menuButton = new JButton("Back to Menu");
+    private final JButton saveButton = new ThemedButton("Save Password", true, 17);
+    private final JLabel lockedText = new ThemedLabel(" ", ThemedLabel.Role.BODY, 16, true,
+            SwingConstants.CENTER);
+    private final JLabel messageLabel = new ThemedLabel(" ", ThemedLabel.Role.STATUS, 15, true,
+            SwingConstants.CENTER);
+    private final JButton menuButton = new ThemedButton("Back to Menu", false, 17);
     private String shownForm = LOGIN;
 
     public AdminLoginView() {
-        setLayout(new BorderLayout(0, 16));
-        setBackground(BACKGROUND);
+        super(new BorderLayout(0, 16), Kind.SCREEN);
         setBorder(BorderFactory.createEmptyBorder(40, 40, 30, 40));
 
-        title.setFont(new Font("Arial", Font.BOLD, 32));
         add(title, BorderLayout.NORTH);
 
         forms.setOpaque(false);
         forms.add(loginForm(), LOGIN);
         forms.add(setupForm(), SETUP);
         forms.add(lockedForm(), LOCKED);
-        add(forms, BorderLayout.CENTER);
-
         messageLabel.setName("message");
-        messageLabel.setFont(new Font("Arial", Font.BOLD, 15));
+        // The form and its message sit on a card in the middle of the screen.
+        ThemedPanel card = new ThemedPanel(new BorderLayout(0, 10), ThemedPanel.Kind.CARD);
+        card.add(forms, BorderLayout.CENTER);
+        card.add(messageLabel, BorderLayout.SOUTH);
+        JPanel middle = new JPanel(new GridBagLayout());
+        middle.setOpaque(false);
+        middle.add(card);
+        add(middle, BorderLayout.CENTER);
+
         menuButton.setName("back");
-        style(menuButton);
-        JPanel bottom = new JPanel(new BorderLayout(0, 10));
-        bottom.setOpaque(false);
-        bottom.add(messageLabel, BorderLayout.NORTH);
+        menuButton.setPreferredSize(new Dimension(200, 50));
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.CENTER));
         buttons.setOpaque(false);
         buttons.add(menuButton);
-        bottom.add(buttons, BorderLayout.SOUTH);
-        add(bottom, BorderLayout.SOUTH);
+        add(buttons, BorderLayout.SOUTH);
 
         showLogin();
     }
@@ -121,7 +124,6 @@ public class AdminLoginView extends JPanel {
 
     private JPanel lockedForm() {
         lockedText.setName("lockedText");
-        lockedText.setFont(TEXT);
         JPanel form = form(LOCKED);
         form.add(lockedText, wide(constraints(), 0));
         return form;
@@ -264,15 +266,11 @@ public class AdminLoginView extends JPanel {
     }
 
     private static JLabel text(String value) {
-        JLabel label = new JLabel(value, SwingConstants.CENTER);
-        label.setFont(TEXT);
-        return label;
+        return new ThemedLabel(value, ThemedLabel.Role.BODY, 16, true, SwingConstants.CENTER);
     }
 
     private static JLabel label(String value) {
-        JLabel label = new JLabel(value);
-        label.setFont(new Font("Arial", Font.BOLD, 16));
-        return label;
+        return new ThemedLabel(value, ThemedLabel.Role.STRONG, 16, true, SwingConstants.LEFT);
     }
 
     private static JPasswordField field(JPasswordField field) {
@@ -281,13 +279,8 @@ public class AdminLoginView extends JPanel {
     }
 
     private static JButton button(JButton button) {
-        style(button);
+        button.setPreferredSize(new Dimension(200, 50));
         return button;
-    }
-
-    private static void style(JButton button) {
-        button.setFont(BUTTON);
-        button.setFocusPainted(false);
     }
 
     private static String escape(String text) {

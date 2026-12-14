@@ -21,7 +21,12 @@ public class ThemedLabel extends JLabel {
         /** Bold text, for field names. */
         STRONG,
         /** An error message, in the theme's error colour. */
-        ERROR
+        ERROR,
+        /**
+         * A message whose colour the screen sets itself (for example red for a problem and
+         * green for a success); only the font comes from the theme.
+         */
+        STATUS
     }
 
     private final Role role;
@@ -58,6 +63,7 @@ public class ThemedLabel extends JLabel {
                 return theme().bodyFont(Font.PLAIN, size);
             case STRONG:
             case ERROR:
+            case STATUS:
             default:
                 return theme().bodyFont(Font.BOLD, size);
         }
@@ -70,6 +76,9 @@ public class ThemedLabel extends JLabel {
         }
         if (role == Role.ERROR) {
             return theme().errorText();
+        }
+        if (role == Role.STATUS) {
+            return super.getForeground();
         }
         return onPanel ? theme().panelText() : theme().screenText();
     }

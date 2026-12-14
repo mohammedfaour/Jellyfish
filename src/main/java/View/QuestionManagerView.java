@@ -17,6 +17,7 @@ import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableRowSorter;
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.event.ActionListener;
@@ -30,7 +31,7 @@ import java.util.List;
  * Like the other screens it holds no rules: {@code QuestionManagerController} gives it the
  * rows to show and reacts to its buttons. The level filter only hides rows on the screen.
  */
-public class QuestionManagerView extends JPanel {
+public class QuestionManagerView extends ThemedPanel {
 
     private static final long serialVersionUID = 1L;
 
@@ -39,11 +40,9 @@ public class QuestionManagerView extends JPanel {
     /** Text of the level filter that shows every question. */
     public static final String ALL_LEVELS = "All levels";
 
-    private static final Color BACKGROUND = new Color(245, 247, 250);
     private static final Color ERROR = new Color(190, 30, 30);
     private static final Color SUCCESS = new Color(20, 120, 50);
     private static final Font TEXT = new Font("Arial", Font.PLAIN, 15);
-    private static final Font BOLD = new Font("Arial", Font.BOLD, 15);
 
     private final DefaultTableModel tableModel = new DefaultTableModel(COLUMNS, 0) {
         private static final long serialVersionUID = 1L;
@@ -57,47 +56,46 @@ public class QuestionManagerView extends JPanel {
     private final TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(tableModel);
     private final JComboBox<String> levelFilter =
             new JComboBox<>(new String[] {ALL_LEVELS, "Easy", "Medium", "Hard"});
-    private final JLabel summaryLabel = new JLabel(" ");
-    private final JLabel questionLabel = new JLabel(" ");
+    private final JLabel summaryLabel = new ThemedLabel(" ", ThemedLabel.Role.BODY, 15, true,
+            SwingConstants.RIGHT);
+    private final JLabel questionLabel = new ThemedLabel(" ", ThemedLabel.Role.STRONG, 15, true,
+            SwingConstants.LEFT);
     private final JLabel[] answerLabels = new JLabel[4];
-    private final JLabel messageLabel = new JLabel(" ");
-    private final JButton addButton = new JButton("Add Question");
-    private final JButton editButton = new JButton("Edit");
-    private final JButton deleteButton = new JButton("Delete");
-    private final JButton menuButton = new JButton("Back to Menu");
+    private final JLabel messageLabel = new ThemedLabel(" ", ThemedLabel.Role.STATUS, 15, true,
+            SwingConstants.LEFT);
+    private final JButton addButton = new ThemedButton("Add Question", true, 16);
+    private final JButton editButton = new ThemedButton("Edit", false, 16);
+    private final JButton deleteButton = new ThemedButton("Delete", false, 16);
+    private final JButton menuButton = new ThemedButton("Back to Menu", false, 16);
 
     /** The four answers and the correct one (1-4) of every row, in the order of the model. */
     private final List<String[]> answersOfRows = new ArrayList<>();
     private final List<Integer> correctOfRows = new ArrayList<>();
 
     public QuestionManagerView() {
-        setLayout(new BorderLayout(0, 12));
-        setBackground(BACKGROUND);
-        setBorder(BorderFactory.createEmptyBorder(24, 36, 24, 36));
+        super(new BorderLayout(0, 12), Kind.SCREEN);
+        setBorder(BorderFactory.createEmptyBorder(20, 30, 20, 30));
 
-        JLabel title = new JLabel("Question Manager", SwingConstants.CENTER);
-        title.setFont(new Font("Arial", Font.BOLD, 32));
+        add(new ThemedLabel("Question Manager", ThemedLabel.Role.TITLE, 32, false,
+                SwingConstants.CENTER), BorderLayout.NORTH);
+        // Everything but the title and the buttons sits on one card (FR-UI-09).
+        ThemedPanel card = new ThemedPanel(new BorderLayout(0, 10), Kind.CARD);
+        card.setBorder(BorderFactory.createEmptyBorder(22, 26, 26, 26));
         JPanel top = new JPanel(new BorderLayout(0, 10));
         top.setOpaque(false);
-        top.add(title, BorderLayout.NORTH);
         JPanel filterRow = new JPanel(new BorderLayout());
         filterRow.setOpaque(false);
         JPanel filterLeft = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         filterLeft.setOpaque(false);
-        JLabel show = new JLabel("Show: ");
-        show.setFont(BOLD);
+        JLabel show = new ThemedLabel("Show: ", ThemedLabel.Role.STRONG, 15, true, SwingConstants.LEFT);
         levelFilter.setFont(TEXT);
         filterLeft.add(show);
         filterLeft.add(levelFilter);
-        summaryLabel.setFont(TEXT);
         filterRow.add(filterLeft, BorderLayout.WEST);
         filterRow.add(summaryLabel, BorderLayout.EAST);
         top.add(filterRow, BorderLayout.SOUTH);
-        add(top, BorderLayout.NORTH);
+        card.add(top, BorderLayout.NORTH);
 
-        table.setFont(TEXT);
-        table.setRowHeight(26);
-        table.getTableHeader().setFont(BOLD);
         table.getTableHeader().setReorderingAllowed(false);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.setFillsViewportHeight(true);
@@ -114,37 +112,37 @@ public class QuestionManagerView extends JPanel {
 
         JPanel answers = new JPanel();
         answers.setLayout(new BoxLayout(answers, BoxLayout.Y_AXIS));
-        answers.setBackground(Color.WHITE);
-        answers.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createTitledBorder("Selected question"),
-                BorderFactory.createEmptyBorder(4, 8, 6, 8)));
-        questionLabel.setFont(BOLD);
+        answers.setOpaque(false);
+        ThemedLabel selectedTitle = new ThemedLabel("Selected question", ThemedLabel.Role.STRONG, 13,
+                true, SwingConstants.LEFT);
+        answers.add(selectedTitle);
+        answers.setBorder(BorderFactory.createEmptyBorder(2, 2, 0, 2));
         answers.add(questionLabel);
         for (int i = 0; i < answerLabels.length; i++) {
-            answerLabels[i] = new JLabel(" ");
-            answerLabels[i].setFont(TEXT);
+            answerLabels[i] = new ThemedLabel(" ", ThemedLabel.Role.STATUS, 15, true, SwingConstants.LEFT);
             answers.add(answerLabels[i]);
         }
 
+        JScrollPane scroll = new JScrollPane(table);
+        ThemedTable.style(table, scroll);
         JPanel centre = new JPanel(new BorderLayout(0, 10));
         centre.setOpaque(false);
-        centre.add(new JScrollPane(table), BorderLayout.CENTER);
-        centre.add(answers, BorderLayout.SOUTH);
-        add(centre, BorderLayout.CENTER);
+        centre.add(scroll, BorderLayout.CENTER);
+        JPanel lower = new JPanel(new BorderLayout(0, 6));
+        lower.setOpaque(false);
+        lower.add(answers, BorderLayout.CENTER);
+        lower.add(messageLabel, BorderLayout.SOUTH);
+        centre.add(lower, BorderLayout.SOUTH);
+        card.add(centre, BorderLayout.CENTER);
+        add(card, BorderLayout.CENTER);
 
-        messageLabel.setFont(BOLD);
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 0));
         buttons.setOpaque(false);
         for (JButton button : new JButton[] {addButton, editButton, deleteButton, menuButton}) {
-            button.setFont(new Font("Arial", Font.BOLD, 17));
-            button.setFocusPainted(false);
+            button.setPreferredSize(new Dimension(180, 48));
             buttons.add(button);
         }
-        JPanel bottom = new JPanel(new BorderLayout(0, 8));
-        bottom.setOpaque(false);
-        bottom.add(messageLabel, BorderLayout.NORTH);
-        bottom.add(buttons, BorderLayout.SOUTH);
-        add(bottom, BorderLayout.SOUTH);
+        add(buttons, BorderLayout.SOUTH);
 
         levelFilter.addActionListener(e -> applyFilter());
         updateButtons();
@@ -273,7 +271,6 @@ public class QuestionManagerView extends JPanel {
                 answerLabels[i].setText((char) ('A' + i) + ".  " + answers[i]
                         + (isCorrect ? "   (correct answer)" : ""));
                 answerLabels[i].setForeground(isCorrect ? SUCCESS : Color.DARK_GRAY);
-                answerLabels[i].setFont(isCorrect ? BOLD : TEXT);
             }
         }
         updateButtons();
