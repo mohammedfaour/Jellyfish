@@ -13,6 +13,8 @@ import Model.QuestionSource;
 import Model.SurpriseResult;
 import View.GameView;
 import View.QuestionDialog;
+import View.SoundEffects;
+import View.SoundManager;
 import View.SurpriseDialog;
 import View.ThemedDialogs;
 
@@ -61,6 +63,8 @@ public class GameController implements GameListener {
     private final QuestionSource questionSource;
     private final GameOverHandler gameOverHandler;
     private final Timer timer = new Timer(1000, e -> tick());
+    /** Observes the game and plays its sounds (FR-UI-11, proposed). */
+    private final SoundEffects soundEffects = new SoundEffects(SoundManager.get());
 
     private Game game;
     private HistoryRecorder recorder;
@@ -123,6 +127,7 @@ public class GameController implements GameListener {
         recorder = new HistoryRecorder(history, Clock.systemDefaultZone(), this::historyNotSaved);
         game.addListener(recorder); // saves the game when it ends, before the results screen
         game.addListener(this);    // the controller observes the end of the game
+        game.addListener(soundEffects); // sounds for rolls, moves and the end (FR-UI-11)
         timer.restart();
         return true;
     }
@@ -226,6 +231,7 @@ public class GameController implements GameListener {
             view.stopWatching(game);
             game.removeListener(recorder);
             game.removeListener(this);
+            game.removeListener(soundEffects);
             game = null;
             recorder = null;
         }

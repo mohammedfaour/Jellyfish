@@ -2,17 +2,11 @@ package View;
 
 import Model.QuestionRepository;
 
-import java.io.IOException;
-import java.io.Reader;
-import java.io.Writer;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Properties;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
@@ -118,30 +112,12 @@ public final class ThemeManager {
 
     /** @return the saved theme, or the default one if there is no valid saved choice */
     private Theme loadSavedTheme() {
-        if (settingsFile == null || !Files.isRegularFile(settingsFile)) {
-            return defaultTheme();
-        }
-        Properties settings = new Properties();
-        try (Reader in = Files.newBufferedReader(settingsFile, StandardCharsets.UTF_8)) {
-            settings.load(in);
-        } catch (IOException | IllegalArgumentException e) {
-            return defaultTheme(); // damaged file: start with the default look
-        }
-        Theme saved = themes.get(settings.getProperty(THEME_KEY, "").trim());
+        Theme saved = themes.get(SettingsFile.load(settingsFile).getProperty(THEME_KEY, "").trim());
         return saved == null ? defaultTheme() : saved;
     }
 
-    /** Saves the choice; if the file cannot be written the game goes on without saving. */
+    /** Saves the choice, keeping the other settings; a file that cannot be written is skipped. */
     private void save() {
-        if (settingsFile == null) {
-            return;
-        }
-        Properties settings = new Properties();
-        settings.setProperty(THEME_KEY, current.id());
-        try (Writer out = Files.newBufferedWriter(settingsFile, StandardCharsets.UTF_8)) {
-            settings.store(out, "Jellyfish Ludo settings");
-        } catch (IOException e) {
-            System.err.println("Cannot save the theme choice: " + e.getMessage());
-        }
+        SettingsFile.save(settingsFile, THEME_KEY, current.id());
     }
 }

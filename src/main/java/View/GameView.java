@@ -47,7 +47,14 @@ public class GameView extends ThemedPanel implements GameListener {
     private final BoardView boardView = new BoardView();
     private final JLabel difficultyLabel = new ThemedLabel(" ", ThemedLabel.Role.STRONG, 16, true,
             SwingConstants.LEFT);
-    private final JLabel currentPlayerLabel = new JLabel(" ");
+    private final JLabel currentPlayerLabel = new JLabel(" ") {
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        public javax.swing.JToolTip createToolTip() {
+            return ThemedToolTips.create(this);
+        }
+    };
     private final DieView diceLabel = new DieView(false);
     /** The Boost or UltraBoost die on Medium and Hard (FR-G-06); hidden on Easy. */
     private final DieView multiplierLabel = new DieView(true);
@@ -86,6 +93,17 @@ public class GameView extends ThemedPanel implements GameListener {
         menuButton.setPreferredSize(new Dimension(274, 44));
         menuButton.setMaximumSize(new Dimension(274, 44));
 
+        // Explanations shown when the mouse rests on a part of the panel (FR-UI-10, proposed).
+        difficultyLabel.setToolTipText("The level of this game. It decides the board and the dice.");
+        currentPlayerLabel.setToolTipText("The player whose turn it is now, in their colour.");
+        diceLabel.setToolTipText("The regular die. Its last value is shown after every roll.");
+        multiplierLabel.setToolTipText("<html>The second die on Medium and Hard (Boost or UltraBoost)."
+                + "<br>Together with the regular die it decides how far a piece moves.</html>");
+        rollButton.setToolTipText("Roll the dice. It works when it is your turn to roll.");
+        messageLabel.setToolTipText("What just happened and what to do next.");
+        timerLabel.setToolTipText("How long this game has been running.");
+        menuButton.setToolTipText("Leave this game and go back to the main menu. The game is not saved.");
+
         addLeft(side, difficultyLabel);
         side.add(Box.createVerticalStrut(10));
         addLeft(side, new ThemedLabel("Current turn:", ThemedLabel.Role.BODY, 15, true, SwingConstants.LEFT));
@@ -108,6 +126,8 @@ public class GameView extends ThemedPanel implements GameListener {
         side.add(Box.createVerticalStrut(12));
         addLeft(side, new LegendPanel());
         side.add(Box.createVerticalGlue());
+        addLeft(side, new SoundToggles()); // music and sounds on or off (FR-UI-11, proposed)
+        side.add(Box.createVerticalStrut(8));
         addLeft(side, menuButton);
         return side;
     }

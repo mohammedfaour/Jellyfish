@@ -225,6 +225,8 @@ public final class QuestionDialog extends JDialog {
     private void submit() {
         submitted = true;
         optionButtons.get(correctIndex).setBackground(RIGHT);
+        // A happy sound for a right answer, an "oops" for a wrong one (FR-UI-11, proposed).
+        SoundManager.get().play(chosenIndex == correctIndex ? Sound.CORRECT : Sound.WRONG);
         if (chosenIndex == correctIndex) {
             resultLabel.setForeground(RIGHT_TEXT);
             resultLabel.setText("Correct!");

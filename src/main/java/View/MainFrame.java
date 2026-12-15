@@ -17,6 +17,8 @@ public class MainFrame extends JFrame {
 
     private final CardLayout cards = new CardLayout();
     private final JPanel root = new JPanel(cards);
+    /** The name of the screen on display, or null before the first one. */
+    private String shown;
 
     public MainFrame() {
         super("Ludo - Jellyfish");
@@ -62,5 +64,11 @@ public class MainFrame extends JFrame {
      */
     public void showScreen(String name) {
         cards.show(root, name);
+        shown = name;
+    }
+
+    /** @return true if the screen with this name is the one on display now */
+    public boolean isShowing(String name) {
+        return name.equals(shown);
     }
 }
