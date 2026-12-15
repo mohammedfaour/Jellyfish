@@ -35,6 +35,12 @@ public class DieView extends JComponent {
         return value;
     }
 
+    /** Tooltips in the theme's colours and font (FR-UI-10, proposed). */
+    @Override
+    public javax.swing.JToolTip createToolTip() {
+        return ThemedToolTips.create(this);
+    }
+
     @Override
     protected void paintComponent(Graphics graphics) {
         Graphics2D g = (Graphics2D) graphics.create();

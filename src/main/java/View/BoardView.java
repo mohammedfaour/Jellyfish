@@ -56,6 +56,8 @@ public class BoardView extends JPanel implements GameListener {
     private static final long serialVersionUID = 1L;
 
     /** Places of the four pieces inside a castle, as (column, row) from the castle corner. */
+    /** Space kept around the squares for the theme's frame, in pixels. */
+    private static final int FRAME_ROOM = 24;
     private static final int[][] CASTLE_PLACES = {{2, 2}, {3, 2}, {2, 3}, {3, 3}};
 
     private final transient ThemeManager themes;
@@ -66,6 +68,8 @@ public class BoardView extends JPanel implements GameListener {
     private transient BoardLayout layout;
     private transient List<Piece> pieces = List.of();
     private transient List<Piece> highlighted = List.of();
+    /** Explains the cell under the mouse (FR-UI-10, proposed). */
+    private transient BoardHints hints;
     private transient Consumer<Piece> pieceClickListener = piece -> { };
     /** Where each piece was drawn last time, so a click can be matched to a piece. */
     private final transient Map<Piece, Rectangle> pieceBounds = new HashMap<>();
@@ -129,7 +133,49 @@ public class BoardView extends JPanel implements GameListener {
                     + board.getRouteLength());
         }
         pieces = List.copyOf(all);
+        hints = new BoardHints(game, layout);
+        setToolTipText(""); // turns the tooltips on; the text comes from getToolTipText(event)
         setHighlighted(List.of());
+    }
+
+    /**
+     * Explains what is under the mouse: the square and the pieces on it, and for the player
+     * who must move, why a piece can or cannot move (FR-UI-10, proposed).
+     */
+    @Override
+    public String getToolTipText(MouseEvent event) {
+        if (hints == null) {
+            return null;
+        }
+        int cell = cellSize();
+        if (cell <= 0) {
+            return null;
+        }
+        int grid = cell * layout.getGridSize();
+        int x = event.getX() - (getWidth() - grid) / 2;
+        int y = event.getY() - (getHeight() - grid) / 2;
+        if (x < 0 || y < 0) {
+            return null;
+        }
+        Point point = new Point(x / cell, y / cell);
+        List<Piece> here = new ArrayList<>();
+        for (Piece piece : pieces) {
+            if (cellOf(piece).equals(point)) {
+                here.add(piece);
+            }
+        }
+        return hints.describe(point, here);
+    }
+
+    /** Tooltips in the theme's colours and font. */
+    @Override
+    public javax.swing.JToolTip createToolTip() {
+        return ThemedToolTips.create(this);
+    }
+
+    /** @return the size of one cell, the same as used for drawing (room left for the frame) */
+    private int cellSize() {
+        return (Math.min(getWidth(), getHeight()) - 2 * FRAME_ROOM) / layout.getGridSize();
     }
 
     /** Observer: highlight the pieces the current player may move now. */
@@ -177,8 +223,7 @@ public class BoardView extends JPanel implements GameListener {
         }
 
         // The board is square: use the smaller side, leave room for the frame, and centre it.
-        int frameRoom = 24;
-        int cell = (Math.min(getWidth(), getHeight()) - 2 * frameRoom) / layout.getGridSize();
+        int cell = cellSize();
         int boardSize = cell * layout.getGridSize();
         g.translate((getWidth() - boardSize) / 2, (getHeight() - boardSize) / 2);
         theme.paintBoardFrame(g, new Rectangle(0, 0, boardSize, boardSize));

@@ -53,9 +53,13 @@ public class LegendPanel extends JPanel {
         row.setOpaque(false);
 
         SampleSquare sample = new SampleSquare(square);
+        String explanation = "<html><div style='width:240px'>" + BoardHints.describeKind(square)
+                + "</div></html>";
+        sample.setToolTipText(explanation); // shown when the mouse rests on it (FR-UI-10)
 
         JLabel label = new ThemedLabel(text, ThemedLabel.Role.BODY, 13, true, javax.swing.SwingConstants.LEFT);
 
+        label.setToolTipText(explanation);
         row.add(sample);
         row.add(label);
         return row;
@@ -68,6 +72,11 @@ public class LegendPanel extends JPanel {
 
         private final transient SquareInfo square;
         private final transient Consumer<Theme> repaintOnChange = theme -> repaint();
+
+        @Override
+        public javax.swing.JToolTip createToolTip() {
+            return ThemedToolTips.create(this);
+        }
 
         SampleSquare(SquareInfo square) {
             this.square = square;
