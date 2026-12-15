@@ -1,0 +1,18 @@
+Music and sounds of Jellyfish Ludo (FR-UI-11)
+=============================================
+
+music-game.wav
+  "Pleasant Creek" (looped version) by Matthew Pablo - www.matthewpablo.com
+  Licence: Creative Commons Attribution 3.0 (CC-BY 3.0)
+           https://creativecommons.org/licenses/by/3.0/
+  Source:  https://opengameart.org/node/21503
+  Changes: made mono, 22,050 Hz, and its loudness levelled, to keep the game small.
+
+music-results.wav
+  "sad_theme" from "Party and Gameover loop" by gilzoide
+  Licence: CC0 (public domain)
+  Source:  https://opengameart.org/content/party-and-gameover-loop
+  Changes: made mono, 22,050 Hz, and its loudness levelled.
+
+dice.wav, move.wav, capture.wav, correct.wav, wrong.wav, surprise.wav, win.wav
+  Made for this game by group Jellyfish (synthesized from sound waves).
