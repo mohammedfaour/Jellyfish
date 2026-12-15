@@ -3,11 +3,16 @@
 **Feature:** Surprise Events (SRS FR-S-01..09) · **Developer:** Modafar Abu Ria
 **Branch:** `modafar/iteration3-surprise-events` · Java 17, JUnit 5, JaCoCo 0.8.12
 
-**Where the results come from:** one run of `mvn -B clean package` on 13/12/2026 at 16:01.
-It ran **454 tests with 0 failures, 0 errors and 0 skipped**. The report file
-`target/surefire-reports/TEST-Model.SurpriseEffectTest.xml` shows `tests="16" failures="0"
-errors="0" skipped="0"`. All the coverage figures below come from `target/site/jacoco/` in the
-same run.
+**Where the results come from:**
+- **White-box and Black-box tests (§1–4):** `mvn -B clean package` on 13/12/2026 at 16:01, on
+  the branch. It ran **454 tests with 0 failures, 0 errors and 0 skipped**. The coverage figures
+  in §1–2 come from `target/site/jacoco/` in that run, and from the single-test runs described
+  there.
+  - The production code they measure has not changed since. On 14/12/2026, on the integrated
+    `upstream/main`, the whole-suite figures are the same: `SurpriseEvent` 7/8 branches,
+    `SpecialMove` 17/22 branches.
+- **JUnit table (§5):** updated on 14/12/2026 on the integrated `upstream/main`, which ran
+  **587 tests with 0 failures, 0 errors and 0 skipped**. Details are in §5.
 
 This file is the source for the deliverable `iteration3_tests_Jellyfish`, which has two
 White-box tests, two Black-box tests and the JUnit table.
@@ -340,7 +345,7 @@ piece is never in the castle and never finished.
 | BB-1d | EC1-4 | Green piece alone on a Regular square, Red 3 squares in front of it | captured = [Green piece], Green piece in its castle | [Green piece], in its castle | Pass | SE-08 |
 | BB-1e | EC1-5 | Green piece alone on a Protection square, Red 3 squares in front of it | nothing captured, Green piece stays | nothing captured, Green piece stays | Pass | SE-09 |
 | BB-1f | EC1-6 | in a game, a question effect ends on a Surprise square | 0 events drawn | 0 | Pass | `SurpriseGameTest.aQuestionEffectEndingOnASurpriseSquareStartsNoEvent` |
-| BB-1g | EC1-7 | Red piece in the castle; Red piece finished | `IllegalArgumentException` both times | `IllegalArgumentException` both times | Pass | SE-16 |
+| BB-1g | EC1-7 | Red piece in the castle; Red piece finished | `IllegalArgumentException` both times | `IllegalArgumentException` both times | Pass | SE-16, SE-21 |
 
 **Boundary values:**
 - `p = 3` is the smallest progress in EC1-1. It lands exactly on Start without hitting the limit.
@@ -393,14 +398,37 @@ In the "Actual" column, players are listed by index in the order of their turns.
 
 ---
 
-## 5. JUnit tests: 16 tests of one production class, `Model.SurpriseEffect`
+## 5. JUnit tests: 24 tests of one production class, `Model.SurpriseEffect`
 
 **Test class:** `src/test/java/Model/SurpriseEffectTest.java`
 - **Board:** Easy board, `BoardFactory.createEasy(new Random(2026))`.
 - **Players:** Dana (Red) and Omar (Green).
-- **Run:** 13/12/2026 at 16:01, with `tests="16" failures="0" errors="0" skipped="0"`.
+- **Run:** `mvn -B clean package` on the integrated `upstream/main` (c8f7902) plus this test update, 14/12/2026 at 18:34, Java 17.0.21.1: `TEST-Model.SurpriseEffectTest.xml` shows `tests="30" failures="0" errors="0" skipped="0"` (24 test methods; SE-10 runs 6 times and SE-17 twice). The whole suite ran 587 tests with 0 failures, 0 errors and 0 skipped.
 - **Actual values:** these are the values the JUnit assertions compared with the expected ones.
   Every assertion passed, so the actual value is the expected value in each row.
+
+**How the test class follows the JUnit lecture (Practice Lesson 5), in JUnit 5 terms:**
+- **Fixture (`@Before` in JUnit 4 → `@BeforeEach`):** `setUp()` builds a new seeded board, two
+  players, a `MoveService` and a `SurpriseEffect` before **every** test. JUnit 5 also creates a
+  new instance of the test class for every test, so no state is shared between tests.
+  - Nothing is written to files or the database, so no `@AfterEach` clean-up is needed.
+- **Small, independent tests:** each test checks one scenario.
+  - Each invalid input has its own test (SE-14, SE-16 to SE-24), so one failure cannot hide
+    another.
+  - SE-10 and SE-17 are `@ParameterizedTest`s: each roll is a separate run with its own result.
+- **Assertions:** `assertAll` groups the checks of **one** result (SE-01, 03, 05–09, 11, 12, 15),
+  so every wrong field is reported at once. The tests also use `assertEquals`, `assertSame`
+  (same object), `assertTrue`/`assertFalse`, `assertNull` and `assertThrows`.
+- **No execution order:** no `@TestMethodOrder`. The whole suite was also run in random class
+  and method order (seed 20261214), and in alphabetical order, with the same results
+  (verification on 14/12/2026).
+- **Deterministic:** the board seed is fixed, and the die value of event 2 is a parameter.
+- **Tests check behaviour, not just execution:** four deliberate bugs were planted in a scratch
+  copy of the code, and each one made these tests fail:
+  - event 2 rounding the half-roll down: SE-10 and SE-11 failed;
+  - moving back 2 steps instead of 3: SE-05, SE-06 and SE-08 failed;
+  - an off-by-one in the percent ranges: `SurpriseEventTest` failed;
+  - not restoring the strategy after event 6: `SurpriseGameTest` failed.
 
 | Test ID | Description | Expected Value | Actual Value | Result | Developer |
 |---|---|---|---|---|---|
@@ -413,29 +441,49 @@ In the "Actual" column, players are listed by index in the order of their turns.
 | SE-07 | Event 4 stops before an opponent's Double Block (FR-S-06, FR-M-07) | from 20, Green block at 18: progress 19; limit `STOPPED_BEFORE_BLOCK` | 19; `STOPPED_BEFORE_BLOCK` | Pass | Modafar Abu Ria |
 | SE-08 | Event 4 captures a lone opponent piece on an unprotected landing square (A6, FR-M-03) | captured = [Green piece 0]; that piece is in its castle | [Green piece 0]; in its castle | Pass | Modafar Abu Ria |
 | SE-09 | Event 4 captures nothing on a protected square (FR-M-05, A4) | `capturedAny()` = false; the Green piece is not in its castle | false; not in its castle | Pass | Modafar Abu Ria |
-| SE-10 | Event 2 step count: half the roll, rounded up (Ludo V2) | rolls 1–6 give 1, 1, 2, 2, 3, 3; rolls 0 and 7 throw `IllegalArgumentException` | 1, 1, 2, 2, 3, 3; exception both times | Pass | Modafar Abu Ria |
+| SE-10 | Event 2 step count: half the roll, rounded up (Ludo V2). Parameterized, 6 runs | rolls 1, 2, 3, 4, 5, 6 give 1, 1, 2, 2, 3, 3 steps | 1, 1, 2, 2, 3, 3 (6 of 6 runs passed) | Pass | Modafar Abu Ria |
 | SE-11 | Event 2 (FR-S-04 / V2): a roll of 5 moves the chosen Green piece back from 20 | Green piece at 17; triggering Red piece still at 10; event `MOVE_OPPONENT_BACK`; moved piece = the Green piece; die roll 5 | 17; 10; `MOVE_OPPONENT_BACK`; the Green piece; 5 | Pass | Modafar Abu Ria |
 | SE-12 | Event 2 stops at the opponent's Start square (A5) | Green at 1 with a roll of 6 (3 back): progress 0; `STOPPED_AT_START` | 0; `STOPPED_AT_START` | Pass | Modafar Abu Ria |
 | SE-13 | Event 2 targets are opponent pieces on the route or home path only (assumption to be confirmed) | [Green piece 0 (route), Green piece 1 (home path)]; no own, castle or finished piece | [Green piece 0, Green piece 1] | Pass | Modafar Abu Ria |
-| SE-14 | Event 2 rejects ineligible targets: own piece, castle piece, finished piece, null | 4 × `IllegalArgumentException`; Red piece 1 still at 12; Green piece 0 still in its castle | 4 × `IllegalArgumentException`; 12; in its castle | Pass | Modafar Abu Ria |
+| SE-14 | Event 2 rejects the player's own piece as the target | `IllegalArgumentException`; Red piece 1 still at 12 | `IllegalArgumentException`; 12 | Pass | Modafar Abu Ria |
 | SE-15 | Events 5 and 6 report without moving a piece (FR-S-07, FR-S-09) | event `LOSE_NEXT_TURN`; player Dana; piece Red piece 0; moved piece `null`; `moved()` = false; piece still at 10 | `LOSE_NEXT_TURN`; Dana; Red piece 0; `null`; false; 10 | Pass | Modafar Abu Ria |
-| SE-16 | Invalid input: castle piece, finished piece, another player's piece, null event, player not in the game | 5 × `IllegalArgumentException` | 5 × `IllegalArgumentException` | Pass | Modafar Abu Ria |
+| SE-16 | Event 4 rejects a piece that is in its castle | `IllegalArgumentException`; the piece stays in its castle | `IllegalArgumentException`; in its castle | Pass | Modafar Abu Ria |
+| SE-17 | Event 2 step count rejects rolls outside 1–6. Parameterized, 2 runs | rolls 0 and 7 throw `IllegalArgumentException` | exception for 0 and for 7 (2 of 2 runs passed) | Pass | Modafar Abu Ria |
+| SE-18 | Event 2 rejects an opponent piece in its castle | `IllegalArgumentException`; Green piece 0 stays in its castle | `IllegalArgumentException`; in its castle | Pass | Modafar Abu Ria |
+| SE-19 | Event 2 rejects a finished opponent piece | `IllegalArgumentException`; Green piece 2 stays at its finish (56) | `IllegalArgumentException`; 56 | Pass | Modafar Abu Ria |
+| SE-20 | Event 2 rejects a null target | `IllegalArgumentException` | `IllegalArgumentException` | Pass | Modafar Abu Ria |
+| SE-21 | Event 1 rejects a piece that has already finished | `IllegalArgumentException` | `IllegalArgumentException` | Pass | Modafar Abu Ria |
+| SE-22 | Event 3 rejects another player's piece | `IllegalArgumentException`; Green piece 0 still at 10 | `IllegalArgumentException`; 10 | Pass | Modafar Abu Ria |
+| SE-23 | The report of a no-move event rejects a null event | `IllegalArgumentException` | `IllegalArgumentException` | Pass | Modafar Abu Ria |
+| SE-24 | Event 2 targets: a player who is not in the game is rejected | `IllegalArgumentException` | `IllegalArgumentException` | Pass | Modafar Abu Ria |
 
-**Coverage of `SurpriseEffect` by JaCoCo.** `SurpriseEffectTest` was also run alone, with
-`-Dtest=SurpriseEffectTest` on a fresh `jacoco.exec`. The figures are the same either way:
+**What changed since the first version (13/12/2026).** The first version had 16 tests. Three of
+them grouped several independent scenarios:
+- the old SE-10 is now SE-10 and SE-17;
+- the old SE-14 is now SE-14 and SE-18 to SE-20;
+- the old SE-16 is now SE-16 and SE-21 to SE-24.
+
+No assertion was removed: every check of the old tests is still in one of the new tests, and
+some rejection tests now also check that nothing changed.
+
+**Coverage of `SurpriseEffect` by JaCoCo:**
 
 | Scope | Lines | Branches | Methods |
 |---|---|---|---|
-| `SurpriseEffectTest` alone (16 tests) | 56/57 (98.2%) | 32/36 (88.9%) | 10/10 |
-| Whole suite (454 tests) | 56/57 (98.2%) | 32/36 (88.9%) | 10/10 |
+| `SurpriseEffectTest` alone (`mvn clean test -Dtest=SurpriseEffectTest`, 30 runs) | 56/57 (98.2%) | 32/36 (88.9%) | 10/10 |
+| Whole suite (587 tests, 14/12/2026) | 56/57 (98.2%) | 32/36 (88.9%) | 10/10 |
 
-The other test classes reach `SurpriseEffect` only through paths that these 16 tests already
-cover.
+The other test classes reach `SurpriseEffect` only through paths that these tests already cover. The one missed line and the 4 missed branches are all in defensive null checks (JaCoCo report):
+- the constructor: line 44 (2 of 4 branches missed) and line 45, the `throw`;
+- `piece == null` in `checkOwnPieceOnBoard`: line 178 (1 of 4 missed);
+- `player == null` in `checkPlayer`: line 187 (1 of 4 missed).
+
+These checks are feasible. They are not dead code: no current test passes `null` there.
 
 **All six events are covered by the class's tests:**
-- Event 1: SE-01, SE-02
-- Event 2: SE-10 to SE-14
-- Event 3: SE-03, SE-04
-- Event 4: SE-05 to SE-09
-- Events 5 and 6: SE-15. The turn and dice part of these two events is in `Game` and
+- Event 1: SE-01, SE-02, SE-21
+- Event 2: SE-10 to SE-14, SE-17 to SE-20, SE-24
+- Event 3: SE-03, SE-04, SE-22
+- Event 4: SE-05 to SE-09, SE-16
+- Events 5 and 6: SE-15, SE-23. The turn and dice part of these two events is in `Game` and
   `TurnManager`, so it is tested in `SurpriseTurnTest` and `SurpriseGameTest`.

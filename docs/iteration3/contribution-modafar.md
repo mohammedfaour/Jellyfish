@@ -48,14 +48,14 @@ the choice window for event 2.
 | Req. | SRS wording (summary) | Implementation | Tests | Status |
 |---|---|---|---|---|
 | FR-S-01 | An event triggers when a **primary** move lands on a Surprise square, and that square is protected | `Game.move`: `!specialMove && square instanceof SurpriseSquare` → `startSurprise`. Protection: `SurpriseSquare.isProtected()` (M. Daher) | `SurpriseGameTest.landingOnASurpriseSquareDrawsOneEventAndReportsItAfterTheMove`, `passingOverASurpriseSquareDrawsNoEvent`; `SquareTest.questionSquareIsNotProtectedButSurpriseSquareIs` | Done |
-| FR-S-02 | Exactly one of six events, 10/10/10/30/30/10 % | `SurpriseEvent.fromPercent`, `SurpriseDeck.draw` (one draw per landing) | `SurpriseEventTest` (22 tests: every boundary, invalid values, total 100, 60,000 seeded draws within 1%); WB-1 | Done |
+| FR-S-02 | Exactly one of six events, 10/10/10/30/30/10 % | `SurpriseEvent.fromPercent`, `SurpriseDeck.draw` (one draw per landing) | `SurpriseEventTest` (24 runs: every boundary, invalid values, total 100, 60,000 seeded draws within 1%); WB-1 | Done |
 | FR-S-03 | Event 1: the piece goes straight to its finish, without the exact-step rule | `SurpriseEffect.goToFinish`; `Game.finishTurnAfterEvent` ranks the player | SE-01, SE-02; `goToFinishWithTheLastPieceRanksThePlayerAndEndsTheGame` | Done |
-| FR-S-04 | Event 2: choose an opponent's piece; roll a regular die; move it half the roll; no effect if no piece is eligible | `Game` phase `WAITING_FOR_SURPRISE_TARGET`, `getSurpriseTargets`, `chooseSurpriseTarget`; `SurpriseEffect.eligibleTargets`, `opponentSteps`, `moveOpponentBack`; `SurpriseDialog.chooseTarget` | SE-10 to SE-14; `moveOpponentBackWaitsForTheChoiceAndRejectsEverythingElse`, `moveOpponentBackWithoutEligiblePiecesHasNoEffect` | Done **following Ludo V2 (back, rounded up)**. This is a change request: see §4, D1 |
+| FR-S-04 | Event 2: choose an opponent's piece; roll a regular die; move it half the roll; no effect if no piece is eligible | `Game` phase `WAITING_FOR_SURPRISE_TARGET`, `getSurpriseTargets`, `chooseSurpriseTarget`; `SurpriseEffect.eligibleTargets`, `opponentSteps`, `moveOpponentBack`; `SurpriseDialog.chooseTarget` | SE-10 to SE-14, SE-17 to SE-20, SE-24; `moveOpponentBackWaitsForTheChoiceAndRejectsEverythingElse`, `moveOpponentBackWithoutEligiblePiecesHasNoEffect` | Done **following Ludo V2 (back, rounded up)**. This is a change request: see §4, D1 |
 | FR-S-05 | Event 3: the piece returns to its castle | `SurpriseEffect.backToCastle` | SE-03, SE-04; `backToCastleSendsThePieceHomeAndThenTheTurnPasses` | Done |
 | FR-S-06 | Event 4: the piece moves back 3 steps with the special-move rules | `SurpriseEffect.backThree` → `SpecialMove.moveBy(piece, −3)` | SE-05 to SE-09; WB-2; BB-1 | Done |
-| FR-S-07 | Event 5: the player loses the next turn, even an extra turn | `TurnManager.loseNextTurn`, `passTurn` | `SurpriseTurnTest` (7); `loseNextTurnLetsTheOtherPlayerPlayTwice`, `loseNextTurnAfterASixLosesOnlyTheExtraRoll`; BB-2 | Done |
+| FR-S-07 | Event 5: the player loses the next turn, even an extra turn | `TurnManager.loseNextTurn`, `passTurn` | `SurpriseTurnTest` (8); `loseNextTurnLetsTheOtherPlayerPlayTwice`, `loseNextTurnAfterASixLosesOnlyTheExtraRoll`; BB-2 | Done |
 | FR-S-08 | Event 6: a special roll of the regular die and the UltraBoost die on any level, moving regular × (N − 1), whatever earlier sixes there were | `Game.specialRoll` / `endSpecialRoll`; `MultiplierMovement` | `specialRollUsesUltraBoostAndGivesTheStrategyBack`, `specialRollWithoutALegalMoveGivesTheStrategyBackAndPassesTheTurn`, `aSixOnTheSpecialRollGivesNoFurtherRoll`, `theSpecialRollIsNotCountedForThreeSixesAndKeepsTheEarlierExtraRoll` | Done. Interpretations in §4, D3 |
-| FR-S-09 | Report the event and its outcome; secondary moves do not start further events | `GameListener.surpriseEventApplied`; `SurpriseDialog.describe` / `showEvent`; `GameView.surpriseEventApplied`; no event code path in `SpecialMove` or the special move | SE-15; `SurpriseDialogTest` (4); `theSpecialMoveStartsNoQuestionAndNoSurprise`, `aQuestionEffectEndingOnASurpriseSquareStartsNoEvent`; whole games in `FullGameAcceptanceTest.gamesOnTheRealBoardsMeetEverySurpriseEvent` | Done. The windows still need a manual check: see §6 |
+| FR-S-09 | Report the event and its outcome; secondary moves do not start further events | `GameListener.surpriseEventApplied`; `SurpriseDialog.describe` / `showEvent`; `GameView.surpriseEventApplied`; no event code path in `SpecialMove` or the special move | SE-15, SE-23; `SurpriseDialogTest` (10); `theSpecialMoveStartsNoQuestionAndNoSurprise`, `aQuestionEffectEndingOnASurpriseSquareStartsNoEvent`; whole games in `FullGameAcceptanceTest.gamesOnTheRealBoardsMeetEverySurpriseEvent` | Done. The windows still need a manual check: see §6 |
 
 ## 3. Files
 
@@ -64,8 +64,8 @@ the choice window for event 2.
 `SpecialMove.java` (all in Model), `View/SurpriseDialog.java`.
 
 **New tests:**
-`SurpriseEffectTest` (16), `SurpriseEventTest` (22), `SurpriseGameTest` (14),
-`SurpriseTurnTest` (7), `View/SurpriseDialogTest` (4).
+`SurpriseEffectTest` (24 tests, 30 runs), `SurpriseEventTest` (24 runs), `SurpriseGameTest` (14),
+`SurpriseTurnTest` (8), `View/SurpriseDialogTest` (10). The counts are those after the test-quality update of 14/12/2026, which split grouped scenarios into separate tests.
 
 **Files I own or wrote in earlier iterations:**
 - `QuestionEffect.java`: its movement code moved into `SpecialMove`. Its behaviour is unchanged,
@@ -109,7 +109,7 @@ existing `MoveService.setMovementStrategy`.
     0 steps;
   - `moveOpponentBack` would use `+steps`;
   - `SpecialMove` already handles forward moves (no overshoot, stop before a block);
-  - SE-10 to SE-12 and the dialog text would need updating.
+  - SE-10 to SE-12, SE-17 and the dialog text would need updating.
 
 **D2. Which opponent pieces event 2 may choose.**
 - Pieces in a castle and finished pieces are excluded, because they are not on the board.
@@ -200,3 +200,37 @@ Events cannot be forced from the GUI. G-5, G-11 and G-12 are rare, and the autom
 cover them: `moveOpponentBackWithoutEligiblePiecesHasNoEffect`,
 `specialRollWithoutALegalMoveGivesTheStrategyBackAndPassesTheTurn` and
 `theSpecialMoveStartsNoQuestionAndNoSurprise`.
+
+## 7. Verification on the integrated `upstream/main`, 14/12/2026
+
+**Toolchain:** Temurin JDK 17.0.21.1 and Maven 3.9.9. JUnit Jupiter 5.10.2, Surefire 3.2.5 and
+JaCoCo 0.8.12 come from `pom.xml`.
+
+**Commit tested:** `upstream/main` at c8f7902. It contains this work (PR #23) and the merged
+teammate PRs #22 and #24–#31: questions database, admin login, fat JAR, winner screen and the
+shared `questions.db`.
+
+| Build | Tests | Failures / errors / skipped |
+|---|---|---|
+| `upstream/main` as it is | 564 | 0 / 0 / 0 |
+| plus the test-quality update of my Surprise test classes | 587 (+23: grouped scenarios split into separate tests) | 0 / 0 / 0 |
+
+- **Repeated runs:** `mvn clean test` was run twice, plus `mvn clean verify` and
+  `mvn clean package`.
+- **Execution order:** random class and method order (seed 20261214), and alphabetical order.
+  Every run had the same result, so no test depends on the order of the others.
+- **Coverage, whole project:**
+  - Model: 94.9% of lines, 88.3% of branches.
+  - All packages: 66.3% of lines (2647 of 3994), 74.7% of branches (1271 of 1701), from the
+    totals of the JaCoCo report.
+
+**Integration limits found:**
+- **State pattern:** no State-pattern code exists on `main` or on any branch of the team
+  repository yet, so it could not be tested.
+- **`feature/themes` is not merged yet.** It changes `View/BoardView.java`, which also contains
+  the Surprise redraw (`surpriseEventApplied`). Check that method after that merge.
+- **Questions database and the JAR:** the JAR reads `questions.db` from **the folder of the
+  JAR**. The shared `questions.db` is in the repository root, but `mvn package` writes the JAR
+  to `target/`. When the JAR is started from `target/` without a `questions.db` beside it, a
+  new database is created from the bundled questions file. The delivered folder must therefore
+  contain the JAR **and** the shared `questions.db`.

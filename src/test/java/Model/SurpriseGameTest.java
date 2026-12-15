@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Random;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -107,12 +108,14 @@ class SurpriseGameTest {
         game.roll();
         game.move(piece);
 
-        assertEquals(1, draws.get());
-        assertEquals(List.of("move", "surprise BACK_THREE"), recorder.events);
-        assertEquals(surprise - 3, piece.getProgress(), "the board shows the event's result");
-        assertEquals(SurpriseEvent.BACK_THREE, recorder.surprise.event());
-        assertSame(omar(game), game.getCurrentPlayer());
-        assertEquals(Game.Phase.WAITING_FOR_ROLL, game.getPhase());
+        assertAll("one event drawn, applied and reported after the move",
+                () -> assertEquals(1, draws.get()),
+                () -> assertEquals(List.of("move", "surprise BACK_THREE"), recorder.events),
+                () -> assertEquals(surprise - 3, piece.getProgress(),
+                        "the board shows the event's result"),
+                () -> assertEquals(SurpriseEvent.BACK_THREE, recorder.surprise.event()),
+                () -> assertSame(omar(game), game.getCurrentPlayer()),
+                () -> assertEquals(Game.Phase.WAITING_FOR_ROLL, game.getPhase()));
     }
 
     @Test
@@ -142,10 +145,12 @@ class SurpriseGameTest {
         game.roll();
         game.move(last);
 
-        assertTrue(last.isFinished(game.getBoard()));
-        assertTrue(game.isOver());
-        assertSame(dana(game), game.getWinner());
-        assertEquals(List.of("move", "surprise GO_TO_FINISH", "over"), recorder.events);
+        assertAll("the last piece finishes and the game ends",
+                () -> assertTrue(last.isFinished(game.getBoard())),
+                () -> assertTrue(game.isOver()),
+                () -> assertSame(dana(game), game.getWinner()),
+                () -> assertEquals(List.of("move", "surprise GO_TO_FINISH", "over"),
+                        recorder.events));
     }
 
     // ---- FR-S-05: event 3 ----
@@ -186,12 +191,14 @@ class SurpriseGameTest {
 
         SurpriseResult result = game.chooseSurpriseTarget(target);
 
-        assertEquals(18, target.getProgress(), "die 4: back 2 steps");
-        assertEquals(4, result.dieRoll());
-        assertSame(target, result.movedPiece());
-        assertEquals(List.of("move", "surprise MOVE_OPPONENT_BACK"), recorder.events);
-        assertSame(omar(game), game.getCurrentPlayer());
-        assertTrue(game.getSurpriseTargets().isEmpty());
+        assertAll("after the choice",
+                () -> assertEquals(18, target.getProgress(), "die 4: back 2 steps"),
+                () -> assertEquals(4, result.dieRoll()),
+                () -> assertSame(target, result.movedPiece()),
+                () -> assertEquals(List.of("move", "surprise MOVE_OPPONENT_BACK"),
+                        recorder.events),
+                () -> assertSame(omar(game), game.getCurrentPlayer()),
+                () -> assertTrue(game.getSurpriseTargets().isEmpty()));
     }
 
     @Test
