@@ -5,7 +5,6 @@ import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
@@ -212,10 +211,8 @@ public class QuestionManagerView extends ThemedPanel {
      * @return true if the administrator clicked Yes
      */
     public boolean confirmDelete(int id, String question) {
-        int answer = JOptionPane.showConfirmDialog(this,
-                "Delete question " + id + "?\n\n" + question, "Delete question",
-                JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
-        return answer == JOptionPane.YES_OPTION;
+        return ThemedDialogs.confirm(this, "Delete question",
+                "Delete question " + id + "?\n\n" + question, "Delete", "Keep it");
     }
 
     /** @return how many rows the table shows with the current filter */

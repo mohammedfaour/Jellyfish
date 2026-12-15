@@ -19,8 +19,8 @@ import View.ResultsView;
 import View.SetupView;
 import View.ThemeManager;
 import View.ThemeView;
+import View.ThemedDialogs;
 
-import javax.swing.JOptionPane;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 
@@ -150,8 +150,7 @@ public class AppController {
         try {
             questions.createIfMissing();
         } catch (QuestionStorageException e) {
-            JOptionPane.showMessageDialog(frame, e.getMessage(), "Question Manager",
-                    JOptionPane.ERROR_MESSAGE);
+            ThemedDialogs.inform(frame, "Question Manager", e.getMessage());
             return;
         }
         adminLoginController.open();
@@ -172,9 +171,7 @@ public class AppController {
     }
 
     private void confirmExit() {
-        int answer = JOptionPane.showConfirmDialog(frame, "Exit the game?", "Exit",
-                JOptionPane.YES_NO_OPTION);
-        if (answer == JOptionPane.YES_OPTION) {
+        if (ThemedDialogs.confirm(frame, "Exit", "Exit the game?", "Exit", "Stay")) {
             frame.dispose();
             System.exit(0);
         }
