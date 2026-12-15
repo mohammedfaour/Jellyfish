@@ -12,7 +12,6 @@ import javax.swing.SwingConstants;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.Font;
 
 /**
  * One row of the game setup screen: the player's number, a name field and a
@@ -37,8 +36,8 @@ public class PlayerRow extends JPanel {
         JLabel label = new ThemedLabel("Player " + number + ":", ThemedLabel.Role.STRONG, 15, true,
                 SwingConstants.LEFT);
         label.setPreferredSize(new Dimension(75, 24)); // same width on every row, so the fields line up
-        nameField.setFont(new Font("Arial", Font.PLAIN, 15));
-        colorBox.setFont(new Font("Arial", Font.PLAIN, 15));
+        ThemedInputs.style(nameField);
+        ThemedInputs.style(colorBox);
 
         colorBox.setSelectedItem(defaultColor);
         // Show "Red" instead of the enum constant "RED".

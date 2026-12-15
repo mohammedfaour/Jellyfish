@@ -365,6 +365,16 @@ public class WoodTheme implements Theme {
     }
 
     @Override
+    public Color fieldBackground() {
+        return new Color(255, 246, 226);
+    }
+
+    @Override
+    public Color fieldBorder() {
+        return new Color(122, 74, 38);
+    }
+
+    @Override
     public Color panelBackground() {
         return BOARD_WOOD;
     }

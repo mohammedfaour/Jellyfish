@@ -19,7 +19,6 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.Font;
 import java.awt.event.ActionListener;
 import java.util.ArrayList;
 import java.util.List;
@@ -42,7 +41,6 @@ public class QuestionManagerView extends ThemedPanel {
 
     private static final Color ERROR = new Color(190, 30, 30);
     private static final Color SUCCESS = new Color(20, 120, 50);
-    private static final Font TEXT = new Font("Arial", Font.PLAIN, 15);
 
     private final DefaultTableModel tableModel = new DefaultTableModel(COLUMNS, 0) {
         private static final long serialVersionUID = 1L;
@@ -88,7 +86,7 @@ public class QuestionManagerView extends ThemedPanel {
         JPanel filterLeft = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         filterLeft.setOpaque(false);
         JLabel show = new ThemedLabel("Show: ", ThemedLabel.Role.STRONG, 15, true, SwingConstants.LEFT);
-        levelFilter.setFont(TEXT);
+        ThemedInputs.style(levelFilter);
         filterLeft.add(show);
         filterLeft.add(levelFilter);
         filterRow.add(filterLeft, BorderLayout.WEST);

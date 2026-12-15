@@ -141,4 +141,24 @@ class ThemedComponentsTest {
         assertEquals(5, die.getValue());
         assertEquals("The die shows 5", die.getToolTipText());
     }
+
+    @Test
+    void aTextFieldTakesTheFieldColoursAndFontOfTheTheme() {
+        javax.swing.JTextField field = ThemedInputs.style(new javax.swing.JTextField(10));
+        Theme theme = ThemeManager.get().current();
+
+        assertEquals(theme.fieldBackground(), field.getBackground());
+        assertEquals(theme.panelText(), field.getForeground());
+        assertEquals(theme.bodyFont(Font.PLAIN, 15), field.getFont());
+    }
+
+    @Test
+    void aDropDownListTakesTheFieldColoursAndStillWorks() {
+        javax.swing.JComboBox<String> box = ThemedInputs.style(new javax.swing.JComboBox<>(new String[] {"2", "3", "4"}));
+
+        assertEquals(ThemeManager.get().current().fieldBackground(), box.getBackground());
+        box.setSelectedItem("3");
+        assertEquals("3", box.getSelectedItem());
+        assertTrue(box.getPreferredSize().height >= 32, "room around the value");
+    }
 }

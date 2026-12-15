@@ -160,6 +160,16 @@ public interface Theme {
         return new Color(40, 40, 40);
     }
 
+    /** @return the background of text fields and drop-down lists */
+    default Color fieldBackground() {
+        return Color.WHITE;
+    }
+
+    /** @return the colour of the frame around text fields and drop-down lists */
+    default Color fieldBorder() {
+        return new Color(150, 156, 165);
+    }
+
     /** @return the colour of a panel's background */
     default Color panelBackground() {
         return Color.WHITE;
