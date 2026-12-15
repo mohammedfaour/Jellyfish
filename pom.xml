@@ -70,6 +70,10 @@
                         <manifest>
                             <mainClass>${main.class}</mainClass>
                         </manifest>
+                        <manifestEntries>
+                            <!-- Opening picture, shown by Java while the game loads (FR-UI-09) -->
+                            <SplashScreen-Image>splash.jpg</SplashScreen-Image>
+                        </manifestEntries>
                     </archive>
                 </configuration>
             </plugin>
@@ -93,6 +97,9 @@
                                 <!-- Double-click: the JAR must name the class to start -->
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
                                     <mainClass>${main.class}</mainClass>
+                                    <manifestEntries>
+                                        <SplashScreen-Image>splash.jpg</SplashScreen-Image>
+                                    </manifestEntries>
                                 </transformer>
                                 <!-- Keeps the libraries' service files (e.g. the JDBC driver
                                      registration), merged instead of overwritten -->

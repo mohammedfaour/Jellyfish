@@ -8,6 +8,7 @@ import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
+import javax.swing.SwingConstants;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -33,8 +34,8 @@ public class PlayerRow extends JPanel {
         setLayout(new FlowLayout(FlowLayout.LEFT, 10, 4));
         setOpaque(false);
 
-        JLabel label = new JLabel("Player " + number + ":");
-        label.setFont(new Font("Arial", Font.BOLD, 15));
+        JLabel label = new ThemedLabel("Player " + number + ":", ThemedLabel.Role.STRONG, 15, true,
+                SwingConstants.LEFT);
         label.setPreferredSize(new Dimension(75, 24)); // same width on every row, so the fields line up
         nameField.setFont(new Font("Arial", Font.PLAIN, 15));
         colorBox.setFont(new Font("Arial", Font.PLAIN, 15));
