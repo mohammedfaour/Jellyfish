@@ -1,0 +1,44 @@
+package View;
+
+import javax.swing.JComponent;
+import java.awt.Dimension;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+
+/** One die on the game screen, drawn by the theme in use (FR-UI-09). */
+public class DieView extends JComponent {
+
+    private static final long serialVersionUID = 1L;
+
+    private final boolean multiplier;
+    private int value;
+
+    /** @param multiplier true for the Boost or UltraBoost die (shows a number, not dots) */
+    public DieView(boolean multiplier) {
+        this.multiplier = multiplier;
+        Dimension size = new Dimension(70, 74);
+        setPreferredSize(size);
+        setMinimumSize(size);
+        setMaximumSize(size);
+    }
+
+    /** @param value the value to show, or 0 to show that nothing was rolled yet */
+    public void setValue(int value) {
+        this.value = value;
+        setToolTipText(value <= 0 ? "Not rolled yet" : "The die shows " + value);
+        repaint();
+    }
+
+    /** @return the value shown, or 0 before the first roll */
+    public int getValue() {
+        return value;
+    }
+
+    @Override
+    protected void paintComponent(Graphics graphics) {
+        Graphics2D g = (Graphics2D) graphics.create();
+        ThemeManager.get().current().paintDie(g, new Rectangle(0, 0, getWidth(), getHeight()), value, multiplier);
+        g.dispose();
+    }
+}

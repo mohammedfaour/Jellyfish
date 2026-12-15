@@ -9,7 +9,6 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridLayout;
@@ -28,7 +27,8 @@ public class LegendPanel extends JPanel {
     public LegendPanel() {
         setLayout(new GridLayout(0, 1, 0, 4));
         setOpaque(false);
-        setBorder(BorderFactory.createTitledBorder("Legend"));
+        setBorder(BorderFactory.createEmptyBorder(4, 0, 0, 0));
+        add(new ThemedLabel("Legend", ThemedLabel.Role.STRONG, 14, true, javax.swing.SwingConstants.LEFT));
 
         // Red is used as the example colour; every colour has the same squares.
         // Each sample is drawn by the current theme, so it matches the board (FR-UI-09).
@@ -54,8 +54,7 @@ public class LegendPanel extends JPanel {
 
         SampleSquare sample = new SampleSquare(square);
 
-        JLabel label = new JLabel(text);
-        label.setFont(new Font("Arial", Font.PLAIN, 13));
+        JLabel label = new ThemedLabel(text, ThemedLabel.Role.BODY, 13, true, javax.swing.SwingConstants.LEFT);
 
         row.add(sample);
         row.add(label);

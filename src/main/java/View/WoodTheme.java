@@ -248,6 +248,39 @@ public class WoodTheme implements Theme {
         g.setStroke(new BasicStroke(1f));
     }
 
+    // ------------------------------------------------------------------ game screen
+
+    /** The board lies in a thick dark wooden frame that throws a shadow on the table. */
+    @Override
+    public void paintBoardFrame(Graphics2D g, Rectangle board) {
+        int frame = Math.max(10, board.width / 45);
+        Rectangle outer = new Rectangle(board.x - frame, board.y - frame,
+                board.width + 2 * frame, board.height + 2 * frame);
+        g.setColor(new Color(20, 8, 0, 110));
+        g.fill(new RoundRectangle2D.Double(outer.x + 6, outer.y + 10, outer.width, outer.height, 22, 22));
+        g.setColor(new Color(110, 66, 36));
+        g.fill(new RoundRectangle2D.Double(outer.x, outer.y, outer.width, outer.height, 22, 22));
+        withAlpha(g, 0.35f, () -> {
+            g.setPaint(STRIPES);
+            g.fill(new RoundRectangle2D.Double(outer.x, outer.y, outer.width, outer.height, 22, 22));
+        });
+        g.setColor(DARK_BROWN);
+        g.setStroke(new BasicStroke(2f));
+        g.draw(new RoundRectangle2D.Double(outer.x, outer.y, outer.width, outer.height, 22, 22));
+        g.setColor(new Color(255, 225, 180, 90));
+        g.drawRect(board.x - 2, board.y - 2, board.width + 3, board.height + 3);
+        g.setStroke(new BasicStroke(1f));
+        g.setPaint(BOARD_GRAIN);
+        g.fill(board);
+    }
+
+    /** A cream die with brown dots; the Boost die is gold. Both sit on a dark shadow. */
+    @Override
+    public void paintDie(Graphics2D g, Rectangle bounds, int value, boolean multiplier) {
+        DieDrawing.paint(g, bounds, value, multiplier, multiplier ? GOLD : new Color(255, 246, 226),
+                DARK_BROWN, DARK_BROWN, titleFont(bounds.height * 0.46f), 4);
+    }
+
     // ------------------------------------------------------------------ screens
 
     /**

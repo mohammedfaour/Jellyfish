@@ -77,6 +77,7 @@ public class BoardView extends JPanel implements GameListener {
     /** @param themes gives the theme to draw with; the view redraws when it changes */
     BoardView(ThemeManager themes) {
         this.themes = themes;
+        setOpaque(false); // the screen's background shows around the board's frame
         setPreferredSize(new Dimension(600, 600));
         addMouseListener(new MouseAdapter() {
             @Override
@@ -170,16 +171,17 @@ public class BoardView extends JPanel implements GameListener {
         Graphics2D g = (Graphics2D) graphics.create();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         Theme theme = themes.current();
-        theme.paintBackground(g, getWidth(), getHeight());
         if (board == null) {
             g.dispose();
             return;
         }
 
-        // The board is square: use the smaller side and centre it.
-        int cell = Math.min(getWidth(), getHeight()) / layout.getGridSize();
+        // The board is square: use the smaller side, leave room for the frame, and centre it.
+        int frameRoom = 24;
+        int cell = (Math.min(getWidth(), getHeight()) - 2 * frameRoom) / layout.getGridSize();
         int boardSize = cell * layout.getGridSize();
         g.translate((getWidth() - boardSize) / 2, (getHeight() - boardSize) / 2);
+        theme.paintBoardFrame(g, new Rectangle(0, 0, boardSize, boardSize));
 
         for (PlayerColor color : PlayerColor.values()) {
             drawCastle(g, theme, color, cell);

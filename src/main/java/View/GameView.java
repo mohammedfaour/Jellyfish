@@ -17,8 +17,8 @@ import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.SwingConstants;
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
@@ -36,72 +36,59 @@ import java.util.function.Consumer;
  * {@link GameListener}s. After every roll and move the game tells them, and each one
  * updates itself from the game. The controller only passes the user's actions to the
  * game and never updates the screen itself.
+ * <p>
+ * The screen, the side panel, the dice and the buttons are drawn by the theme in use
+ * (FR-UI-09).
  */
-public class GameView extends JPanel implements GameListener {
+public class GameView extends ThemedPanel implements GameListener {
 
     private static final long serialVersionUID = 1L;
-    private static final Color BACKGROUND = new Color(245, 247, 250);
 
     private final BoardView boardView = new BoardView();
-    private final JLabel difficultyLabel = new JLabel(" ");
+    private final JLabel difficultyLabel = new ThemedLabel(" ", ThemedLabel.Role.STRONG, 16, true,
+            SwingConstants.LEFT);
     private final JLabel currentPlayerLabel = new JLabel(" ");
-    private final JLabel diceLabel = new JLabel("-", JLabel.CENTER);
+    private final DieView diceLabel = new DieView(false);
     /** The Boost or UltraBoost die on Medium and Hard (FR-G-06); hidden on Easy. */
-    private final JLabel multiplierLabel = new JLabel("-", JLabel.CENTER);
-    private final JLabel diceCaption = new JLabel(" ");
+    private final DieView multiplierLabel = new DieView(true);
+    private final JLabel diceCaption = new ThemedLabel(" ", ThemedLabel.Role.BODY, 13, true,
+            SwingConstants.LEFT);
     /** Surprise event 6 was drawn: the next roll shows the UltraBoost die (FR-S-08). */
     private boolean specialRollNext;
-    private final JLabel messageLabel = new JLabel(" ");
-    private final JLabel timerLabel = new JLabel("00:00");
-    private final JButton rollButton = new JButton("Roll Dice");
-    private final JButton menuButton = new JButton("Back to Menu");
+    private final JLabel messageLabel = new ThemedLabel(" ", ThemedLabel.Role.BODY, 14, true,
+            SwingConstants.LEFT);
+    private final JLabel timerLabel = new ThemedLabel("00:00", ThemedLabel.Role.BODY, 16, true,
+            SwingConstants.LEFT);
+    private final JButton rollButton = new ThemedButton("Roll Dice", true, 17);
+    private final JButton menuButton = new ThemedButton("Back to Menu", false, 15);
 
     public GameView() {
-        setLayout(new BorderLayout(10, 0));
-        setBackground(BACKGROUND);
+        super(new BorderLayout(10, 0), Kind.SCREEN);
         setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         add(boardView, BorderLayout.CENTER);
         add(createSidePanel(), BorderLayout.EAST);
     }
 
     private JPanel createSidePanel() {
-        JPanel side = new JPanel();
+        // The side panel is a card drawn by the theme (FR-UI-09).
+        ThemedPanel side = new ThemedPanel(null, Kind.CARD);
         side.setLayout(new BoxLayout(side, BoxLayout.Y_AXIS));
-        side.setOpaque(false);
-        side.setPreferredSize(new Dimension(300, 0));
+        side.setBorder(BorderFactory.createEmptyBorder(18, 18, 22, 18));
+        side.setPreferredSize(new Dimension(310, 0));
 
-        difficultyLabel.setFont(new Font("Arial", Font.BOLD, 16));
-        currentPlayerLabel.setFont(new Font("Arial", Font.BOLD, 20));
         currentPlayerLabel.setOpaque(true);
-        currentPlayerLabel.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
-        timerLabel.setFont(new Font("Arial", Font.PLAIN, 16));
-        messageLabel.setFont(new Font("Arial", Font.PLAIN, 14));
-        messageLabel.setPreferredSize(new Dimension(280, 40));
-        messageLabel.setMaximumSize(new Dimension(280, 40));
-
-        diceLabel.setFont(new Font("Arial", Font.BOLD, 40));
-        diceLabel.setOpaque(true);
-        diceLabel.setBackground(Color.WHITE);
-        diceLabel.setBorder(BorderFactory.createLineBorder(Color.DARK_GRAY, 2));
-        diceLabel.setPreferredSize(new Dimension(70, 70));
-        diceLabel.setMaximumSize(new Dimension(70, 70));
-        multiplierLabel.setFont(new Font("Arial", Font.BOLD, 40));
-        multiplierLabel.setOpaque(true);
-        multiplierLabel.setBackground(new Color(255, 236, 179));
-        multiplierLabel.setBorder(BorderFactory.createLineBorder(Color.DARK_GRAY, 2));
-        multiplierLabel.setPreferredSize(new Dimension(70, 70));
-        diceCaption.setFont(new Font("Arial", Font.PLAIN, 13));
-
-        for (JButton button : new JButton[] {rollButton, menuButton}) {
-            button.setFont(new Font("Arial", Font.BOLD, 16));
-            button.setFocusPainted(false);
-        }
+        currentPlayerLabel.setMaximumSize(new Dimension(274, 40));
+        messageLabel.setPreferredSize(new Dimension(274, 58));
+        messageLabel.setMaximumSize(new Dimension(274, 58));
+        messageLabel.setVerticalAlignment(SwingConstants.TOP);
+        rollButton.setPreferredSize(new Dimension(274, 50));
+        rollButton.setMaximumSize(new Dimension(274, 50));
+        menuButton.setPreferredSize(new Dimension(274, 44));
+        menuButton.setMaximumSize(new Dimension(274, 44));
 
         addLeft(side, difficultyLabel);
-        side.add(Box.createVerticalStrut(12));
-        JLabel turnTitle = new JLabel("Current turn:");
-        turnTitle.setFont(new Font("Arial", Font.PLAIN, 15));
-        addLeft(side, turnTitle);
+        side.add(Box.createVerticalStrut(10));
+        addLeft(side, new ThemedLabel("Current turn:", ThemedLabel.Role.BODY, 15, true, SwingConstants.LEFT));
         addLeft(side, currentPlayerLabel);
         side.add(Box.createVerticalStrut(12));
         JPanel diceRow = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 0, 0));
@@ -109,7 +96,7 @@ public class GameView extends JPanel implements GameListener {
         diceRow.add(diceLabel);
         diceRow.add(Box.createHorizontalStrut(10));
         diceRow.add(multiplierLabel);
-        diceRow.setMaximumSize(new Dimension(300, 70));
+        diceRow.setMaximumSize(new Dimension(274, 74));
         addLeft(side, diceRow);
         addLeft(side, diceCaption);
         side.add(Box.createVerticalStrut(6));
@@ -137,8 +124,8 @@ public class GameView extends JPanel implements GameListener {
     public void watch(Game game) {
         boardView.showGame(game);
         difficultyLabel.setText("Difficulty: " + game.getBoard().getDifficulty());
-        diceLabel.setText("-");
-        multiplierLabel.setText("-");
+        diceLabel.setValue(0);
+        multiplierLabel.setValue(0);
         specialRollNext = false;
         showDiceCaption(game, false);
         timerLabel.setText("Time: 00:00");
@@ -160,11 +147,11 @@ public class GameView extends JPanel implements GameListener {
     public void diceRolled(Game game, RollResult roll) {
         showDiceCaption(game, specialRollNext);
         specialRollNext = false;
-        diceLabel.setText(String.valueOf(roll.value()));
+        diceLabel.setValue(roll.value());
         String name = roll.player().getName();
         String rolled = String.valueOf(roll.value());
         if (roll.hasMultiplier()) {
-            multiplierLabel.setText(String.valueOf(roll.multiplierValue()));
+            multiplierLabel.setValue(roll.multiplierValue());
             rolled += " and " + roll.multiplierValue();
         }
         switch (roll.outcome()) {
@@ -340,10 +327,16 @@ public class GameView extends JPanel implements GameListener {
         messageLabel.setText("<html>" + text + "</html>");
     }
 
-    /** Shows whose turn it is, in the player's colour. */
+    /** Shows whose turn it is, in the player's colour as the theme draws it. */
     private void showCurrentPlayer(Player player) {
+        Theme theme = ThemeManager.get().current();
         currentPlayerLabel.setText(player.getName() + " (" + player.getColor().getDisplayName() + ")");
-        currentPlayerLabel.setBackground(BoardColors.light(player.getColor()));
+        currentPlayerLabel.setFont(theme.bodyFont(Font.BOLD, 20));
+        currentPlayerLabel.setForeground(theme.panelText());
+        currentPlayerLabel.setBackground(theme.playerLight(player.getColor()));
+        currentPlayerLabel.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 6, 0, 0, theme.playerColor(player.getColor())),
+                BorderFactory.createEmptyBorder(6, 10, 6, 10)));
     }
 
     /** Shows the game time, e.g. 75 seconds as "01:15". */

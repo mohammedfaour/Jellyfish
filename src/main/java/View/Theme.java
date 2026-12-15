@@ -72,6 +72,34 @@ public interface Theme {
     /** @return the colour of a Question square of this level in this theme */
     Color questionColor(QuestionLevel level);
 
+    // ------------------------------------------------------------------ game screen (defaults)
+
+    /**
+     * Draws what lies under the board on the game screen, around the squares: a frame
+     * that is a little bigger than the board.
+     *
+     * @param board the area of the squares (the 15, 17 or 19 cells)
+     */
+    default void paintBoardFrame(Graphics2D g, Rectangle board) {
+        int margin = 6;
+        g.setColor(new Color(250, 250, 245));
+        g.fillRect(board.x - margin, board.y - margin, board.width + 2 * margin, board.height + 2 * margin);
+        g.setColor(new Color(150, 150, 150));
+        g.drawRect(board.x - margin, board.y - margin, board.width + 2 * margin, board.height + 2 * margin);
+    }
+
+    /**
+     * Draws a die.
+     *
+     * @param value      the value shown, or 0 before the first roll
+     * @param multiplier true for the Boost or UltraBoost die: it shows its number, not dots
+     */
+    default void paintDie(Graphics2D g, Rectangle bounds, int value, boolean multiplier) {
+        DieDrawing.paint(g, bounds, value, multiplier,
+                multiplier ? new Color(255, 236, 179) : Color.WHITE, new Color(60, 60, 60),
+                new Color(40, 40, 40), bodyFont(Font.BOLD, bounds.height * 0.5f), 0);
+    }
+
     // ------------------------------------------------------------------ screens (defaults)
 
     /** Fills the background of a whole screen (menu, setup ...). */
