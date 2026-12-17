@@ -3,16 +3,24 @@
 **Feature:** Surprise Events (SRS FR-S-01..09) · **Developer:** Modafar Abu Ria
 **Branch:** `modafar/iteration3-surprise-events` · Java 17, JUnit 5, JaCoCo 0.8.12
 
-**Where the results come from:**
-- **White-box and Black-box tests (§1–4):** `mvn -B clean package` on 13/12/2026 at 16:01, on
-  the branch. It ran **454 tests with 0 failures, 0 errors and 0 skipped**. The coverage figures
-  in §1–2 come from `target/site/jacoco/` in that run, and from the single-test runs described
-  there.
+**Where the results come from.** The dated runs below are kept as historical records; the
+latest verification is the last item.
+- **White-box and Black-box tests (§1–4), historical:** `mvn -B clean package` on 13/12/2026 at
+  16:01, on the branch. It ran **454 tests with 0 failures, 0 errors and 0 skipped**. The
+  coverage figures in §1–2 come from `target/site/jacoco/` in that run, and from the
+  single-test runs described there.
   - The production code they measure has not changed since. On 14/12/2026, on the integrated
     `upstream/main`, the whole-suite figures are the same: `SurpriseEvent` 7/8 branches,
     `SpecialMove` 17/22 branches.
-- **JUnit table (§5):** updated on 14/12/2026 on the integrated `upstream/main`, which ran
-  **587 tests with 0 failures, 0 errors and 0 skipped**. Details are in §5.
+- **JUnit table (§5), historical:** updated on 14/12/2026 on `upstream/main` at c8f7902 plus
+  this test update, which ran **587 tests with 0 failures, 0 errors and 0 skipped**. Details
+  are in §5.
+- **Latest verification, 17/12/2026:** `upstream/main` at 2feb800 (after the themes PR #32) plus
+  this test update ran **635 tests with 0 failures, 0 errors and 0 skipped** (`upstream/main`
+  alone: 612). The Surprise production code is unchanged; `SurpriseEffectTest` ran 30 times
+  with 0 failures, and the figures for `SurpriseEvent` (7/8 branches), `SpecialMove`
+  (17/22 branches) and `SurpriseEffect` (56/57 lines, 32/36 branches) are the same. Details are
+  in `contribution-modafar.md` §8.
 
 This file is the source for the deliverable `iteration3_tests_Jellyfish`, which has two
 White-box tests, two Black-box tests and the JUnit table.
@@ -146,7 +154,7 @@ graph as follows:
 | **WB-1 alone** (input 45) | E2, E4, E5, E6, E8, E9, E10, E11 | **8/13 = 61.5%** | N1, N2, N4, N5, N6, N7, N8, N10: 8/10 = 80% | The method `deckDrawsTheEventOfEachSuppliedPercent` (inputs 95, 5 and 45) was run alone: line 54 had 2 of 4 branches, line 58 had 1 of 2, line 60 had 2 of 2. Inputs 95 and 5 take the same edges as 45, so the single input 45 covers the same 8 edges |
 | The invalid-input test alone (−1, 100, MIN, MAX) | E1, E2, E3, E12 | 4/13 = 30.8% | N1, N2, N3, N10 | run alone: line 54 had 3 of 4 branches, and lines 57–64 were not run |
 | WB-1 plus the invalid-input test | all except E7 and E13 | **11/13 = 84.6%** of all edges, **11/11 = 100%** of the feasible edges | 9/10 (all except N9) | — |
-| **Whole suite** (454 tests) | same as the row above | 11/13; 100% of the feasible edges | 9/10 | `SurpriseEvent`: 7 of 8 branches, 22 of 23 lines. The only miss is line 64 (N9) |
+| **Whole suite** (454 tests, 13/12/2026) | same as the row above | 11/13; 100% of the feasible edges | 9/10 | `SurpriseEvent`: 7 of 8 branches, 22 of 23 lines. The only miss is line 64 (N9) |
 
 ---
 
@@ -277,7 +285,7 @@ N3, N4, N7, N9, N11, N12, N16) plus 1.
 | Scope | Edges covered | Edge coverage | Nodes covered | `moveBy` branches (JaCoCo) |
 |---|---|---|---|---|
 | **WB-2 alone** (SE-06) | E2, E5, E7, E9, E11, E13, E15, E17, E23, E25, E26 | **11/26 = 42.3%** | N1, N3, N4, N6, N7, N9, N10, N11, N16, N17, N18, N19: **12/19 = 63.2%** | **7/16 = 43.8%** (measured: lines 58 1/2, 61 2/4, 68 1/2, 71 1/2, 77 1/2, 78 0/2, 83 1/2) |
-| **Whole suite** (454 tests) | all except E1, E3, E4, E6 and E8 | **21/26 = 80.8%** | **17/19 = 89.5%** (all except N2 and N5, the two `throw` statements) | **13/16 = 81.3%**. For the whole `SpecialMove` class: 17/22 branches and 27/29 lines, because the constructor's null checks also miss 2 branches |
+| **Whole suite** (454 tests, 13/12/2026) | all except E1, E3, E4, E6 and E8 | **21/26 = 80.8%** | **17/19 = 89.5%** (all except N2 and N5, the two `throw` statements) | **13/16 = 81.3%**. For the whole `SpecialMove` class: 17/22 branches and 27/29 lines, because the constructor's null checks also miss 2 branches |
 
 **Remaining edges and their tests** (JaCoCo, whole suite):
 - E10 and E12 (overshoot): `QuestionEffectTest.forwardEffectThatWouldPassTheFinishDoesNotMove`.
@@ -403,7 +411,8 @@ In the "Actual" column, players are listed by index in the order of their turns.
 **Test class:** `src/test/java/Model/SurpriseEffectTest.java`
 - **Board:** Easy board, `BoardFactory.createEasy(new Random(2026))`.
 - **Players:** Dana (Red) and Omar (Green).
-- **Run:** `mvn -B clean package` on the integrated `upstream/main` (c8f7902) plus this test update, 14/12/2026 at 18:34, Java 17.0.21.1: `TEST-Model.SurpriseEffectTest.xml` shows `tests="30" failures="0" errors="0" skipped="0"` (24 test methods; SE-10 runs 6 times and SE-17 twice). The whole suite ran 587 tests with 0 failures, 0 errors and 0 skipped.
+- **Run:** `mvn -B clean package` on the integrated `upstream/main` (c8f7902) plus this test update, 14/12/2026 at 18:34, Java 17.0.21.1: `TEST-Model.SurpriseEffectTest.xml` shows `tests="30" failures="0" errors="0" skipped="0"` (24 test methods; SE-10 runs 6 times and SE-17 twice). The whole suite ran 587 tests with 0 failures, 0 errors and 0 skipped. (Historical run.)
+- **Latest run:** `mvn -B clean verify` on `upstream/main` at 2feb800 plus this test update, 17/12/2026: `TEST-Model.SurpriseEffectTest.xml` shows `tests="30" failures="0" errors="0" skipped="0"`. The whole suite ran 635 tests with 0 failures, 0 errors and 0 skipped.
 - **Actual values:** these are the values the JUnit assertions compared with the expected ones.
   Every assertion passed, so the actual value is the expected value in each row.
 
@@ -471,7 +480,8 @@ some rejection tests now also check that nothing changed.
 | Scope | Lines | Branches | Methods |
 |---|---|---|---|
 | `SurpriseEffectTest` alone (`mvn clean test -Dtest=SurpriseEffectTest`, 30 runs) | 56/57 (98.2%) | 32/36 (88.9%) | 10/10 |
-| Whole suite (587 tests, 14/12/2026) | 56/57 (98.2%) | 32/36 (88.9%) | 10/10 |
+| Whole suite (587 tests, 14/12/2026, historical) | 56/57 (98.2%) | 32/36 (88.9%) | 10/10 |
+| Whole suite, latest (635 tests, 17/12/2026, `upstream/main` 2feb800 plus this update) | 56/57 (98.2%) | 32/36 (88.9%) | 10/10 |
 
 The other test classes reach `SurpriseEffect` only through paths that these tests already cover. The one missed line and the 4 missed branches are all in defensive null checks (JaCoCo report):
 - the constructor: line 44 (2 of 4 branches missed) and line 45, the `throw`;

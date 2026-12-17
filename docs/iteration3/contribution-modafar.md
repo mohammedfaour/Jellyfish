@@ -201,7 +201,10 @@ cover them: `moveOpponentBackWithoutEligiblePiecesHasNoEffect`,
 `specialRollWithoutALegalMoveGivesTheStrategyBackAndPassesTheTurn` and
 `theSpecialMoveStartsNoQuestionAndNoSurprise`.
 
-## 7. Verification on the integrated `upstream/main`, 14/12/2026
+## 7. Verification on the integrated `upstream/main`, 14/12/2026 (historical record)
+
+> These are the results of 14/12/2026 on `upstream/main` at c8f7902, kept as a record. The
+> latest verified results are in §8.
 
 **Toolchain:** Temurin JDK 17.0.21.1 and Maven 3.9.9. JUnit Jupiter 5.10.2, Surefire 3.2.5 and
 JaCoCo 0.8.12 come from `pom.xml`.
@@ -227,10 +230,45 @@ shared `questions.db`.
 **Integration limits found:**
 - **State pattern:** no State-pattern code exists on `main` or on any branch of the team
   repository yet, so it could not be tested.
-- **`feature/themes` is not merged yet.** It changes `View/BoardView.java`, which also contains
-  the Surprise redraw (`surpriseEventApplied`). Check that method after that merge.
+- **`feature/themes` was not merged yet on 14/12/2026.** It changes `View/BoardView.java`, which
+  also contains the Surprise redraw (`surpriseEventApplied`). It was merged on 15/12/2026
+  (PR #32); the Surprise redraw was checked again after that merge (§8).
 - **Questions database and the JAR:** the JAR reads `questions.db` from **the folder of the
   JAR**. The shared `questions.db` is in the repository root, but `mvn package` writes the JAR
   to `target/`. When the JAR is started from `target/` without a `questions.db` beside it, a
   new database is created from the bundled questions file. The delivered folder must therefore
   contain the JAR **and** the shared `questions.db`.
+
+## 8. Latest verification on the integrated `upstream/main`, 17/12/2026
+
+**Commit tested:** `upstream/main` at 2feb800 (15/12/2026, the merge of PR #32
+`feature/themes`). Each build ran `mvn -B clean verify` in a clean copy, with the same toolchain
+as in §7. The production code of the Surprise feature (`Model`) has not changed since c8f7902.
+
+| Build | Tests | Failures / errors / skipped |
+|---|---|---|
+| `upstream/main` 2feb800 as it is | 612 | 0 / 0 / 0 |
+| plus the test-quality update of this branch (commit b75710b, applied without conflicts) | 635 (+23) | 0 / 0 / 0 |
+
+- **`SurpriseEffectTest`:** `tests="16"` on `upstream/main` as it is and `tests="30"` with this
+  update, with 0 failures, 0 errors and 0 skipped in both.
+- **Coverage, whole project (with this update):**
+  - Model: 95.2% of lines (2009 of 2110), 88.5% of branches (1093 of 1235).
+  - All packages: 69.7% of lines (3251 of 4663), 76.1% of branches (1443 of 1897), from the
+    totals of the JaCoCo report.
+- **Surprise classes:** the same figures as on 14/12/2026. `SurpriseEffect` 56/57 lines,
+  32/36 branches, 10/10 methods; `SurpriseEvent` 22/23 lines, 7/8 branches; `SpecialMove`
+  27/29 lines, 17/22 branches.
+- **After the themes merge:** `BoardView.surpriseEventApplied` still repaints the board after an
+  event. The Classic and the Wood theme both draw the Surprise squares, and the legend lists
+  them.
+- **JAR:** built from 2feb800 (`Main-Class: Controller.Main`, `Build-Jdk-Spec: 17`) and started
+  on one computer with the shared `questions.db` beside it; the "Ludo - Jellyfish" window
+  opened.
+
+**Not yet verified on 17/12/2026:**
+- the JAR on a second computer;
+- a manual game in this JAR that shows all six events;
+- the runs in random and in alphabetical order (last done on 14/12/2026, §7).
+
+**State pattern:** still no State-pattern code on `upstream/main` at 2feb800.
