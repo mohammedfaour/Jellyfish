@@ -8,7 +8,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.SecureRandom;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.sql.Statement;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -29,8 +34,12 @@ class AdminCredentialsTest {
         return folder.resolve(AdminCredentials.FILE_NAME);
     }
 
+    private Path setupFile() {
+        return folder.resolve(AdminCredentials.SETUP_FILE_NAME);
+    }
+
     private AdminCredentials credentials() {
-        return new AdminCredentials(credentialsFile(), folder.resolve(QuestionRepository.FILE_NAME));
+        return new AdminCredentials(credentialsFile(), setupFile());
     }
 
     private String verifier() {
@@ -38,13 +47,17 @@ class AdminCredentialsTest {
     }
 
     @Test
-    void aNewGameFolderIsNotSetUp() throws IOException {
+    void aNewGameFolderIsNotSetUpAndReadingTheStatusCreatesNoFile() throws IOException {
         assertEquals(AdminCredentials.Status.NOT_SET_UP, credentials().status());
-        assertFalse(Files.exists(credentialsFile()), "reading the status creates no file");
+
+        assertFalse(Files.exists(credentialsFile()));
+        assertFalse(Files.exists(setupFile()));
+        assertFalse(Files.exists(folder.resolve(QuestionRepository.FILE_NAME)),
+                "the questions database is not created by the login");
     }
 
     @Test
-    void savingTheFirstVerifierMakesTheLoginReady() throws IOException {
+    void savingTheFirstVerifierMakesTheLoginReadyAndRecordsTheSetUp() throws IOException {
         AdminCredentials credentials = credentials();
         String verifier = verifier();
 
@@ -53,6 +66,7 @@ class AdminCredentialsTest {
         assertEquals(AdminCredentials.Status.READY, credentials.status());
         assertEquals(verifier, credentials.readVerifier());
         assertEquals(verifier, Files.readString(credentialsFile(), StandardCharsets.UTF_8).strip());
+        assertTrue(Files.exists(setupFile()));
     }
 
     @Test
@@ -65,6 +79,22 @@ class AdminCredentialsTest {
         assertEquals(AdminCredentials.Status.LOCKED, credentials.status(), "FR-A-13");
         assertThrows(IOException.class, () -> credentials.saveFirstVerifier(verifier()));
         assertFalse(Files.exists(credentialsFile()), "no new password was saved");
+    }
+
+    @Test
+    void aSharedQuestionsDatabaseWithAnOldSetUpRecordDoesNotLock() throws Exception {
+        // the questions.db in Git had the record of the earlier version: it must not count
+        try (Connection db = DriverManager.getConnection(
+                "jdbc:sqlite:" + folder.resolve(QuestionRepository.FILE_NAME).toAbsolutePath());
+             Statement sql = db.createStatement()) {
+            sql.execute("CREATE TABLE admin_setup (id INTEGER PRIMARY KEY, set_up_at TEXT NOT NULL)");
+            sql.execute("INSERT INTO admin_setup VALUES (1, '2026-12-14T15:46:36')");
+        } catch (SQLException e) {
+            throw new IOException(e);
+        }
+
+        assertEquals(AdminCredentials.Status.NOT_SET_UP, credentials().status(),
+                "a new copy of the game asks for the first password (FR-A-02)");
     }
 
     @Test
@@ -87,7 +117,7 @@ class AdminCredentialsTest {
     }
 
     @Test
-    void aCopiedFolderWithoutTheDatabaseIsReadyAndGetsItsRecordBack() throws IOException {
+    void aCopiedFolderWithoutTheRecordIsReadyAndGetsItsRecordBack() throws IOException {
         Files.writeString(credentialsFile(), verifier(), StandardCharsets.UTF_8);
         AdminCredentials credentials = credentials();
 
@@ -95,20 +125,25 @@ class AdminCredentialsTest {
         assertFalse(credentials.isSetUpRecorded());
 
         credentials.recordSetUp();
+        String record = Files.readString(setupFile(), StandardCharsets.UTF_8);
         credentials.recordSetUp(); // a second time changes nothing
 
         assertTrue(credentials.isSetUpRecorded());
+        assertEquals(record, Files.readString(setupFile(), StandardCharsets.UTF_8));
     }
 
     @Test
-    void theSetUpRecordDoesNotTouchTheQuestions() throws IOException {
+    void theSetUpDoesNotTouchTheQuestions() throws IOException {
         QuestionRepository questions = new QuestionRepository(folder.resolve(QuestionRepository.FILE_NAME));
         questions.createIfMissing();
         int before = questions.count();
+        byte[] database = Files.readAllBytes(questions.getFile());
 
         credentials().saveFirstVerifier(verifier());
 
         assertEquals(before, questions.count());
+        assertArrayEquals(database, Files.readAllBytes(questions.getFile()),
+                "the questions database file is not changed at all");
     }
 
     @Test
@@ -116,12 +151,17 @@ class AdminCredentialsTest {
         assertThrows(IllegalArgumentException.class,
                 () -> credentials().saveFirstVerifier("Jellyfish2026"));
         assertFalse(Files.exists(credentialsFile()));
+        assertFalse(Files.exists(setupFile()));
     }
 
     @Test
-    void theDefaultFileHasTheCredentialsFileName() {
-        assertEquals(AdminCredentials.FILE_NAME,
-                AdminCredentials.defaultFile().getFileName().toString());
+    void theDefaultFilesAreSideBySide() {
+        Path credentials = AdminCredentials.defaultFile();
+        Path setup = AdminCredentials.defaultSetupFile();
+
+        assertEquals(AdminCredentials.FILE_NAME, credentials.getFileName().toString());
+        assertEquals(AdminCredentials.SETUP_FILE_NAME, setup.getFileName().toString());
+        assertEquals(credentials.getParent(), setup.getParent());
     }
 
     @Test
