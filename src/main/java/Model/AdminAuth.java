@@ -161,7 +161,7 @@ public final class AdminAuth implements AdminCheck {
         if (hasher.matches(password, credentials.readVerifier())) {
             wrongAttempts = 0;
             loggedIn = true;
-            credentials.recordSetUp(); // in case the folder was copied without the database
+            credentials.recordSetUp(); // in case the folder was copied without admin.setup
             return new LoginResult(Outcome.LOGGED_IN, 0, 0);
         }
         wrongAttempts++;
