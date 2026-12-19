@@ -13,14 +13,13 @@ files show `tests="16" failures="0" errors="0" skipped="0"` for
 `target/site/jacoco/` of the same run, and of a second run of `AdminAuthTest` alone.
 
 This file is the source for my part of the deliverable `iteration3_tests_Jellyfish`: two
-White-box tests, two Black-box tests and the JUnit table. The test IDs WB-5, WB-6, BB-5 and BB-6
-follow Modafar's (1–2) and Daher's (3–4); renumber them if the team orders the document
-differently. The tests set the clock by hand (a test `Clock`), so the 30-second block is tested
+White-box tests, two Black-box tests and the JUnit table. The test IDs WB-7, WB-8, BB-7 and BB-8
+follow Modafar's (1–2), Daher's (3–4) and Faour's (5–6). The tests set the clock by hand (a test `Clock`), so the 30-second block is tested
 without waiting.
 
 ---
 
-## 1. White-box test WB-5: `AdminAuth.setFirstPassword(char[], char[])`
+## 1. White-box test WB-7: `AdminAuth.setFirstPassword(char[], char[])`
 
 **What it does:** sets the first administrator password. It is allowed only while no password
 was ever set; the password must have at least 8 characters and be typed twice the same. On
@@ -118,7 +117,7 @@ It also uses the boundary value of N6: exactly 8 characters.
 
 | Field | Value |
 |---|---|
-| Test ID | WB-5 |
+| Test ID | WB-7 |
 | Precondition | A new game folder: no password was ever set (status `NOT_SET_UP`) |
 | Input | `password = "12345678"`, `confirmation = "12345678"` (exactly 8 characters, typed twice) |
 | Path | N1 (null? false) –E2→ N2 (null? false) –E4→ N4 (already set up? false) –E6→ N6 (8 < 8 is false) –E8→ N8 (not the same? false) –E10→ N10 –E15→ N11 |
@@ -140,7 +139,7 @@ It also uses the boundary value of N6: exactly 8 characters.
 | `"1234567"` twice (7 characters) | `TOO_SHORT` | … N6 –E7→ N7 –E13→ N11 | E7, E13 | UT-AD-02 |
 | `"Jellyfish2026"` and `"Jellyfish2026x"` | `NOT_SAME` | … N8 –E9→ N9 –E14→ N11 | E9, E14 | UT-AD-03 |
 
-Together with WB-5, these cover **all 15 edges (100%)**. Every edge is feasible.
+Together with WB-7, these cover **all 15 edges (100%)**. Every edge is feasible.
 
 ### Coverage measured by JaCoCo
 
@@ -149,7 +148,7 @@ JaCoCo counts 10 branches in `setFirstPassword`: 4 on line 123 (N1 and N2), and 
 
 | Scope | `setFirstPassword` branches | `setFirstPassword` lines |
 |---|---|---|
-| WB-5 alone (input `"12345678"` twice)* | 5/10: line 123 2 of 4, lines 126, 129 and 132 1 of 2 each | 8/12: not lines 124, 127, 130, 133 |
+| WB-7 alone (input `"12345678"` twice)* | 5/10: line 123 2 of 4, lines 126, 129 and 132 1 of 2 each | 8/12: not lines 124, 127, 130, 133 |
 | `AdminAuthTest` (16 tests) | **10/10 = 100%** | **12/12 = 100%** |
 | Whole suite (665 tests) | **10/10 = 100%** | **12/12 = 100%** |
 
@@ -159,7 +158,7 @@ measured figures.
 
 ---
 
-## 2. White-box test WB-6: `AdminAuth.login(char[])`
+## 2. White-box test WB-8: `AdminAuth.login(char[])`
 
 **What it does:** checks a typed password. A login is possible only when a password is set and
 its file is sound. During a block nothing is checked. A right password logs in and starts the
@@ -264,7 +263,7 @@ reported with its 30 seconds.
 
 | Field | Value |
 |---|---|
-| Test ID | WB-6 |
+| Test ID | WB-8 |
 | Precondition | The password `"Jellyfish2026"` is set; nobody is logged in; 2 wrong passwords were already typed in a row (`"wrong-1"`, `"wrong-2"`); no block is running |
 | Input | `password = "wrong-3"` (the 3rd wrong password in a row) |
 | Path | N1 (null? false) –E2→ N3 (status `READY`) –E4→ N5 (blocked? 0 seconds, false) –E6→ N7 (right? false) –E8→ N9 (wrongAttempts = 3, 3 ≥ 3 is true) –E9→ N10 –E15→ N12 |
@@ -300,15 +299,15 @@ complexity is 10 ÷ 2 + 1 = **6**, the same as V(G) above.
 
 | Scope | `login` branches | `login` lines |
 |---|---|---|
-| WB-6 alone (input `"wrong-3"`)* | 5/10 (one side of each decision) | 11/20: not lines 150, 154, 155, 159, 162–165, 173 |
+| WB-8 alone (input `"wrong-3"`)* | 5/10 (one side of each decision) | 11/20: not lines 150, 154, 155, 159, 162–165, 173 |
 | `AdminAuthTest` (16 tests) | **10/10 = 100%** | **20/20 = 100%** |
 | Whole suite (665 tests) | **10/10 = 100%** | **20/20 = 100%** |
 
-\* Read from the path and JaCoCo's line map, as for WB-5.
+\* Read from the path and JaCoCo's line map, as for WB-7.
 
 ---
 
-## 3. Black-box test BB-5: FR-A-02 (setting the first administrator password)
+## 3. Black-box test BB-7: FR-A-02 (setting the first administrator password)
 
 **Full requirement wording:**
 > **FR-A-02 [P2]** During initial application provisioning, the administrator shall set and
@@ -327,21 +326,21 @@ the new password, and the password typed again.
 
 | Class | Input | Description | Valid? | Expected outcome |
 |---|---|---|---|---|
-| EC5-1 | state | no password was ever set | valid | the first-password form is shown |
-| EC5-2 | state | a password is already set | invalid for setting a first password | the login form is shown; a second first password is refused (`ALREADY_SET_UP`) and the old one still works |
-| EC5-3 | state | a password was set, but its file is missing | invalid | the locked form is shown; no new password can be set (FR-A-13) |
-| EC5-4 | new password | 8 characters or more | valid | accepted |
-| EC5-5 | new password | 0 to 7 characters | invalid | "The password must have at least 8 characters."; nothing is saved |
-| EC5-6 | typed again | the same as the new password | valid | accepted |
-| EC5-7 | typed again | different from the new password | invalid | "The two passwords are not the same. Type them again."; nothing is saved |
+| EC7-1 | state | no password was ever set | valid | the first-password form is shown |
+| EC7-2 | state | a password is already set | invalid for setting a first password | the login form is shown; a second first password is refused (`ALREADY_SET_UP`) and the old one still works |
+| EC7-3 | state | a password was set, but its file is missing | invalid | the locked form is shown; no new password can be set (FR-A-13) |
+| EC7-4 | new password | 8 characters or more | valid | accepted |
+| EC7-5 | new password | 0 to 7 characters | invalid | "The password must have at least 8 characters."; nothing is saved |
+| EC7-6 | typed again | the same as the new password | valid | accepted |
+| EC7-7 | typed again | different from the new password | invalid | "The two passwords are not the same. Type them again."; nothing is saved |
 
 ### The test case
 
 | Field | Value |
 |---|---|
-| Test ID | BB-5 |
+| Test ID | BB-7 |
 | Input | A new copy of the game (no password file, no set-up record). The Question Manager button is pressed; `"Jellyfish2026"` (13 characters) is typed in both fields and "Save Password" is clicked |
-| Class of each input value | no password set → **EC5-1**; 13 characters → **EC5-4**; the same text typed again → **EC5-6** |
+| Class of each input value | no password set → **EC7-1**; 13 characters → **EC7-4**; the same text typed again → **EC7-6** |
 | Expected output | the first-password form is shown; after Save the Question Manager opens, the administrator is logged in, and the file `admin.credentials` exists |
 | Actual output | the first-password form; the Question Manager opened once; logged in; the file exists |
 | Result | **Pass** |
@@ -352,13 +351,13 @@ the new password, and the password typed again.
 
 | Class | Input | Expected | Actual | Test |
 |---|---|---|---|---|
-| EC5-5 | `"1234567"` twice | message "The password must have at least 8 characters."; the form stays; nothing opens; status stays `NOT_SET_UP` | as expected | `aShortFirstPasswordIsRefusedWithAMessage`, UT-AD-02 |
-| EC5-7 | `"Jellyfish2026"`, then `"Jellyfish2025"` | message "The two passwords are not the same. Type them again."; nothing opens or is saved | as expected | `twoDifferentPasswordsAreRefusedWithAMessage`, UT-AD-03 |
-| EC5-2 | a password is set; a second first password `"AnotherPassword"` | the login form; `ALREADY_SET_UP`; the first password still logs in | as expected | `afterTheFirstPasswordTheScreenShowsTheLoginForm`, UT-AD-04 |
-| EC5-3 | a password is set, then `admin.credentials` is deleted | the locked form; `LOCKED`; `ALREADY_SET_UP` for a new password; no file is written | as expected | `missingCredentialsShowTheLockedForm`, UT-AD-13 |
+| EC7-5 | `"1234567"` twice | message "The password must have at least 8 characters."; the form stays; nothing opens; status stays `NOT_SET_UP` | as expected | `aShortFirstPasswordIsRefusedWithAMessage`, UT-AD-02 |
+| EC7-7 | `"Jellyfish2026"`, then `"Jellyfish2025"` | message "The two passwords are not the same. Type them again."; nothing opens or is saved | as expected | `twoDifferentPasswordsAreRefusedWithAMessage`, UT-AD-03 |
+| EC7-2 | a password is set; a second first password `"AnotherPassword"` | the login form; `ALREADY_SET_UP`; the first password still logs in | as expected | `afterTheFirstPasswordTheScreenShowsTheLoginForm`, UT-AD-04 |
+| EC7-3 | a password is set, then `admin.credentials` is deleted | the locked form; `LOCKED`; `ALREADY_SET_UP` for a new password; no file is written | as expected | `missingCredentialsShowTheLockedForm`, UT-AD-13 |
 
 **Boundary values:** 7 characters are refused (UT-AD-02) and exactly 8 are accepted (UT-AD-01,
-also the input of WB-5).
+also the input of WB-7).
 
 **No built-in default password:** before the first password is set, any typed password gives
 `NOT_SET_UP`, so no password works (UT-AD-14). After it is set, the file holds only
@@ -366,7 +365,7 @@ also the input of WB-5).
 
 ---
 
-## 4. Black-box test BB-6: FR-A-04 (wrong passwords and the 30-second block)
+## 4. Black-box test BB-8: FR-A-04 (wrong passwords and the 30-second block)
 
 **Full requirement wording:**
 > **FR-A-04 [P2]** After three consecutive incorrect password attempts, further attempts shall be
@@ -378,20 +377,20 @@ row before it, and the time since a block started.
 
 | Class | Description | Valid? | Expected outcome |
 |---|---|---|---|
-| EC6-1 | the right password, no block | valid | the Question Manager opens |
-| EC6-2 | a wrong password, the 1st or 2nd in a row | invalid | "Wrong password. 2 tries left." / "Wrong password. 1 try left." |
-| EC6-3 | a wrong password, the 3rd in a row | invalid | login is turned off for 30 seconds: "Too many wrong passwords. Try again in 30 s." |
-| EC6-4 | any password less than 30 seconds after the block started | invalid | refused, even the right one; the screen counts the seconds down |
-| EC6-5 | 30 seconds or more after the block started | valid | login is turned on again: "You can try again now." |
-| EC6-6 | a right password between wrong ones | valid | the count starts again: the wrong passwords are not "in a row" |
+| EC8-1 | the right password, no block | valid | the Question Manager opens |
+| EC8-2 | a wrong password, the 1st or 2nd in a row | invalid | "Wrong password. 2 tries left." / "Wrong password. 1 try left." |
+| EC8-3 | a wrong password, the 3rd in a row | invalid | login is turned off for 30 seconds: "Too many wrong passwords. Try again in 30 s." |
+| EC8-4 | any password less than 30 seconds after the block started | invalid | refused, even the right one; the screen counts the seconds down |
+| EC8-5 | 30 seconds or more after the block started | valid | login is turned on again: "You can try again now." |
+| EC8-6 | a right password between wrong ones | valid | the count starts again: the wrong passwords are not "in a row" |
 
 ### The test case
 
 | Field | Value |
 |---|---|
-| Test ID | BB-6 |
+| Test ID | BB-8 |
 | Input | The password `"Jellyfish2026"` is set and the login form is open. Then: `"wrong"` is typed 3 times; the clock moves 12 seconds; the clock moves 18 more seconds (30 in all); `"Jellyfish2026"` is typed |
-| Class of each input value | 1st and 2nd `"wrong"` → **EC6-2**; 3rd `"wrong"` → **EC6-3**; after 12 seconds → **EC6-4**; after 30 seconds → **EC6-5**; the right password → **EC6-1** |
+| Class of each input value | 1st and 2nd `"wrong"` → **EC8-2**; 3rd `"wrong"` → **EC8-3**; after 12 seconds → **EC8-4**; after 30 seconds → **EC8-5**; the right password → **EC8-1** |
 | Expected output | after the 3rd: the Log In button and field are off, a countdown runs, "Too many wrong passwords. Try again in 30 s."; after 12 s: "… Try again in 18 s."; after 30 s: login on, the countdown stops, "You can try again now."; the right password opens the Question Manager |
 | Actual output | as expected, in every step |
 | Result | **Pass** |
@@ -402,10 +401,10 @@ row before it, and the time since a block started.
 
 | Class | Input | Expected | Actual | Test |
 |---|---|---|---|---|
-| EC6-2 | `"wrong"`, then `"wrong"` | "Wrong password. 2 tries left.", then "… 1 try left."; nothing opens | as expected | `aWrongPasswordSaysHowManyTriesAreLeft`, UT-AD-06 |
-| EC6-4 | the right password 10 s into the block | `BLOCKED`, 20 s left; not logged in | as expected | UT-AD-08 |
-| EC6-6 | wrong, wrong, right, (log out), wrong, wrong | the last answer is `WRONG_PASSWORD` with 1 try left, not a block | as expected | UT-AD-10 |
-| EC6-1 | the right password | `LOGGED_IN`; the Question Manager opens | as expected | `theRightPasswordOpensTheQuestionManager`, UT-AD-05 |
+| EC8-2 | `"wrong"`, then `"wrong"` | "Wrong password. 2 tries left.", then "… 1 try left."; nothing opens | as expected | `aWrongPasswordSaysHowManyTriesAreLeft`, UT-AD-06 |
+| EC8-4 | the right password 10 s into the block | `BLOCKED`, 20 s left; not logged in | as expected | UT-AD-08 |
+| EC8-6 | wrong, wrong, right, (log out), wrong, wrong | the last answer is `WRONG_PASSWORD` with 1 try left, not a block | as expected | UT-AD-10 |
+| EC8-1 | the right password | `LOGGED_IN`; the Question Manager opens | as expected | `theRightPasswordOpensTheQuestionManager`, UT-AD-05 |
 
 **Boundary values:** 29.999 seconds after the block started, login is still blocked (1 second
 left, rounded up); at exactly 30.000 seconds it is allowed and the right password logs in
@@ -433,13 +432,13 @@ echo character is U+2022, •). No JUnit test reads what is drawn.
 
 | Test ID | Description | Expected Value | Actual Value | Result | Developer |
 |---|---|---|---|---|---|
-| UT-AD-01 | WB-5: a first password of exactly 8 characters, typed twice (FR-A-02) | `DONE`; logged in; status `READY` | `DONE`; logged in; `READY` | Pass | Amjad Hassan |
+| UT-AD-01 | WB-7: a first password of exactly 8 characters, typed twice (FR-A-02) | `DONE`; logged in; status `READY` | `DONE`; logged in; `READY` | Pass | Amjad Hassan |
 | UT-AD-02 | A first password of 7 characters is refused | `TOO_SHORT`; not logged in; status stays `NOT_SET_UP` | as expected | Pass | Amjad Hassan |
 | UT-AD-03 | A different confirmation is refused (`"Jellyfish2026"` / `"Jellyfish2026x"`) | `NOT_SAME`; status stays `NOT_SET_UP` | as expected | Pass | Amjad Hassan |
 | UT-AD-04 | The first password cannot be set twice | `ALREADY_SET_UP`; the first password still logs in (`LOGGED_IN`) | as expected | Pass | Amjad Hassan |
 | UT-AD-05 | The right password logs in (FR-A-01) | `LOGGED_IN`; logged in | as expected | Pass | Amjad Hassan |
 | UT-AD-06 | Each wrong password says how many tries are left | `WRONG_PASSWORD`; 2 tries left, then 1; not logged in | as expected | Pass | Amjad Hassan |
-| UT-AD-07 | WB-6: the 3rd wrong password in a row blocks login (FR-A-04) | `BLOCKED`; 30 seconds; `secondsBlocked()` = 30 | `BLOCKED`; 30; 30 | Pass | Amjad Hassan |
+| UT-AD-07 | WB-8: the 3rd wrong password in a row blocks login (FR-A-04) | `BLOCKED`; 30 seconds; `secondsBlocked()` = 30 | `BLOCKED`; 30; 30 | Pass | Amjad Hassan |
 | UT-AD-08 | The right password 10 seconds into the block is refused | `BLOCKED`; 20 seconds left; not logged in | as expected | Pass | Amjad Hassan |
 | UT-AD-09 | Login works again exactly 30 seconds after the block | at 29.999 s: 1 second left; at 30.000 s: 0; then `LOGGED_IN` | as expected | Pass | Amjad Hassan |
 | UT-AD-10 | A right password starts the count of wrong passwords again | wrong, wrong, right, log out, wrong, wrong → `WRONG_PASSWORD`, 1 try left (no block) | as expected | Pass | Amjad Hassan |
@@ -468,5 +467,5 @@ What is not covered, and why:
   time left); exactly 30 seconds is tested (UT-AD-09).
 
 **The screen is tested too:** `Controller.AdminLoginControllerTest` (12 tests, all passed in the
-same run) types into the real password fields of `AdminLoginView` and clicks its buttons. BB-5
-and BB-6 above are run by these tests.
+same run) types into the real password fields of `AdminLoginView` and clicks its buttons. BB-7
+and BB-8 above are run by these tests.
