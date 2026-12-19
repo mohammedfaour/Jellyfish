@@ -305,3 +305,61 @@ complexity is 10 ÷ 2 + 1 = **6**, the same as V(G) above.
 | Whole suite (665 tests) | **10/10 = 100%** | **20/20 = 100%** |
 
 \* Read from the path and JaCoCo's line map, as for WB-5.
+
+---
+
+## 3. Black-box test BB-5: FR-A-02 (setting the first administrator password)
+
+**Full requirement wording:**
+> **FR-A-02 [P2]** During initial application provisioning, the administrator shall set and
+> confirm a password of at least eight characters; no built-in default password shall be used.
+> *Reason: An explicit initial secret avoids publicly known defaults.*
+
+Related requirements:
+- **FR-A-03:** *"The system shall store only a randomly salted, password-derived verifier, never
+  the plaintext administrator password."*
+- **FR-A-13:** *"If administrator credentials are missing after initial provisioning, Question
+  Management shall remain unavailable pending authorized recovery; the system shall not silently
+  allow a new password to be set."*
+
+**Input domain:** the state of this copy of the game when the Question Manager button is pressed,
+the new password, and the password typed again.
+
+| Class | Input | Description | Valid? | Expected outcome |
+|---|---|---|---|---|
+| EC5-1 | state | no password was ever set | valid | the first-password form is shown |
+| EC5-2 | state | a password is already set | invalid for setting a first password | the login form is shown; a second first password is refused (`ALREADY_SET_UP`) and the old one still works |
+| EC5-3 | state | a password was set, but its file is missing | invalid | the locked form is shown; no new password can be set (FR-A-13) |
+| EC5-4 | new password | 8 characters or more | valid | accepted |
+| EC5-5 | new password | 0 to 7 characters | invalid | "The password must have at least 8 characters."; nothing is saved |
+| EC5-6 | typed again | the same as the new password | valid | accepted |
+| EC5-7 | typed again | different from the new password | invalid | "The two passwords are not the same. Type them again."; nothing is saved |
+
+### The test case
+
+| Field | Value |
+|---|---|
+| Test ID | BB-5 |
+| Input | A new copy of the game (no password file, no set-up record). The Question Manager button is pressed; `"Jellyfish2026"` (13 characters) is typed in both fields and "Save Password" is clicked |
+| Class of each input value | no password set → **EC5-1**; 13 characters → **EC5-4**; the same text typed again → **EC5-6** |
+| Expected output | the first-password form is shown; after Save the Question Manager opens, the administrator is logged in, and the file `admin.credentials` exists |
+| Actual output | the first-password form; the Question Manager opened once; logged in; the file exists |
+| Result | **Pass** |
+| Executed by | `AdminLoginControllerTest.theFirstVisitAsksForTheFirstPassword` and `aGoodFirstPasswordOpensTheQuestionManager`: they type into the real password fields and click the real button |
+| Designed by | Amjad Hassan |
+
+**The other classes are tested too:**
+
+| Class | Input | Expected | Actual | Test |
+|---|---|---|---|---|
+| EC5-5 | `"1234567"` twice | message "The password must have at least 8 characters."; the form stays; nothing opens; status stays `NOT_SET_UP` | as expected | `aShortFirstPasswordIsRefusedWithAMessage`, UT-AD-02 |
+| EC5-7 | `"Jellyfish2026"`, then `"Jellyfish2025"` | message "The two passwords are not the same. Type them again."; nothing opens or is saved | as expected | `twoDifferentPasswordsAreRefusedWithAMessage`, UT-AD-03 |
+| EC5-2 | a password is set; a second first password `"AnotherPassword"` | the login form; `ALREADY_SET_UP`; the first password still logs in | as expected | `afterTheFirstPasswordTheScreenShowsTheLoginForm`, UT-AD-04 |
+| EC5-3 | a password is set, then `admin.credentials` is deleted | the locked form; `LOCKED`; `ALREADY_SET_UP` for a new password; no file is written | as expected | `missingCredentialsShowTheLockedForm`, UT-AD-13 |
+
+**Boundary values:** 7 characters are refused (UT-AD-02) and exactly 8 are accepted (UT-AD-01,
+also the input of WB-5).
+
+**No built-in default password:** before the first password is set, any typed password gives
+`NOT_SET_UP`, so no password works (UT-AD-14). After it is set, the file holds only
+`pbkdf2-sha256$…`, never the password itself (UT-AD-15, FR-A-03).
