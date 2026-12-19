@@ -414,5 +414,6 @@ UT-AD-07).
 
 **Hidden characters:** the three password fields of `View.AdminLoginView` are `JPasswordField`s
 (lines 53, 55 and 56), which show a dot for every typed character, and every field is emptied
-after each try (`passwordsAreClearedFromTheScreenAfterEveryTry`). The dots were also checked by
-looking at the running screen; no JUnit test reads what is drawn.
+after each try (`passwordsAreClearedFromTheScreenAfterEveryTry`). On 20/12 the login form was
+drawn with `"Jellyfish2026"` typed into its field: it showed 13 dots and no letters (the field's
+echo character is U+2022, •). No JUnit test reads what is drawn.
