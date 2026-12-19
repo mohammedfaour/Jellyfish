@@ -97,7 +97,15 @@ class SurpriseTurnTest {
         TurnManager turns = new TurnManager(3);
 
         assertThrows(IllegalArgumentException.class, () -> turns.loseNextTurn(2, false));
-        assertThrows(IllegalArgumentException.class, () -> turns.losesNextTurn(3));
         assertEquals(0, turns.getCurrentPlayerIndex(), "a rejected call changes nothing");
+        assertFalse(turns.losesNextTurn(2), "and marks nobody");
+    }
+
+    @Test
+    void askingAboutAPlayerWhoDoesNotExistIsRejected() {
+        TurnManager turns = new TurnManager(3);
+
+        assertThrows(IllegalArgumentException.class, () -> turns.losesNextTurn(3));
+        assertThrows(IllegalArgumentException.class, () -> turns.losesNextTurn(-1));
     }
 }

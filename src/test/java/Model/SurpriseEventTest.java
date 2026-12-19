@@ -88,11 +88,21 @@ class SurpriseEventTest {
     }
 
     @Test
-    void deckRejectsBadSourcesAndValues() {
+    void deckRejectsANullRandomSource() {
         assertThrows(IllegalArgumentException.class, () -> new SurpriseDeck((Random) null));
+    }
+
+    @Test
+    void deckRejectsANullPercentSource() {
         assertThrows(IllegalArgumentException.class,
                 () -> new SurpriseDeck((java.util.function.IntSupplier) null));
-        assertThrows(IllegalArgumentException.class, () -> new SurpriseDeck(() -> 100).draw());
+    }
+
+    @Test
+    void deckRejectsAPercentOutsideZeroToNinetyNine() {
+        SurpriseDeck deck = new SurpriseDeck(() -> 100);
+
+        assertThrows(IllegalArgumentException.class, deck::draw);
     }
 
     @Test

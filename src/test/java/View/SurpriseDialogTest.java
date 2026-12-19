@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.Random;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -37,15 +38,31 @@ class SurpriseDialogTest {
     }
 
     @Test
-    void everyEventIsNamedWithItsOutcome() {
+    void goToFinishIsNamedWithItsOutcome() {
         assertContains(result(SurpriseEvent.GO_TO_FINISH, danas, 10, 56, 0,
                 QuestionEffectResult.Limit.NONE), "Straight home", "straight to its finish");
+    }
+
+    @Test
+    void backToCastleIsNamedWithItsOutcome() {
         assertContains(result(SurpriseEvent.BACK_TO_CASTLE, danas, 10, Piece.IN_CASTLE, 0,
                 QuestionEffectResult.Limit.NONE), "Back to the castle", "back to its castle");
+    }
+
+    @Test
+    void backThreeIsNamedWithItsOutcome() {
         assertContains(result(SurpriseEvent.BACK_THREE, danas, 10, 7, 0,
                 QuestionEffectResult.Limit.NONE), "Three steps back", "moves back 3 steps");
+    }
+
+    @Test
+    void loseNextTurnIsNamedWithItsOutcome() {
         assertContains(result(SurpriseEvent.LOSE_NEXT_TURN, null, 0, 0, 0,
                 QuestionEffectResult.Limit.NONE), "Lose a turn", "Dana loses the next turn");
+    }
+
+    @Test
+    void specialRollIsNamedAndTellsThePlayerToRoll() {
         assertContains(result(SurpriseEvent.SPECIAL_ROLL, null, 0, 0, 0,
                 QuestionEffectResult.Limit.NONE), "Special roll", "UltraBoost", "Roll Dice");
     }
@@ -63,19 +80,27 @@ class SurpriseDialogTest {
     }
 
     @Test
-    void limitsOfABackwardMoveAreExplained() {
+    void stopAtTheStartSquareIsExplained() {
         assertContains(result(SurpriseEvent.BACK_THREE, danas, 2, 0, 0,
                 QuestionEffectResult.Limit.STOPPED_AT_START), "stops at its Start square");
+    }
+
+    @Test
+    void stopBeforeADoubleBlockIsExplained() {
         assertContains(result(SurpriseEvent.BACK_THREE, danas, 10, 9, 0,
                 QuestionEffectResult.Limit.STOPPED_BEFORE_BLOCK), "stops before a Double Block");
+    }
+
+    @Test
+    void blockRightBehindThePieceIsExplainedAsNoMove() {
         assertContains(result(SurpriseEvent.BACK_THREE, danas, 10, 10, 0,
                 QuestionEffectResult.Limit.STOPPED_BEFORE_BLOCK), "cannot move");
     }
 
+    /** Checks every expected part of the text, and reports all missing parts at once. */
     private void assertContains(SurpriseResult result, String... parts) {
         String text = SurpriseDialog.describe(game, result);
-        for (String part : parts) {
-            assertTrue(text.contains(part), "\"" + part + "\" missing in: " + text);
-        }
+        assertAll(java.util.Arrays.stream(parts).map(part ->
+                () -> assertTrue(text.contains(part), "\"" + part + "\" missing in: " + text)));
     }
 }
