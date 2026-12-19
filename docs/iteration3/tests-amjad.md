@@ -156,3 +156,152 @@ JaCoCo counts 10 branches in `setFirstPassword`: 4 on line 123 (N1 and N2), and 
 \* The row "alone" is read from the path above and JaCoCo's map of the method (lines 123–138
 hold 12 lines and 10 branches). The rows for the test class and the whole suite are JaCoCo's
 measured figures.
+
+---
+
+## 2. White-box test WB-6: `AdminAuth.login(char[])`
+
+**What it does:** checks a typed password. A login is possible only when a password is set and
+its file is sound. During a block nothing is checked. A right password logs in and starts the
+count of wrong passwords again; the third wrong password in a row blocks the login for 30
+seconds.
+
+**Requirements:**
+- FR-A-01 says *"Viewing or changing the question bank through the Question Management interface
+  shall require successful administrator authentication."*
+- FR-A-04 says *"After three consecutive incorrect password attempts, further attempts shall be
+  blocked for 30 seconds; typed password characters shall be hidden."*
+
+**Code** (`src/main/java/Model/AdminAuth.java`, lines 148–174). The statements S1–S20 and the
+nodes are shown on the right.
+
+```java
+public LoginResult login(char[] password) throws IOException {
+    if (password == null) {                                           // S1   N1
+        throw new IllegalArgumentException(...);                      // S2   N2
+    }
+    AdminCredentials.Status status = credentials.status();            // S3   N3
+    if (status != AdminCredentials.Status.READY) {                    // S4   N3
+        loggedIn = false;                                             // S5   N4
+        return new LoginResult(outcomeOf(status), 0, 0);              // S6   N4
+    }
+    long secondsLeft = secondsBlocked();                              // S7   N5
+    if (secondsLeft > 0) {                                            // S8   N5
+        return new LoginResult(Outcome.BLOCKED, 0, secondsLeft);      // S9   N6
+    }
+    if (hasher.matches(password, credentials.readVerifier())) {       // S10  N7
+        wrongAttempts = 0;                                            // S11  N8
+        loggedIn = true;                                              // S12  N8
+        credentials.recordSetUp();                                    // S13  N8
+        return new LoginResult(Outcome.LOGGED_IN, 0, 0);              // S14  N8
+    }
+    wrongAttempts++;                                                  // S15  N9
+    if (wrongAttempts >= MAX_WRONG_ATTEMPTS) {                        // S16  N9   (MAX = 3)
+        wrongAttempts = 0;                                            // S17  N10
+        blockedUntil = clock.instant().plus(BLOCK_TIME);              // S18  N10  (30 s)
+        return new LoginResult(Outcome.BLOCKED, 0, BLOCK_TIME.toSeconds()); // S19  N10
+    }
+    return new LoginResult(Outcome.WRONG_PASSWORD,
+            MAX_WRONG_ATTEMPTS - wrongAttempts, 0);                   // S20  N11
+}                                                                     //      N12 exit
+```
+
+### Control Flow Graph
+
+```
+      (N1) password == null ? ----T--E1--> (N2) throw IAE --------------------------E11----+
+            |F                                                                             |
+            E2                                                                             |
+            v                                                                              |
+      (N3) status != READY ? -----T--E3--> (N4) logged out, return NOT_SET_UP/LOCKED -E12-+|
+            |F                                                                            ||
+            E4                                                                            ||
+            v                                                                             ||
+      (N5) still blocked ? -------T--E5--> (N6) return BLOCKED (seconds left) -------E13--+||
+            |F                                                                           |||
+            E6                                                                           |||
+            v                                                                            |||
+      (N7) right password ? ------T--E7--> (N8) log in, return LOGGED_IN ------------E14-+|||
+            |F                                                                          ||||
+            E8                                                                          ||||
+            v                                                                           ||||
+      (N9) wrongAttempts++; 3 in a row ? --T--E9--> (N10) block 30 s, return BLOCKED -E15+||||
+            |F                                                                         |||||
+            E10                                                                        |||||
+            v                                                                          vvvvv
+      (N11) return WRONG_PASSWORD (tries left) ------------E16----------------------> (N12) exit
+```
+
+| Edge | From → To | Condition |
+|---|---|---|
+| E1 | N1 → N2 | `password == null` is true |
+| E2 | N1 → N3 | `password == null` is false |
+| E3 | N3 → N4 | no password is set, or its file is missing or damaged |
+| E4 | N3 → N5 | the status is `READY` |
+| E5 | N5 → N6 | a block is still running (`secondsLeft > 0`) |
+| E6 | N5 → N7 | no block |
+| E7 | N7 → N8 | the password is right |
+| E8 | N7 → N9 | the password is wrong |
+| E9 | N9 → N10 | this is the 3rd wrong password in a row |
+| E10 | N9 → N11 | the 1st or 2nd wrong password in a row |
+| E11 | N2 → N12 | an exception is thrown |
+| E12 | N4 → N12 | return |
+| E13 | N6 → N12 | return |
+| E14 | N8 → N12 | return |
+| E15 | N10 → N12 | return |
+| E16 | N11 → N12 | return |
+
+There are 12 nodes and 16 edges, so V(G) = 16 − 12 + 2 = **6**. This equals the 5 decisions
+(N1, N3, N5, N7, N9) plus 1.
+
+### Coverage type: statement coverage
+
+I chose **statement coverage** for this method: what matters for FR-A-04 is that the statements
+that start the block (S17–S19) really run on the third wrong password, and that a block is
+reported with its 30 seconds.
+
+### The test case
+
+| Field | Value |
+|---|---|
+| Test ID | WB-6 |
+| Precondition | The password `"Jellyfish2026"` is set; nobody is logged in; 2 wrong passwords were already typed in a row (`"wrong-1"`, `"wrong-2"`); no block is running |
+| Input | `password = "wrong-3"` (the 3rd wrong password in a row) |
+| Path | N1 (null? false) –E2→ N3 (status `READY`) –E4→ N5 (blocked? 0 seconds, false) –E6→ N7 (right? false) –E8→ N9 (wrongAttempts = 3, 3 ≥ 3 is true) –E9→ N10 –E15→ N12 |
+| Statements covered | S1, S3, S4, S7, S8, S10, S15, S16, S17, S18, S19 (**11 of 20 = 55%**) |
+| Edges covered | E2, E4, E6, E8, E9, E15 (6 of 16 = 37.5%) |
+| Expected value | `BLOCKED` with 30 seconds; `secondsBlocked()` then returns 30; not logged in |
+| Actual value | `BLOCKED`, 30; 30; not logged in |
+| Result | **Pass** |
+| Executed by | `AdminAuthTest.theThirdWrongPasswordInARowBlocksLoginForThirtySeconds` (UT-AD-07) |
+| Designed by | Amjad Hassan |
+
+**The other statements:**
+- S2 (edges E1, E11): `password = null` gives `IllegalArgumentException`, in UT-AD-16
+  `missingValuesAreRejected`.
+- S5, S6 (edges E3, E12): before any password is set the answer is `NOT_SET_UP` (UT-AD-14);
+  after the password file is deleted it is `LOCKED` (UT-AD-13).
+- S9 (edges E5, E13): the right password 10 seconds into the block gives `BLOCKED` with 20
+  seconds left (UT-AD-08).
+- S11–S14 (edges E7, E14): the right password gives `LOGGED_IN` (UT-AD-05).
+- S20 (edges E10, E16): the first wrong password gives `WRONG_PASSWORD` with 2 tries left, the
+  second with 1 (UT-AD-06).
+
+With these, **all 20 statements and all 16 edges are covered (100%)**.
+
+**Boundary values** of the block, tested in UT-AD-09: 29.999 seconds after the block started
+login is still blocked (1 second left, rounded up); at exactly 30 seconds it is allowed again and
+the right password logs in.
+
+### Coverage measured by JaCoCo
+
+JaCoCo counts 10 branches in `login`, 2 on each decision line (149, 153, 158, 161, 168). Its
+complexity is 10 ÷ 2 + 1 = **6**, the same as V(G) above.
+
+| Scope | `login` branches | `login` lines |
+|---|---|---|
+| WB-6 alone (input `"wrong-3"`)* | 5/10 (one side of each decision) | 11/20: not lines 150, 154, 155, 159, 162–165, 173 |
+| `AdminAuthTest` (16 tests) | **10/10 = 100%** | **20/20 = 100%** |
+| Whole suite (665 tests) | **10/10 = 100%** | **20/20 = 100%** |
+
+\* Read from the path and JaCoCo's line map, as for WB-5.
