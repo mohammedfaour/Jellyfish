@@ -417,3 +417,56 @@ UT-AD-07).
 after each try (`passwordsAreClearedFromTheScreenAfterEveryTry`). On 20/12 the login form was
 drawn with `"Jellyfish2026"` typed into its field: it showed 13 dots and no letters (the field's
 echo character is U+2022, •). No JUnit test reads what is drawn.
+
+---
+
+## 5. JUnit tests: 16 tests of one production class, `Model.AdminAuth`
+
+**Test class:** `src/test/java/Model/AdminAuthTest.java`
+- **Set-up:** every test has its own temporary folder for the password files, and a test clock
+  that moves only when the test moves it. The password is `"Jellyfish2026"` unless the row says
+  otherwise. A `PasswordHasher` with fewer iterations keeps the tests fast; the hash format and
+  the checks are the same.
+- **Run:** 20/12/2026 at 00:06, with `tests="16" failures="0" errors="0" skipped="0"`.
+- **Actual values:** these are the values the JUnit assertions compared with the expected ones.
+  Every assertion passed, so the actual value is the expected value in each row.
+
+| Test ID | Description | Expected Value | Actual Value | Result | Developer |
+|---|---|---|---|---|---|
+| UT-AD-01 | WB-5: a first password of exactly 8 characters, typed twice (FR-A-02) | `DONE`; logged in; status `READY` | `DONE`; logged in; `READY` | Pass | Amjad Hassan |
+| UT-AD-02 | A first password of 7 characters is refused | `TOO_SHORT`; not logged in; status stays `NOT_SET_UP` | as expected | Pass | Amjad Hassan |
+| UT-AD-03 | A different confirmation is refused (`"Jellyfish2026"` / `"Jellyfish2026x"`) | `NOT_SAME`; status stays `NOT_SET_UP` | as expected | Pass | Amjad Hassan |
+| UT-AD-04 | The first password cannot be set twice | `ALREADY_SET_UP`; the first password still logs in (`LOGGED_IN`) | as expected | Pass | Amjad Hassan |
+| UT-AD-05 | The right password logs in (FR-A-01) | `LOGGED_IN`; logged in | as expected | Pass | Amjad Hassan |
+| UT-AD-06 | Each wrong password says how many tries are left | `WRONG_PASSWORD`; 2 tries left, then 1; not logged in | as expected | Pass | Amjad Hassan |
+| UT-AD-07 | WB-6: the 3rd wrong password in a row blocks login (FR-A-04) | `BLOCKED`; 30 seconds; `secondsBlocked()` = 30 | `BLOCKED`; 30; 30 | Pass | Amjad Hassan |
+| UT-AD-08 | The right password 10 seconds into the block is refused | `BLOCKED`; 20 seconds left; not logged in | as expected | Pass | Amjad Hassan |
+| UT-AD-09 | Login works again exactly 30 seconds after the block | at 29.999 s: 1 second left; at 30.000 s: 0; then `LOGGED_IN` | as expected | Pass | Amjad Hassan |
+| UT-AD-10 | A right password starts the count of wrong passwords again | wrong, wrong, right, log out, wrong, wrong → `WRONG_PASSWORD`, 1 try left (no block) | as expected | Pass | Amjad Hassan |
+| UT-AD-11 | Logging out ends the session (FR-A-05) and the Question Manager is refused (FR-A-12) | `requireAdmin()` allowed while logged in; after logout: not logged in, `AdminAccessException` | as expected | Pass | Amjad Hassan |
+| UT-AD-12 | Nobody is logged in when the program starts | a new `AdminAuth` on the same files: not logged in; `AdminAccessException` | as expected | Pass | Amjad Hassan |
+| UT-AD-13 | Deleted credentials lock the login; no new password can be set (FR-A-13) | `LOCKED`; `ALREADY_SET_UP` for `"NewPassword1"`; no credentials file is written | as expected | Pass | Amjad Hassan |
+| UT-AD-14 | Login before any password was set; no default password exists (FR-A-02) | `NOT_SET_UP`; not logged in | as expected | Pass | Amjad Hassan |
+| UT-AD-15 | The password is never saved as plain text (FR-A-03) | the file does not contain `"Jellyfish2026"`; it starts with `pbkdf2-sha256$` | as expected | Pass | Amjad Hassan |
+| UT-AD-16 | Missing values are rejected: `login(null)`, `setFirstPassword(null, …)`, `setFirstPassword(…, null)`, `new AdminAuth(null)` | 4 × `IllegalArgumentException` | 4 × `IllegalArgumentException` | Pass | Amjad Hassan |
+
+**Coverage of `AdminAuth` by JaCoCo** (the figures are the same for `AdminAuthTest` alone and for
+the whole suite of 665 tests):
+
+| Class | Lines | Branches | Methods |
+|---|---|---|---|
+| `AdminAuth` | 54/56 (96%) | 33/36 (92%) | 10/11 |
+| `AdminAuth.Outcome`, `SetupResult`, `LoginResult` | 12/12 (100%) | – | 3/3 |
+
+What is not covered, and why:
+- **2 lines, 1 method:** the short constructor `AdminAuth(AdminCredentials)` is called only with
+  `null` (UT-AD-16). The exception stops it, so JaCoCo counts its 2 lines as not run. The
+  program itself uses this constructor on every start.
+- **2 branches:** the full constructor is not tested with a `null` hasher or a `null` clock,
+  only with `null` credentials.
+- **1 branch:** `secondsBlocked()` is not tested more than 30 seconds after a block (a negative
+  time left); exactly 30 seconds is tested (UT-AD-09).
+
+**The screen is tested too:** `Controller.AdminLoginControllerTest` (12 tests, all passed in the
+same run) types into the real password fields of `AdminLoginView` and clicks its buttons. BB-5
+and BB-6 above are run by these tests.
