@@ -5,7 +5,6 @@ import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
@@ -19,7 +18,6 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.Font;
 import java.awt.event.ActionListener;
 import java.util.ArrayList;
 import java.util.List;
@@ -42,7 +40,6 @@ public class QuestionManagerView extends ThemedPanel {
 
     private static final Color ERROR = new Color(190, 30, 30);
     private static final Color SUCCESS = new Color(20, 120, 50);
-    private static final Font TEXT = new Font("Arial", Font.PLAIN, 15);
 
     private final DefaultTableModel tableModel = new DefaultTableModel(COLUMNS, 0) {
         private static final long serialVersionUID = 1L;
@@ -88,7 +85,7 @@ public class QuestionManagerView extends ThemedPanel {
         JPanel filterLeft = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         filterLeft.setOpaque(false);
         JLabel show = new ThemedLabel("Show: ", ThemedLabel.Role.STRONG, 15, true, SwingConstants.LEFT);
-        levelFilter.setFont(TEXT);
+        ThemedInputs.style(levelFilter);
         filterLeft.add(show);
         filterLeft.add(levelFilter);
         filterRow.add(filterLeft, BorderLayout.WEST);
@@ -214,10 +211,8 @@ public class QuestionManagerView extends ThemedPanel {
      * @return true if the administrator clicked Yes
      */
     public boolean confirmDelete(int id, String question) {
-        int answer = JOptionPane.showConfirmDialog(this,
-                "Delete question " + id + "?\n\n" + question, "Delete question",
-                JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
-        return answer == JOptionPane.YES_OPTION;
+        return ThemedDialogs.confirm(this, "Delete question",
+                "Delete question " + id + "?\n\n" + question, "Delete", "Keep it");
     }
 
     /** @return how many rows the table shows with the current filter */

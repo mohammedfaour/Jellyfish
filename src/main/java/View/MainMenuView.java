@@ -38,10 +38,18 @@ public class MainMenuView extends ThemedPanel {
 
         card.add(title);
         card.add(subtitle);
+        newGameButton.setToolTipText("Choose a theme, the players and the level, then play.");
+        historyButton.setToolTipText("See the results of the finished games.");
+        questionsButton.setToolTipText("Add, edit and delete questions (the administrator password is needed).");
+        exitButton.setToolTipText("Close the game.");
         card.add(newGameButton);
         card.add(historyButton);
         card.add(questionsButton);
         card.add(exitButton);
+        card.add(new SoundToggles()); // music and sounds on or off (FR-UI-11, proposed)
+        // The music's licence (CC-BY 3.0) asks for its author to be named.
+        card.add(new ThemedLabel("Music: \"Pleasant Creek\" by Matthew Pablo (CC-BY 3.0)",
+                ThemedLabel.Role.BODY, 12, true, SwingConstants.CENTER));
         add(card);
     }
 

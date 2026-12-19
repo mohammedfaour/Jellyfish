@@ -43,6 +43,12 @@ public class ThemedButton extends JButton {
         return primary;
     }
 
+    /** Tooltips in the theme's colours and font (FR-UI-10, proposed). */
+    @Override
+    public javax.swing.JToolTip createToolTip() {
+        return ThemedToolTips.create(this);
+    }
+
     private Theme theme() {
         return ThemeManager.get().current();
     }

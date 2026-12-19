@@ -35,6 +35,9 @@ import java.util.List;
  * <p>
  * The window only asks and shows; what the answer does to the piece is decided by the
  * Model. It is modal: {@link #ask} returns only after the player pressed Continue.
+ * <p>
+ * The window is drawn by the theme in use (FR-UI-09): a card on the theme's background,
+ * with the theme's fonts, the level in the theme's question colour and themed buttons.
  */
 public final class QuestionDialog extends JDialog {
 
@@ -52,8 +55,10 @@ public final class QuestionDialog extends JDialog {
     private final ArrayList<String> options;
     private final int correctIndex;
     private final ArrayList<JRadioButton> optionButtons = new ArrayList<>();
-    private final JButton actionButton = new JButton("Submit");
-    private final JLabel resultLabel = new JLabel(" ");
+    private final JButton actionButton = new ThemedButton("Submit", true, 16);
+    private final JLabel resultLabel = new ThemedLabel(" ", ThemedLabel.Role.STATUS, 15, true,
+            javax.swing.SwingConstants.LEFT);
+    private final transient Theme theme = ThemeManager.get().current();
     private int chosenIndex = -1;
     private boolean submitted;
 
@@ -65,12 +70,16 @@ public final class QuestionDialog extends JDialog {
         // The player must answer: closing the window does nothing until the answer is shown.
         setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
 
-        JPanel content = new JPanel(new BorderLayout(0, 12));
-        content.setBorder(BorderFactory.createEmptyBorder(16, 20, 16, 20));
+        // A card on the theme's background, like the other windows of the game (FR-UI-09).
+        ThemedPanel screen = new ThemedPanel(new BorderLayout(), ThemedPanel.Kind.SCREEN);
+        screen.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+        ThemedPanel content = new ThemedPanel(new BorderLayout(0, 12), ThemedPanel.Kind.CARD);
+        content.setBorder(BorderFactory.createEmptyBorder(22, 26, 28, 26));
         content.add(createHeader(playerName, level), BorderLayout.NORTH);
         content.add(createBody(question), BorderLayout.CENTER);
         content.add(createFooter(), BorderLayout.SOUTH);
-        setContentPane(content);
+        screen.add(content, BorderLayout.CENTER);
+        setContentPane(screen);
 
         actionButton.addActionListener(e -> {
             if (submitted) {
@@ -116,9 +125,10 @@ public final class QuestionDialog extends JDialog {
 
     private JComponent createHeader(String playerName, QuestionLevel level) {
         JLabel header = new JLabel(playerName + " - " + level.getDisplayName() + " question");
-        header.setFont(new Font("Arial", Font.BOLD, 18));
+        header.setFont(theme.titleFont(19));
         header.setOpaque(true);
-        header.setBackground(BoardColors.question(level));
+        header.setBackground(theme.questionColor(level));
+        header.setForeground(readableOn(theme.questionColor(level)));
         header.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
         return header;
     }
@@ -126,9 +136,11 @@ public final class QuestionDialog extends JDialog {
     private JComponent createBody(String question) {
         JPanel body = new JPanel();
         body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
+        body.setOpaque(false);
 
         JTextArea text = new JTextArea(question);
-        text.setFont(new Font("Arial", Font.PLAIN, 17));
+        text.setFont(theme.bodyFont(Font.BOLD, 17));
+        text.setForeground(theme.panelText());
         text.setLineWrap(true);
         text.setWrapStyleWord(true);
         text.setEditable(false);
@@ -146,10 +158,16 @@ public final class QuestionDialog extends JDialog {
         ButtonGroup group = new ButtonGroup();
         for (int i = 0; i < options.size(); i++) {
             JRadioButton button = new JRadioButton(optionLabel(i, options.get(i)));
-            button.setFont(new Font("Arial", Font.PLAIN, 15));
+            button.setFont(theme.bodyFont(Font.PLAIN, 15));
+            button.setForeground(theme.panelText());
+            button.setBackground(theme.fieldBackground());
+            button.setFocusPainted(false);
             button.setOpaque(true);
             button.setAlignmentX(Component.LEFT_ALIGNMENT);
-            button.setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
+            button.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createLineBorder(theme.fieldBorder(), 1),
+                    BorderFactory.createEmptyBorder(5, 6, 5, 6)));
+            button.setMaximumSize(new Dimension(Integer.MAX_VALUE, button.getPreferredSize().height));
             int index = i;
             button.addActionListener(e -> {
                 if (submitted) {
@@ -184,21 +202,31 @@ public final class QuestionDialog extends JDialog {
 
     private JComponent createFooter() {
         JPanel footer = new JPanel(new BorderLayout(12, 0));
-        resultLabel.setFont(new Font("Arial", Font.BOLD, 15));
+        footer.setOpaque(false);
         footer.add(resultLabel, BorderLayout.CENTER);
 
-        actionButton.setFont(new Font("Arial", Font.BOLD, 15));
+        actionButton.setPreferredSize(new Dimension(150, 46));
         actionButton.setEnabled(false); // nothing chosen yet
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        buttons.setOpaque(false);
         buttons.add(actionButton);
         footer.add(buttons, BorderLayout.EAST);
         return footer;
+    }
+
+    /** @return black or white, whichever is easier to read on the given colour */
+    static Color readableOn(Color background) {
+        double light = 0.299 * background.getRed() + 0.587 * background.getGreen()
+                + 0.114 * background.getBlue();
+        return light > 150 ? new Color(30, 30, 30) : Color.WHITE;
     }
 
     /** The answer is submitted once (FR-Q-05): lock the options and show the result. */
     private void submit() {
         submitted = true;
         optionButtons.get(correctIndex).setBackground(RIGHT);
+        // A happy sound for a right answer, an "oops" for a wrong one (FR-UI-11, proposed).
+        SoundManager.get().play(chosenIndex == correctIndex ? Sound.CORRECT : Sound.WRONG);
         if (chosenIndex == correctIndex) {
             resultLabel.setForeground(RIGHT_TEXT);
             resultLabel.setText("Correct!");

@@ -19,8 +19,11 @@ import View.ResultsView;
 import View.SetupView;
 import View.ThemeManager;
 import View.ThemeView;
+import View.Music;
+import View.SoundManager;
+import View.ThemedDialogs;
 
-import javax.swing.JOptionPane;
+import javax.swing.Timer;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 
@@ -45,6 +48,8 @@ public class AppController {
     public static final String ADMIN_LOGIN = "ADMIN_LOGIN";
     /** Name of the "Choose a theme" screen inside {@link MainFrame} (FR-UI-09). */
     public static final String THEME = "THEME";
+    /** Time for the winner's fanfare before the game-over music starts, in milliseconds. */
+    static final int RESULTS_MUSIC_DELAY_MS = 3000;
 
     private final MainFrame frame = new MainFrame();
     private final MainMenuView menuView = new MainMenuView();
@@ -107,9 +112,11 @@ public class AppController {
 
         showMenu();
         frame.setVisible(true);
+        SoundManager.get().startMusic(); // quiet classical music, if it is on (FR-UI-11)
     }
 
     private void showMenu() {
+        SoundManager.get().playMusic(Music.GAME); // back from the winner screen: usual music
         frame.showScreen(MENU);
     }
 
@@ -128,10 +135,19 @@ public class AppController {
     private void showResults(Game game, int seconds) {
         resultsController.showResults(game, seconds, gameController.getSavedGameId());
         frame.showScreen(RESULTS);
+        // After the winner's fanfare, the quiet game-over music (FR-UI-11, proposed).
+        Timer later = new Timer(RESULTS_MUSIC_DELAY_MS, e -> {
+            if (frame.isShowing(RESULTS)) {
+                SoundManager.get().playMusic(Music.RESULTS);
+            }
+        });
+        later.setRepeats(false);
+        later.start();
     }
 
     /** New Game starts with the "Choose a theme" screen; Next opens the setup (FR-UI-09). */
     private void showThemes() {
+        SoundManager.get().playMusic(Music.GAME);
         themeController.open();
         frame.showScreen(THEME);
     }
@@ -150,8 +166,7 @@ public class AppController {
         try {
             questions.createIfMissing();
         } catch (QuestionStorageException e) {
-            JOptionPane.showMessageDialog(frame, e.getMessage(), "Question Manager",
-                    JOptionPane.ERROR_MESSAGE);
+            ThemedDialogs.inform(frame, "Question Manager", e.getMessage());
             return;
         }
         adminLoginController.open();
@@ -172,9 +187,7 @@ public class AppController {
     }
 
     private void confirmExit() {
-        int answer = JOptionPane.showConfirmDialog(frame, "Exit the game?", "Exit",
-                JOptionPane.YES_NO_OPTION);
-        if (answer == JOptionPane.YES_OPTION) {
+        if (ThemedDialogs.confirm(frame, "Exit", "Exit the game?", "Exit", "Stay")) {
             frame.dispose();
             System.exit(0);
         }

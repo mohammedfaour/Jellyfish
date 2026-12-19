@@ -45,6 +45,15 @@ public class ThemedLabel extends JLabel {
         this.role = role;
         this.size = size;
         this.onPanel = onPanel;
+        // JLabel builds HTML text before the fields above are set, so with the plain font:
+        // set the text again to build it with the theme's font.
+        setText(text);
+    }
+
+    /** Tooltips in the theme's colours and font (FR-UI-10, proposed). */
+    @Override
+    public javax.swing.JToolTip createToolTip() {
+        return ThemedToolTips.create(this);
     }
 
     private Theme theme() {

@@ -11,7 +11,6 @@ import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
@@ -46,7 +45,6 @@ public class AdminLoginView extends ThemedPanel {
 
     private static final Color ERROR = new Color(190, 30, 30);
     private static final Color INFO = new Color(30, 110, 50);
-    private static final Font TEXT = new Font("Arial", Font.PLAIN, 16);
 
     private final JLabel title = new ThemedLabel(" ", ThemedLabel.Role.TITLE, 32, false,
             SwingConstants.CENTER);
@@ -274,8 +272,7 @@ public class AdminLoginView extends ThemedPanel {
     }
 
     private static JPasswordField field(JPasswordField field) {
-        field.setFont(TEXT);
-        return field;
+        return ThemedInputs.style(field);
     }
 
     private static JButton button(JButton button) {

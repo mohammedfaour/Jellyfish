@@ -2,6 +2,7 @@ package View;
 
 import java.awt.Font;
 import java.awt.FontFormatException;
+import java.awt.GraphicsEnvironment;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.HashMap;
@@ -41,7 +42,10 @@ public final class ThemeFonts {
             if (in == null) {
                 return null;
             }
-            return Font.createFont(Font.TRUETYPE_FONT, in);
+            Font font = Font.createFont(Font.TRUETYPE_FONT, in);
+            // Text written as HTML finds fonts by name, so tell Java about this one.
+            GraphicsEnvironment.getLocalGraphicsEnvironment().registerFont(font);
+            return font;
         } catch (IOException | FontFormatException e) {
             return null;
         }

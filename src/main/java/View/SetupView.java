@@ -14,7 +14,6 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
@@ -36,7 +35,6 @@ public class SetupView extends ThemedPanel {
     public static final int MIN_PLAYERS = 2;
     public static final int MAX_PLAYERS = 4;
 
-    private static final Font FIELD_FONT = new Font("Arial", Font.PLAIN, 15);
 
     private final JComboBox<Integer> playerCountBox = new JComboBox<>(new Integer[] {2, 3, 4});
     private final JComboBox<Difficulty> difficultyBox = new JComboBox<>(Difficulty.values());
@@ -77,14 +75,14 @@ public class SetupView extends ThemedPanel {
         c.gridy = 0;
         form.add(label("Number of players:"), c);
         c.gridx = 1;
-        playerCountBox.setFont(FIELD_FONT);
+        ThemedInputs.style(playerCountBox);
         form.add(playerCountBox, c);
 
         c.gridx = 0;
         c.gridy = 1;
         form.add(label("Difficulty:"), c);
         c.gridx = 1;
-        difficultyBox.setFont(FIELD_FONT);
+        ThemedInputs.style(difficultyBox);
         form.add(difficultyBox, c);
 
         JPanel rowsPanel = new JPanel();

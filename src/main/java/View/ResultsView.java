@@ -43,10 +43,9 @@ import java.awt.geom.RoundRectangle2D;
  * The view only shows the {@link WinnerSummary} the controller gives it; the medals and the
  * time format are decided in the Model.
  */
-public class ResultsView extends JPanel {
+public class ResultsView extends ThemedPanel {
 
     private static final long serialVersionUID = 1L;
-    private static final Color BACKGROUND = new Color(245, 247, 250);
     private static final Color GOLD = new Color(232, 185, 35);
     private static final Color SILVER = new Color(185, 190, 198);
     private static final Color BRONZE = new Color(205, 127, 50);
@@ -55,33 +54,35 @@ public class ResultsView extends JPanel {
 
     private final JLabel trophy = new JLabel(new TrophyIcon(84));
     private final JLabel winnerLabel = new JLabel(" ", SwingConstants.CENTER);
+    private final ThemedPanel card = new ThemedPanel(new BorderLayout(), Kind.CARD);
     private final JPanel standingsPanel = new JPanel(new GridLayout(0, 1, 0, 8));
-    private final JLabel difficultyLabel = new JLabel(" ", SwingConstants.CENTER);
-    private final JLabel durationLabel = new JLabel(" ", SwingConstants.CENTER);
-    private final JLabel savedLabel = new JLabel(" ", SwingConstants.CENTER);
-    private final JButton newGameButton = new JButton("New Game");
-    private final JButton menuButton = new JButton("Main Menu");
+    private final JLabel difficultyLabel = new ThemedLabel(" ", ThemedLabel.Role.BODY, 17, true,
+            SwingConstants.CENTER);
+    private final JLabel durationLabel = new ThemedLabel(" ", ThemedLabel.Role.BODY, 17, true,
+            SwingConstants.CENTER);
+    private final JLabel savedLabel = new ThemedLabel(" ", ThemedLabel.Role.BODY, 15, true,
+            SwingConstants.CENTER);
+    private final JButton newGameButton = new ThemedButton("New Game", true, 17);
+    private final JButton menuButton = new ThemedButton("Main Menu", false, 17);
 
     public ResultsView() {
-        setLayout(new BorderLayout());
-        setBackground(BACKGROUND);
+        super(new BorderLayout(), Kind.SCREEN); // drawn by the theme in use (FR-UI-09)
         setBorder(BorderFactory.createEmptyBorder(24, 40, 24, 40));
 
-        JLabel title = new JLabel("Game Over", SwingConstants.CENTER);
-        title.setFont(new Font("Arial", Font.BOLD, 36));
-        add(title, BorderLayout.NORTH);
+        add(new ThemedLabel("Game Over", ThemedLabel.Role.TITLE, 40, false, SwingConstants.CENTER),
+                BorderLayout.NORTH);
 
-        // Centre the content block in the middle of the screen.
+        // Centre the results card in the middle of the screen.
         JPanel centre = new JPanel(new GridBagLayout());
         centre.setOpaque(false);
-        centre.add(createContent());
+        card.add(createContent(), BorderLayout.CENTER);
+        centre.add(card);
         add(centre, BorderLayout.CENTER);
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.CENTER, 16, 0));
         buttons.setOpaque(false);
         for (JButton button : new JButton[] {menuButton, newGameButton}) {
-            button.setFont(new Font("Arial", Font.BOLD, 17));
-            button.setFocusPainted(false);
+            button.setPreferredSize(new Dimension(190, 50));
             buttons.add(button);
         }
         add(buttons, BorderLayout.SOUTH);
@@ -92,15 +93,9 @@ public class ResultsView extends JPanel {
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
         content.setOpaque(false);
 
-        winnerLabel.setFont(new Font("Arial", Font.BOLD, 30));
-        winnerLabel.setForeground(TEXT);
         winnerLabel.setOpaque(true);
         standingsPanel.setOpaque(false);
         standingsPanel.setBorder(BorderFactory.createEmptyBorder(18, 0, 16, 0));
-        difficultyLabel.setFont(new Font("Arial", Font.PLAIN, 17));
-        durationLabel.setFont(new Font("Arial", Font.PLAIN, 17));
-        savedLabel.setFont(new Font("Arial", Font.ITALIC, 15));
-        savedLabel.setForeground(new Color(90, 90, 90));
 
         for (JComponent component : new JComponent[] {trophy, winnerLabel, standingsPanel,
                 difficultyLabel, durationLabel, savedLabel}) {
@@ -117,16 +112,19 @@ public class ResultsView extends JPanel {
      * @param summary the winner, the places, the difficulty, the time and the saved game
      */
     public void showResults(WinnerSummary summary) {
+        Theme theme = ThemeManager.get().current();
         Place winner = summary.getWinner();
         winnerLabel.setText(summary.getHeadline());
-        winnerLabel.setBackground(BoardColors.light(winner.color()));
+        winnerLabel.setFont(theme.titleFont(30));
+        winnerLabel.setForeground(theme.panelText());
+        winnerLabel.setBackground(theme.playerLight(winner.color()));
         winnerLabel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(BoardColors.strong(winner.color()), 3),
+                BorderFactory.createLineBorder(theme.playerColor(winner.color()), 3),
                 BorderFactory.createEmptyBorder(8, 28, 8, 28)));
 
         standingsPanel.removeAll();
         for (Place place : summary.getPlaces()) {
-            standingsPanel.add(createPlaceRow(place));
+            standingsPanel.add(createPlaceRow(place, theme));
         }
         difficultyLabel.setText("Difficulty: " + summary.getDifficultyText());
         durationLabel.setText("Game time: " + summary.getDurationText());
@@ -137,7 +135,7 @@ public class ResultsView extends JPanel {
     }
 
     /** One line: medal, place, a square in the player's colour, the name and pieces home. */
-    private static JPanel createPlaceRow(Place place) {
+    private static JPanel createPlaceRow(Place place, Theme theme) {
         JPanel row = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
         row.setOpaque(false);
 
@@ -145,22 +143,24 @@ public class ResultsView extends JPanel {
         medal.setPreferredSize(new Dimension(MEDAL_SIZE, MEDAL_SIZE));
 
         JLabel rank = new JLabel(ordinal(place.rank()));
-        rank.setFont(new Font("Arial", Font.BOLD, 20));
+        rank.setFont(theme.bodyFont(Font.BOLD, 20));
+        rank.setForeground(theme.panelText());
         rank.setPreferredSize(new Dimension(50, 28));
 
         JLabel colour = new JLabel();
         colour.setOpaque(true);
-        colour.setBackground(BoardColors.strong(place.color()));
-        colour.setBorder(BorderFactory.createLineBorder(Color.DARK_GRAY));
+        colour.setBackground(theme.playerColor(place.color()));
+        colour.setBorder(BorderFactory.createLineBorder(theme.panelText()));
         colour.setPreferredSize(new Dimension(24, 24));
 
         JLabel name = new JLabel(place.name() + " (" + place.color().getDisplayName() + ")");
-        name.setFont(new Font("Arial", place.rank() == 1 ? Font.BOLD : Font.PLAIN, 20));
+        name.setFont(theme.bodyFont(place.rank() == 1 ? Font.BOLD : Font.PLAIN, 20));
+        name.setForeground(theme.panelText());
         name.setPreferredSize(new Dimension(250, 28));
 
         JLabel home = new JLabel(place.piecesHome() + "/4 pieces home");
-        home.setFont(new Font("Arial", Font.PLAIN, 15));
-        home.setForeground(new Color(90, 90, 90));
+        home.setFont(theme.bodyFont(Font.PLAIN, 15));
+        home.setForeground(theme.panelText());
         home.setPreferredSize(new Dimension(130, 28));
 
         row.add(medal);

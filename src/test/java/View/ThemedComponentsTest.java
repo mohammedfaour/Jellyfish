@@ -115,4 +115,50 @@ class ThemedComponentsTest {
             g.dispose();
         }
     }
+
+    @Test
+    void everyThemeDrawsEveryDieValueAndTheBoardFrame() {
+        for (Theme theme : ThemeManager.get().themes()) {
+            BufferedImage image = new BufferedImage(300, 300, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g = image.createGraphics();
+            for (int value = 0; value <= 6; value++) {
+                theme.paintDie(g, new java.awt.Rectangle(0, 0, 70, 74), value, false);
+                theme.paintDie(g, new java.awt.Rectangle(0, 0, 70, 74), value, true);
+            }
+            theme.paintBoardFrame(g, new java.awt.Rectangle(30, 30, 240, 240));
+            g.dispose();
+            assertTrue(image.getRGB(150, 150) != 0, theme.id() + " left the board area empty");
+        }
+    }
+
+    @Test
+    void aDieRemembersTheValueItShows() {
+        DieView die = new DieView(false);
+        assertEquals(0, die.getValue());
+
+        die.setValue(5);
+
+        assertEquals(5, die.getValue());
+        assertEquals("The die shows 5", die.getToolTipText());
+    }
+
+    @Test
+    void aTextFieldTakesTheFieldColoursAndFontOfTheTheme() {
+        javax.swing.JTextField field = ThemedInputs.style(new javax.swing.JTextField(10));
+        Theme theme = ThemeManager.get().current();
+
+        assertEquals(theme.fieldBackground(), field.getBackground());
+        assertEquals(theme.panelText(), field.getForeground());
+        assertEquals(theme.bodyFont(Font.PLAIN, 15), field.getFont());
+    }
+
+    @Test
+    void aDropDownListTakesTheFieldColoursAndStillWorks() {
+        javax.swing.JComboBox<String> box = ThemedInputs.style(new javax.swing.JComboBox<>(new String[] {"2", "3", "4"}));
+
+        assertEquals(ThemeManager.get().current().fieldBackground(), box.getBackground());
+        box.setSelectedItem("3");
+        assertEquals("3", box.getSelectedItem());
+        assertTrue(box.getPreferredSize().height >= 32, "room around the value");
+    }
 }

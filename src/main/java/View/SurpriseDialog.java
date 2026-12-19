@@ -6,7 +6,6 @@ import Model.Player;
 import Model.SurpriseEvent;
 import Model.SurpriseResult;
 
-import javax.swing.JOptionPane;
 import java.awt.Component;
 import java.util.ArrayList;
 import java.util.List;
@@ -40,17 +39,10 @@ public final class SurpriseDialog {
         }
         String message = "<html>Surprise! " + SurpriseEvent.MOVE_OPPONENT_BACK.getTitle() + "<br>"
                 + escape(game.getCurrentPlayer().getName())
-                + ", choose an opponent's piece. A regular die is rolled and the piece<br>"
+                + ", choose an opponent's piece. A regular die is rolled and the piece "
                 + "moves back half the roll, rounded up.</html>";
-        while (true) {
-            Object choice = JOptionPane.showInputDialog(parent, message, "Surprise square",
-                    JOptionPane.QUESTION_MESSAGE, null, labels, labels[0]);
-            for (int i = 0; i < labels.length; i++) {
-                if (labels[i].equals(choice)) {
-                    return targets.get(i);
-                }
-            }
-        }
+        // The window cannot be closed without a choice (FR-S-04).
+        return targets.get(ThemedDialogs.choose(parent, "Surprise square", message, labels));
     }
 
     /**
@@ -61,8 +53,7 @@ public final class SurpriseDialog {
      * @param result the event and its outcome
      */
     public static void showEvent(Component parent, Game game, SurpriseResult result) {
-        JOptionPane.showMessageDialog(parent, describe(game, result),
-                "Surprise! " + result.event().getTitle(), JOptionPane.INFORMATION_MESSAGE);
+        ThemedDialogs.inform(parent, "Surprise! " + result.event().getTitle(), describe(game, result));
     }
 
     /**

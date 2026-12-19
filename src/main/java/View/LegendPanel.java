@@ -9,7 +9,6 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridLayout;
@@ -28,7 +27,8 @@ public class LegendPanel extends JPanel {
     public LegendPanel() {
         setLayout(new GridLayout(0, 1, 0, 4));
         setOpaque(false);
-        setBorder(BorderFactory.createTitledBorder("Legend"));
+        setBorder(BorderFactory.createEmptyBorder(4, 0, 0, 0));
+        add(new ThemedLabel("Legend", ThemedLabel.Role.STRONG, 14, true, javax.swing.SwingConstants.LEFT));
 
         // Red is used as the example colour; every colour has the same squares.
         // Each sample is drawn by the current theme, so it matches the board (FR-UI-09).
@@ -53,10 +53,13 @@ public class LegendPanel extends JPanel {
         row.setOpaque(false);
 
         SampleSquare sample = new SampleSquare(square);
+        String explanation = "<html><div style='width:240px'>" + BoardHints.describeKind(square)
+                + "</div></html>";
+        sample.setToolTipText(explanation); // shown when the mouse rests on it (FR-UI-10)
 
-        JLabel label = new JLabel(text);
-        label.setFont(new Font("Arial", Font.PLAIN, 13));
+        JLabel label = new ThemedLabel(text, ThemedLabel.Role.BODY, 13, true, javax.swing.SwingConstants.LEFT);
 
+        label.setToolTipText(explanation);
         row.add(sample);
         row.add(label);
         return row;
@@ -69,6 +72,11 @@ public class LegendPanel extends JPanel {
 
         private final transient SquareInfo square;
         private final transient Consumer<Theme> repaintOnChange = theme -> repaint();
+
+        @Override
+        public javax.swing.JToolTip createToolTip() {
+            return ThemedToolTips.create(this);
+        }
 
         SampleSquare(SquareInfo square) {
             this.square = square;

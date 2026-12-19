@@ -13,9 +13,11 @@ import Model.QuestionSource;
 import Model.SurpriseResult;
 import View.GameView;
 import View.QuestionDialog;
+import View.SoundEffects;
+import View.SoundManager;
 import View.SurpriseDialog;
+import View.ThemedDialogs;
 
-import javax.swing.JOptionPane;
 import javax.swing.Timer;
 import java.time.Clock;
 import java.util.OptionalInt;
@@ -61,6 +63,8 @@ public class GameController implements GameListener {
     private final QuestionSource questionSource;
     private final GameOverHandler gameOverHandler;
     private final Timer timer = new Timer(1000, e -> tick());
+    /** Observes the game and plays its sounds (FR-UI-11, proposed). */
+    private final SoundEffects soundEffects = new SoundEffects(SoundManager.get());
 
     private Game game;
     private HistoryRecorder recorder;
@@ -84,9 +88,8 @@ public class GameController implements GameListener {
         view.addRollListener(e -> rollDice());
         view.setPieceClickListener(this::movePiece);
         view.addMenuListener(e -> {
-            int answer = JOptionPane.showConfirmDialog(view, "Leave this game?", "Back to Menu",
-                    JOptionPane.YES_NO_OPTION);
-            if (answer == JOptionPane.YES_OPTION) {
+            if (ThemedDialogs.confirm(view, "Back to Menu",
+                    "Leave this game? The game will not be saved.", "Leave", "Keep playing")) {
                 leaveGame();
                 backToMenu.run();
             }
@@ -103,10 +106,9 @@ public class GameController implements GameListener {
         QuestionSource.Loaded questions = questionSource.load(random); // FR-Q-01
         if (!questions.fromDatabase()) {
             // DATA-06: the game goes on with the questions packaged in the JAR.
-            JOptionPane.showMessageDialog(view,
+            ThemedDialogs.inform(view, "Questions",
                     "The questions database could not be read, so this game uses the "
-                            + "built-in questions.\n" + questions.problem(),
-                    "Questions", JOptionPane.WARNING_MESSAGE);
+                            + "built-in questions.\n" + questions.problem());
         }
         Game newGame;
         try {
@@ -114,9 +116,8 @@ public class GameController implements GameListener {
                     DiceFactory.forDifficulty(config.getDifficulty()).createDice(random),
                     random, questions.bank());
         } catch (UnsupportedOperationException e) {
-            JOptionPane.showMessageDialog(view, config.getDifficulty()
-                    + " board is not available yet.\nPlease choose EASY.",
-                    "Not available yet", JOptionPane.INFORMATION_MESSAGE);
+            ThemedDialogs.inform(view, "Not available yet", config.getDifficulty()
+                    + " board is not available yet.\nPlease choose EASY.");
             return false;
         }
         leaveGame();
@@ -126,6 +127,7 @@ public class GameController implements GameListener {
         recorder = new HistoryRecorder(history, Clock.systemDefaultZone(), this::historyNotSaved);
         game.addListener(recorder); // saves the game when it ends, before the results screen
         game.addListener(this);    // the controller observes the end of the game
+        game.addListener(soundEffects); // sounds for rolls, moves and the end (FR-UI-11)
         timer.restart();
         return true;
     }
@@ -215,9 +217,8 @@ public class GameController implements GameListener {
 
     /** Tells the players that the finished game could not be saved (DATA-02, DATA-06). */
     private void historyNotSaved(Exception error) {
-        JOptionPane.showMessageDialog(view,
-                "This game could not be saved in the game history.\n" + error.getMessage(),
-                "Game History", JOptionPane.WARNING_MESSAGE);
+        ThemedDialogs.inform(view, "Game History",
+                "This game could not be saved in the game history.\n" + error.getMessage());
     }
 
     /**
@@ -230,6 +231,7 @@ public class GameController implements GameListener {
             view.stopWatching(game);
             game.removeListener(recorder);
             game.removeListener(this);
+            game.removeListener(soundEffects);
             game = null;
             recorder = null;
         }
