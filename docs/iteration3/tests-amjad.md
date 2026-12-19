@@ -168,7 +168,7 @@ seconds.
 
 **Requirements:**
 - FR-A-01 says *"Viewing or changing the question bank through the Question Management interface
-  shall require successful administrator authentication."*
+  shall require a valid administrator login."*
 - FR-A-04 says *"After three consecutive incorrect password attempts, further attempts shall be
   blocked for 30 seconds; typed password characters shall be hidden."*
 
