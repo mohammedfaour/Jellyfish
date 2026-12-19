@@ -363,3 +363,56 @@ also the input of WB-5).
 **No built-in default password:** before the first password is set, any typed password gives
 `NOT_SET_UP`, so no password works (UT-AD-14). After it is set, the file holds only
 `pbkdf2-sha256$…`, never the password itself (UT-AD-15, FR-A-03).
+
+---
+
+## 4. Black-box test BB-6: FR-A-04 (wrong passwords and the 30-second block)
+
+**Full requirement wording:**
+> **FR-A-04 [P2]** After three consecutive incorrect password attempts, further attempts shall be
+> blocked for 30 seconds; typed password characters shall be hidden. *Reason: Rate limiting and
+> masking reduce casual password guessing and observation.*
+
+**Input domain:** the typed password (right or wrong), how many wrong passwords were typed in a
+row before it, and the time since a block started.
+
+| Class | Description | Valid? | Expected outcome |
+|---|---|---|---|
+| EC6-1 | the right password, no block | valid | the Question Manager opens |
+| EC6-2 | a wrong password, the 1st or 2nd in a row | invalid | "Wrong password. 2 tries left." / "Wrong password. 1 try left." |
+| EC6-3 | a wrong password, the 3rd in a row | invalid | login is turned off for 30 seconds: "Too many wrong passwords. Try again in 30 s." |
+| EC6-4 | any password less than 30 seconds after the block started | invalid | refused, even the right one; the screen counts the seconds down |
+| EC6-5 | 30 seconds or more after the block started | valid | login is turned on again: "You can try again now." |
+| EC6-6 | a right password between wrong ones | valid | the count starts again: the wrong passwords are not "in a row" |
+
+### The test case
+
+| Field | Value |
+|---|---|
+| Test ID | BB-6 |
+| Input | The password `"Jellyfish2026"` is set and the login form is open. Then: `"wrong"` is typed 3 times; the clock moves 12 seconds; the clock moves 18 more seconds (30 in all); `"Jellyfish2026"` is typed |
+| Class of each input value | 1st and 2nd `"wrong"` → **EC6-2**; 3rd `"wrong"` → **EC6-3**; after 12 seconds → **EC6-4**; after 30 seconds → **EC6-5**; the right password → **EC6-1** |
+| Expected output | after the 3rd: the Log In button and field are off, a countdown runs, "Too many wrong passwords. Try again in 30 s."; after 12 s: "… Try again in 18 s."; after 30 s: login on, the countdown stops, "You can try again now."; the right password opens the Question Manager |
+| Actual output | as expected, in every step |
+| Result | **Pass** |
+| Executed by | `AdminLoginControllerTest.threeWrongPasswordsTurnTheLoginOffWithACountdown`: it types into the real password field and clicks the real button; the clock is moved by the test instead of waiting |
+| Designed by | Amjad Hassan |
+
+**The other classes are tested too:**
+
+| Class | Input | Expected | Actual | Test |
+|---|---|---|---|---|
+| EC6-2 | `"wrong"`, then `"wrong"` | "Wrong password. 2 tries left.", then "… 1 try left."; nothing opens | as expected | `aWrongPasswordSaysHowManyTriesAreLeft`, UT-AD-06 |
+| EC6-4 | the right password 10 s into the block | `BLOCKED`, 20 s left; not logged in | as expected | UT-AD-08 |
+| EC6-6 | wrong, wrong, right, (log out), wrong, wrong | the last answer is `WRONG_PASSWORD` with 1 try left, not a block | as expected | UT-AD-10 |
+| EC6-1 | the right password | `LOGGED_IN`; the Question Manager opens | as expected | `theRightPasswordOpensTheQuestionManager`, UT-AD-05 |
+
+**Boundary values:** 29.999 seconds after the block started, login is still blocked (1 second
+left, rounded up); at exactly 30.000 seconds it is allowed and the right password logs in
+(UT-AD-09). The 2nd wrong password still answers with a try left; the 3rd blocks (UT-AD-06,
+UT-AD-07).
+
+**Hidden characters:** the three password fields of `View.AdminLoginView` are `JPasswordField`s
+(lines 53, 55 and 56), which show a dot for every typed character, and every field is emptied
+after each try (`passwordsAreClearedFromTheScreenAfterEveryTry`). The dots were also checked by
+looking at the running screen; no JUnit test reads what is drawn.
