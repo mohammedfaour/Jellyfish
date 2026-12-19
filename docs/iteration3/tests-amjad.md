@@ -1,0 +1,158 @@
+# Iteration 3 – Exercise 6 Tests of Amjad Hassan
+
+**Feature:** Administrator login (SRS FR-A-01..05, FR-A-12, FR-A-13, DATA-05) · **Developer:** Amjad Hassan
+**Code:** `Model.AdminAuth` (the login rules), `Model.AdminCredentials` and `Model.PasswordHasher`
+(where and how the password is kept), `View.AdminLoginView` and `Controller.AdminLoginController`
+(the screen) · Java 17, JUnit 5, JaCoCo 0.8.12
+
+**Where the results come from:** one run of `mvn clean package` on `main` (commit `887b40e`) on
+20/12/2026 at 00:06. It ran **665 tests with 0 failures, 0 errors and 0 skipped**. The report
+files show `tests="16" failures="0" errors="0" skipped="0"` for
+`TEST-Model.AdminAuthTest.xml` and `tests="12" failures="0" errors="0" skipped="0"` for
+`TEST-Controller.AdminLoginControllerTest.xml`. The coverage figures come from
+`target/site/jacoco/` of the same run, and of a second run of `AdminAuthTest` alone.
+
+This file is the source for my part of the deliverable `iteration3_tests_Jellyfish`: two
+White-box tests, two Black-box tests and the JUnit table. The test IDs WB-5, WB-6, BB-5 and BB-6
+follow Modafar's (1–2) and Daher's (3–4); renumber them if the team orders the document
+differently. The tests set the clock by hand (a test `Clock`), so the 30-second block is tested
+without waiting.
+
+---
+
+## 1. White-box test WB-5: `AdminAuth.setFirstPassword(char[], char[])`
+
+**What it does:** sets the first administrator password. It is allowed only while no password
+was ever set; the password must have at least 8 characters and be typed twice the same. On
+success the password is saved (only as a salted hash) and the administrator is logged in.
+
+**Requirement:** FR-A-02 says *"During initial application provisioning, the administrator shall
+set and confirm a password of at least eight characters; no built-in default password shall be
+used."*
+
+**Code** (`src/main/java/Model/AdminAuth.java`, lines 122–139). The node numbers are shown on
+the right.
+
+```java
+public SetupResult setFirstPassword(char[] password, char[] confirmation) throws IOException {
+    if (password == null                                             // N1
+            || confirmation == null) {                               // N2
+        throw new IllegalArgumentException(...);                     // N3
+    }
+    if (credentials.status() != AdminCredentials.Status.NOT_SET_UP) { // N4
+        return SetupResult.ALREADY_SET_UP;                           // N5
+    }
+    if (password.length < MIN_PASSWORD_LENGTH) {                     // N6   (MIN = 8)
+        return SetupResult.TOO_SHORT;                                // N7
+    }
+    if (!Arrays.equals(password, confirmation)) {                    // N8
+        return SetupResult.NOT_SAME;                                 // N9
+    }
+    credentials.saveFirstVerifier(hasher.hash(password));            // N10
+    wrongAttempts = 0;                                               // N10
+    loggedIn = true;                                                 // N10
+    return SetupResult.DONE;                                         // N10
+}                                                                    // N11 exit
+```
+
+### Control Flow Graph
+
+```
+            (N1) password == null ?
+            /T          \F
+          E1             E2
+          /                \
+   (N3) throw IAE <--E3-- (N2) confirmation == null ?
+         |                   |F
+        E11                  E4
+         |                   v
+         |             (N4) already set up ? ----T--E5--> (N5) return ALREADY_SET_UP --E12--+
+         |                   |F                                                             |
+         |                   E6                                                             |
+         |                   v                                                              |
+         |             (N6) length < 8 ? --------T--E7--> (N7) return TOO_SHORT ------E13--+|
+         |                   |F                                                            ||
+         |                   E8                                                            ||
+         |                   v                                                             ||
+         |             (N8) not the same ? ------T--E9--> (N9) return NOT_SAME -------E14-+||
+         |                   |F                                                           |||
+         |                   E10                                                          |||
+         |                   v                                                            |||
+         |             (N10) save the hash, log in, return DONE                           |||
+         |                   |                                                            |||
+         |                  E15                                                           |||
+         v                   v                                                            vvv
+         +-------------> (N11) exit <-----------------------------------------------------+++
+```
+
+| Edge | From → To | Condition |
+|---|---|---|
+| E1 | N1 → N3 | `password == null` is true |
+| E2 | N1 → N2 | `password == null` is false |
+| E3 | N2 → N3 | `confirmation == null` is true |
+| E4 | N2 → N4 | `confirmation == null` is false |
+| E5 | N4 → N5 | a password was already set (status is not `NOT_SET_UP`) |
+| E6 | N4 → N6 | no password was ever set |
+| E7 | N6 → N7 | fewer than 8 characters |
+| E8 | N6 → N8 | 8 characters or more |
+| E9 | N8 → N9 | the two passwords are different |
+| E10 | N8 → N10 | the two passwords are the same |
+| E11 | N3 → N11 | an exception is thrown |
+| E12 | N5 → N11 | return |
+| E13 | N7 → N11 | return |
+| E14 | N9 → N11 | return |
+| E15 | N10 → N11 | return |
+
+There are 11 nodes and 15 edges, so the cyclomatic complexity is V(G) = 15 − 11 + 2 = **6**.
+This equals the 5 decisions (N1, N2, N4, N6, N8) plus 1, within the limit of 5 logical
+conditions for one tested unit.
+
+### Coverage type: branch (edge) coverage
+
+I chose **branch coverage**, because every decision of the method gives a different answer
+(`ALREADY_SET_UP`, `TOO_SHORT`, `NOT_SAME`, `DONE`). The single test case below takes the "false"
+side of all five decisions, which is the longest path and the only one that saves a password.
+It also uses the boundary value of N6: exactly 8 characters.
+
+### The test case
+
+| Field | Value |
+|---|---|
+| Test ID | WB-5 |
+| Precondition | A new game folder: no password was ever set (status `NOT_SET_UP`) |
+| Input | `password = "12345678"`, `confirmation = "12345678"` (exactly 8 characters, typed twice) |
+| Path | N1 (null? false) –E2→ N2 (null? false) –E4→ N4 (already set up? false) –E6→ N6 (8 < 8 is false) –E8→ N8 (not the same? false) –E10→ N10 –E15→ N11 |
+| Edges covered | E2, E4, E6, E8, E10, E15 (6 of 15 = 40%) |
+| Nodes covered | N1, N2, N4, N6, N8, N10, N11 (7 of 11) |
+| Expected value | `DONE`; the administrator is logged in; the status becomes `READY` |
+| Actual value | `DONE`; logged in; `READY` |
+| Result | **Pass** |
+| Executed by | `AdminAuthTest.aPasswordOfExactlyEightCharactersIsAcceptedAndLogsIn` (UT-AD-01) |
+| Designed by | Amjad Hassan |
+
+**The other edges** are covered by these tests:
+
+| Input | Expected | Path | New edges | Test |
+|---|---|---|---|---|
+| `password = null` | `IllegalArgumentException` | N1 –E1→ N3 –E11→ N11 | E1, E11 | UT-AD-16 |
+| `confirmation = null` | `IllegalArgumentException` | N1 –E2→ N2 –E3→ N3 –E11→ N11 | E3 | UT-AD-16 |
+| a password was already set | `ALREADY_SET_UP` | … N4 –E5→ N5 –E12→ N11 | E5, E12 | UT-AD-04 |
+| `"1234567"` twice (7 characters) | `TOO_SHORT` | … N6 –E7→ N7 –E13→ N11 | E7, E13 | UT-AD-02 |
+| `"Jellyfish2026"` and `"Jellyfish2026x"` | `NOT_SAME` | … N8 –E9→ N9 –E14→ N11 | E9, E14 | UT-AD-03 |
+
+Together with WB-5, these cover **all 15 edges (100%)**. Every edge is feasible.
+
+### Coverage measured by JaCoCo
+
+JaCoCo counts 10 branches in `setFirstPassword`: 4 on line 123 (N1 and N2), and 2 each on lines
+126, 129 and 132. Its complexity is 10 ÷ 2 + 1 = **6**, the same as V(G) above.
+
+| Scope | `setFirstPassword` branches | `setFirstPassword` lines |
+|---|---|---|
+| WB-5 alone (input `"12345678"` twice)* | 5/10: line 123 2 of 4, lines 126, 129 and 132 1 of 2 each | 8/12: not lines 124, 127, 130, 133 |
+| `AdminAuthTest` (16 tests) | **10/10 = 100%** | **12/12 = 100%** |
+| Whole suite (665 tests) | **10/10 = 100%** | **12/12 = 100%** |
+
+\* The row "alone" is read from the path above and JaCoCo's map of the method (lines 123–138
+hold 12 lines and 10 branches). The rows for the test class and the whole suite are JaCoCo's
+measured figures.
