@@ -64,9 +64,12 @@ public class AppController {
             new QuestionRepository(QuestionRepository.defaultFile());
     private final AdminLoginView adminLoginView = new AdminLoginView();
     private final ThemeView themeView = new ThemeView();
-    /** The administrator login (FR-A-01..05): password file next to the JAR. */
-    private final AdminAuth adminAuth =
-            new AdminAuth(new AdminCredentials(AdminCredentials.defaultFile(), questions.getFile()));
+    /**
+     * The administrator login (FR-A-01..05): the password file and the record that a password
+     * was set, both next to the JAR and apart from the shared questions database (FR-A-13).
+     */
+    private final AdminAuth adminAuth = new AdminAuth(new AdminCredentials(
+            AdminCredentials.defaultFile(), AdminCredentials.defaultSetupFile()));
     private AdminLoginController adminLoginController;
     private GameController gameController;
     private ResultsController resultsController;
