@@ -56,10 +56,11 @@ gameID,difficulty,timestamp(DD/MM/YYYY; HH:MM:SS),1st_place_name,2nd_place_name,
 The Question Manager opens only after the administrator logs in (FR-A-01).
 
 - **First time** (FR-A-02): there is no built-in password. The first time the Question Manager button is pressed, the administrator chooses a password of at least 8 characters and types it twice.
-- **Stored safely** (FR-A-03): `admin.credentials`, next to the runnable JAR, holds only a salted PBKDF2-SHA256 verifier (`PasswordHasher`), never the password. The questions database records, in its table `admin_setup`, that a password was set.
+- **Stored safely** (FR-A-03): `admin.credentials`, next to the runnable JAR, holds only a salted PBKDF2-SHA256 verifier (`PasswordHasher`), never the password. A second small file, `admin.setup`, records that a password was set.
 - **Wrong passwords** (FR-A-04): after 3 wrong passwords in a row, login is blocked for 30 seconds and the screen counts down. Typed characters are never shown.
 - **Session** (FR-A-05, FR-A-12): leaving the Question Manager logs out. `QuestionManager` asks `AdminAuth` before every view, add, edit and delete, not only when the screen opens.
-- **Missing password file** (FR-A-13): if `admin.credentials` is deleted or damaged after the password was set, the Question Manager stays locked and no new password can be set from the game. Recovery: an authorized person puts the original `admin.credentials` back. If it is lost, the same person deletes the `admin_setup` table from `questions.db` (or the whole `questions.db`, which also resets the questions to the bundled ones); the next visit then asks for a new first password.
+- **Missing password file** (FR-A-13): if `admin.credentials` is deleted or damaged after the password was set, the Question Manager stays locked and no new password can be set from the game. Recovery: an authorized person puts the original `admin.credentials` back. If it is lost, the same person deletes `admin.setup`; the next visit then asks for a new first password.
+- **Not shared**: `admin.credentials` and `admin.setup` stay on the computer where the password was set; Git skips them and they are not handed in. The shared `questions.db` holds no administrator data, so a new copy of the game asks for a first password.
 
 ## Game rules in the model
 

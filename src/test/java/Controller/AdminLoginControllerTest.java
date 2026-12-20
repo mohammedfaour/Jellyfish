@@ -3,7 +3,6 @@ package Controller;
 import Model.AdminAuth;
 import Model.AdminCredentials;
 import Model.PasswordHasher;
-import Model.QuestionRepository;
 import View.AdminLoginView;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -74,7 +73,7 @@ class AdminLoginControllerTest {
     void openTheScreen() {
         view = new AdminLoginView();
         AdminCredentials credentials = new AdminCredentials(folder.resolve(AdminCredentials.FILE_NAME),
-                folder.resolve(QuestionRepository.FILE_NAME));
+                folder.resolve(AdminCredentials.SETUP_FILE_NAME));
         auth = new AdminAuth(credentials, new PasswordHasher(), clock);
         controller = new AdminLoginController(view, auth, () -> opened++, () -> backToMenu++);
         controller.open();

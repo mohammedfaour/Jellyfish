@@ -66,7 +66,7 @@ class AdminAuthTest {
     /** A login over the files of this test's folder, as after a restart of the program. */
     private AdminAuth newAuth() {
         AdminCredentials credentials = new AdminCredentials(folder.resolve(AdminCredentials.FILE_NAME),
-                folder.resolve(QuestionRepository.FILE_NAME));
+                folder.resolve(AdminCredentials.SETUP_FILE_NAME));
         return new AdminAuth(credentials, new PasswordHasher(1_000, new SecureRandom()), clock);
     }
 

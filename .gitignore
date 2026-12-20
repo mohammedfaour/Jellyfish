@@ -36,4 +36,5 @@ out/
 # Game history written when the game runs from the project folder
 game_history.csv
 admin.credentials
+admin.setup
 settings.properties
