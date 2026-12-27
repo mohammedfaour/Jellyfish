@@ -25,6 +25,7 @@ import java.awt.Font;
 import java.awt.event.ActionListener;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /**
  * The game screen: the board in the middle and a side panel (FR-UI-03) with the
@@ -62,6 +63,8 @@ public class GameView extends ThemedPanel implements GameListener {
             SwingConstants.LEFT);
     /** Surprise event 6 was drawn: the next roll shows the UltraBoost die (FR-S-08). */
     private boolean specialRollNext;
+    /** True for the players that the computer plays (bonus). */
+    private transient Predicate<Player> computerCheck = player -> false;
     private final JLabel messageLabel = new ThemedLabel(" ", ThemedLabel.Role.BODY, 14, true,
             SwingConstants.LEFT);
     private final JLabel timerLabel = new ThemedLabel("00:00", ThemedLabel.Role.BODY, 16, true,
@@ -149,7 +152,7 @@ public class GameView extends ThemedPanel implements GameListener {
         specialRollNext = false;
         showDiceCaption(game, false);
         timerLabel.setText("Time: 00:00");
-        rollButton.setEnabled(true);
+        updateRollButton(game);
         showCurrentPlayer(game.getCurrentPlayer());
         showMessage("Roll the dice. You need a 6 to bring a piece out.");
         game.addListener(this);
@@ -177,7 +180,8 @@ public class GameView extends ThemedPanel implements GameListener {
         switch (roll.outcome()) {
             case CHOOSE_PIECE:
                 showMessage(name + " rolled " + rolled + stepsText(game, roll)
-                        + ". Click a highlighted piece.");
+                        + (isComputer(roll.player()) ? ". The computer chooses a piece."
+                                : ". Click a highlighted piece."));
                 break;
             case ROLL_AGAIN:
                 // After a special roll (FR-S-08) the extra roll comes from the earlier 6.
@@ -196,7 +200,7 @@ public class GameView extends ThemedPanel implements GameListener {
                 break;
         }
         // While a piece must be chosen, the only allowed action is a click on the board.
-        rollButton.setEnabled(game.getPhase() == Game.Phase.WAITING_FOR_ROLL);
+        updateRollButton(game);
         showCurrentPlayer(game.getCurrentPlayer());
     }
 
@@ -229,7 +233,7 @@ public class GameView extends ThemedPanel implements GameListener {
             }
         }
         showMessage(message.toString());
-        rollButton.setEnabled(game.getPhase() == Game.Phase.WAITING_FOR_ROLL);
+        updateRollButton(game);
         showCurrentPlayer(game.getCurrentPlayer());
     }
 
@@ -248,7 +252,7 @@ public class GameView extends ThemedPanel implements GameListener {
                     : nextTurnText(game));
         }
         showMessage(message.toString());
-        rollButton.setEnabled(game.getPhase() == Game.Phase.WAITING_FOR_ROLL);
+        updateRollButton(game);
         showCurrentPlayer(game.getCurrentPlayer());
     }
 
@@ -303,7 +307,7 @@ public class GameView extends ThemedPanel implements GameListener {
             message.append(" ").append(nextTurnText(game));
         }
         showMessage(message.toString());
-        rollButton.setEnabled(game.getPhase() == Game.Phase.WAITING_FOR_ROLL);
+        updateRollButton(game);
         showCurrentPlayer(game.getCurrentPlayer());
     }
 
@@ -336,8 +340,34 @@ public class GameView extends ThemedPanel implements GameListener {
     }
 
     /** @return e.g. "Now it is Amjad's turn." */
-    private static String nextTurnText(Game game) {
-        return "Now it is " + game.getCurrentPlayer().getName() + "'s turn.";
+    private String nextTurnText(Game game) {
+        return "Now it is " + game.getCurrentPlayer().getName() + "'s turn"
+                + (isComputer(game.getCurrentPlayer()) ? " (computer)." : ".");
+    }
+
+    /**
+     * Tells the screen which players the computer plays (bonus): their turns need no
+     * clicks, so Roll Dice stays off and the messages say what the computer does.
+     *
+     * @param check true for a player that the computer plays; null means nobody
+     */
+    public void setComputerPlayers(Predicate<Player> check) {
+        this.computerCheck = check == null ? player -> false : check;
+    }
+
+    private boolean isComputer(Player player) {
+        return player != null && computerCheck.test(player);
+    }
+
+    /** Roll Dice is on only when a person must roll now. */
+    private void updateRollButton(Game game) {
+        rollButton.setEnabled(game.getPhase() == Game.Phase.WAITING_FOR_ROLL
+                && !isComputer(game.getCurrentPlayer()));
+    }
+
+    /** @return true if Roll Dice can be pressed now (for tests) */
+    public boolean isRollEnabled() {
+        return rollButton.isEnabled();
     }
 
     /** Shows a short message under the dice, e.g. what the player should do now. */
@@ -350,7 +380,8 @@ public class GameView extends ThemedPanel implements GameListener {
     /** Shows whose turn it is, in the player's colour as the theme draws it. */
     private void showCurrentPlayer(Player player) {
         Theme theme = ThemeManager.get().current();
-        currentPlayerLabel.setText(player.getName() + " (" + player.getColor().getDisplayName() + ")");
+        currentPlayerLabel.setText(player.getName() + " (" + player.getColor().getDisplayName()
+                + (isComputer(player) ? ", computer)" : ")"));
         currentPlayerLabel.setFont(theme.bodyFont(Font.BOLD, 20));
         currentPlayerLabel.setForeground(theme.panelText());
         currentPlayerLabel.setBackground(theme.playerLight(player.getColor()));

@@ -9,7 +9,8 @@ import java.util.Set;
 
 /**
  * The choices made on the setup screen: difficulty, and a name and colour for each
- * player (SRS FR-G-01..03). A {@code GameConfig} is always valid; {@link Game} is
+ * player (SRS FR-G-01..03), and whether a person or the computer plays for each player
+ * (bonus). A {@code GameConfig} is always valid; {@link Game} is
  * created from it.
  * <p>
  * The rules are in {@link #validate}, which the setup screen can call to show a message
@@ -27,6 +28,7 @@ public final class GameConfig {
     private final Difficulty difficulty;
     private final List<String> playerNames;
     private final List<PlayerColor> playerColors;
+    private final List<PlayerType> playerTypes;
 
     /**
      * @param difficulty   the chosen difficulty
@@ -37,13 +39,43 @@ public final class GameConfig {
      */
     public GameConfig(Difficulty difficulty, List<String> playerNames,
                       List<PlayerColor> playerColors) {
+        this(difficulty, playerNames, playerColors, null);
+    }
+
+    /**
+     * A setup in which some players may be played by the computer (bonus).
+     *
+     * @param playerTypes who plays for each player, in the same order as the names; null
+     *                    means that every player is a person
+     * @throws IllegalArgumentException if the input breaks a setup rule, or the list of
+     *                                  types does not have one type per player
+     */
+    public GameConfig(Difficulty difficulty, List<String> playerNames,
+                      List<PlayerColor> playerColors, List<PlayerType> playerTypes) {
         String error = validate(difficulty, playerNames, playerColors);
         if (error != null) {
             throw new IllegalArgumentException(error);
         }
+        List<PlayerType> types = new ArrayList<>();
+        if (playerTypes == null) {
+            for (int i = 0; i < playerNames.size(); i++) {
+                types.add(PlayerType.HUMAN);
+            }
+        } else {
+            if (playerTypes.size() != playerNames.size()) {
+                throw new IllegalArgumentException("Each player needs one player type.");
+            }
+            for (PlayerType type : playerTypes) {
+                if (type == null) {
+                    throw new IllegalArgumentException("Each player needs one player type.");
+                }
+                types.add(type);
+            }
+        }
         this.difficulty = difficulty;
         this.playerNames = Collections.unmodifiableList(trimAll(playerNames));
         this.playerColors = Collections.unmodifiableList(new ArrayList<>(playerColors));
+        this.playerTypes = Collections.unmodifiableList(types);
     }
 
     /**
@@ -107,6 +139,24 @@ public final class GameConfig {
     /** @return the players' colours, in turn order (read-only) */
     public List<PlayerColor> getPlayerColors() {
         return playerColors;
+    }
+
+    /** @return who plays for each player, in turn order (read-only) */
+    public List<PlayerType> getPlayerTypes() {
+        return playerTypes;
+    }
+
+    /**
+     * @param color the colour of a player in this game
+     * @return who plays for that player
+     * @throws IllegalArgumentException if no player has this colour
+     */
+    public PlayerType getPlayerType(PlayerColor color) {
+        int index = playerColors.indexOf(color);
+        if (index < 0) {
+            throw new IllegalArgumentException("no player has the colour " + color);
+        }
+        return playerTypes.get(index);
     }
 
     private static List<String> trimAll(List<String> names) {

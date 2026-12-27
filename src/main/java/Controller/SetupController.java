@@ -3,6 +3,7 @@ package Controller;
 import Model.Difficulty;
 import Model.GameConfig;
 import Model.PlayerColor;
+import Model.PlayerType;
 import View.SetupView;
 
 import java.util.List;
@@ -47,6 +48,7 @@ public class SetupController {
             return;
         }
         view.clearError();
-        gameStarter.start(new GameConfig(difficulty, names, colors));
+        List<PlayerType> types = view.getPlayerTypes();
+        gameStarter.start(new GameConfig(difficulty, names, colors, types));
     }
 }

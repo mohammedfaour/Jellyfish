@@ -2,6 +2,7 @@ package View;
 
 import Model.Difficulty;
 import Model.PlayerColor;
+import Model.PlayerType;
 
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
@@ -23,7 +24,7 @@ import java.util.List;
 
 /**
  * Game setup screen (FR-UI-02, FR-G-01..03): number of players (2-4), difficulty,
- * and a name and colour for every player.
+ * and a name, a colour and who plays (a person or the computer, bonus) for every player.
  * <p>
  * The view only collects and shows data. The controller reads the values through
  * the getters, checks them, and calls {@link #showError(String)} when needed.
@@ -157,6 +158,25 @@ public class SetupView extends ThemedPanel {
             colors.add(rows.get(i).getSelectedColor());
         }
         return colors;
+    }
+
+    /** @return who plays for each active player, in order */
+    public List<PlayerType> getPlayerTypes() {
+        List<PlayerType> types = new ArrayList<>();
+        for (int i = 0; i < getPlayerCount(); i++) {
+            types.add(rows.get(i).getPlayerType());
+        }
+        return types;
+    }
+
+    /** @return the row of a player (0-3), for tests */
+    PlayerRow getRow(int index) {
+        return rows.get(index);
+    }
+
+    /** @param count the number of players to show (2-4), for tests */
+    void setPlayerCount(int count) {
+        playerCountBox.setSelectedItem(count);
     }
 
     /** Shows an error message under the player rows. */
