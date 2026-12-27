@@ -49,15 +49,15 @@ class SoundManagerTest {
 
     @Test
     void theSoundChoicesAndTheThemeAreSavedInOneFileWithoutLosingEachOther() {
-        ThemeManager themes = new ThemeManager(List.of(new WoodTheme(), new ClassicTheme()), file());
+        ThemeManager themes = new ThemeManager(List.of(new WoodTheme(), new ForestTheme(), new BeachTheme()), file());
         SoundManager sounds = new SoundManager(file(), false);
 
         sounds.setMusicOn(false);
-        themes.select(ClassicTheme.ID);
+        themes.select(ForestTheme.ID);
         sounds.setSoundsOn(false);
 
-        assertEquals(ClassicTheme.ID,
-                new ThemeManager(List.of(new WoodTheme(), new ClassicTheme()), file()).current().id());
+        assertEquals(ForestTheme.ID,
+                new ThemeManager(List.of(new WoodTheme(), new ForestTheme(), new BeachTheme()), file()).current().id());
         assertFalse(new SoundManager(file(), false).isMusicOn());
         assertFalse(new SoundManager(file(), false).isSoundsOn());
     }

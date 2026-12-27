@@ -16,7 +16,7 @@ import java.awt.geom.RoundRectangle2D;
  * <p>
  * <b>Strategy pattern.</b> {@link BoardView} does not know how a square, a castle or a
  * piece looks: it asks the current theme to draw it. Each theme (for example
- * {@link ClassicTheme}) is one strategy, and {@link ThemeManager} decides which one is in
+ * {@link WoodTheme}, {@link ForestTheme} or {@link BeachTheme}) is one strategy, and {@link ThemeManager} decides which one is in
  * use. Adding a theme means adding a class - the board view does not change.
  * <p>
  * Every method draws inside the bounds it is given, in board coordinates.
@@ -27,10 +27,10 @@ import java.awt.geom.RoundRectangle2D;
  */
 public interface Theme {
 
-    /** @return a short id that is saved in the settings file, for example "classic" */
+    /** @return a short id that is saved in the settings file, for example "forest" */
     String id();
 
-    /** @return the name the player sees, for example "Classic" */
+    /** @return the name the player sees, for example "Forest" */
     String displayName();
 
     /** Fills the whole board panel before anything else is drawn. */

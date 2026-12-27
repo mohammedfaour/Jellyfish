@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Tests of the "Choose a theme" screen, the first step of a new game (FR-UI-09). */
 class ThemeViewTest {
 
-    private final List<Theme> themes = List.of(new WoodTheme(), new ClassicTheme());
+    private final List<Theme> themes = List.of(new WoodTheme(), new ForestTheme(), new BeachTheme());
 
     @Test
     void thereIsOneCardForEveryThemeInOrder() {
@@ -22,7 +22,7 @@ class ThemeViewTest {
 
         view.showThemes(themes);
 
-        assertEquals(List.of(WoodTheme.ID, ClassicTheme.ID), view.getThemeIds());
+        assertEquals(List.of(WoodTheme.ID, ForestTheme.ID, BeachTheme.ID), view.getThemeIds());
     }
 
     @Test
@@ -40,7 +40,7 @@ class ThemeViewTest {
         view.showThemes(themes);
         assertFalse(view.isNextEnabled());
 
-        view.choose(ClassicTheme.ID);
+        view.choose(ForestTheme.ID);
 
         assertTrue(view.isNextEnabled());
     }
@@ -55,14 +55,14 @@ class ThemeViewTest {
 
         assertNull(view.getChosenId());
         assertFalse(view.isNextEnabled());
-        assertEquals(2, view.getThemeIds().size());
+        assertEquals(3, view.getThemeIds().size());
     }
 
     @Test
     void choosingAnotherCardLeavesOnlyThatCardChosen() {
         ThemeView view = new ThemeView();
         view.showThemes(themes);
-        view.choose(ClassicTheme.ID);
+        view.choose(ForestTheme.ID);
 
         view.choose(WoodTheme.ID);
 
