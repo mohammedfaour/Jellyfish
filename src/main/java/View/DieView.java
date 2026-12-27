@@ -13,6 +13,12 @@ public class DieView extends JComponent {
 
     private final boolean multiplier;
     private int value;
+    /** The face drawn now: the value, or a random face while the die rolls (bonus). */
+    private int shownFace;
+    private int framesLeft;
+    private int maxFace = 6;
+    private final java.util.Random faces = new java.util.Random();
+    private final javax.swing.Timer rollTimer = new javax.swing.Timer(50, e -> nextFace());
 
     /** @param multiplier true for the Boost or UltraBoost die (shows a number, not dots) */
     public DieView(boolean multiplier) {
@@ -25,9 +31,41 @@ public class DieView extends JComponent {
 
     /** @param value the value to show, or 0 to show that nothing was rolled yet */
     public void setValue(int value) {
+        rollTimer.stop();
         this.value = value;
+        this.shownFace = value;
         setToolTipText(value <= 0 ? "Not rolled yet" : "The die shows " + value);
         repaint();
+    }
+
+    /**
+     * Shows the die rolling for a moment (random faces) and then stopping on the value
+     * (bonus). {@link #getValue()} gives the value at once.
+     *
+     * @param value   the rolled value
+     * @param maxFace the highest face of this die (3 for the Boost die, otherwise 6)
+     */
+    public void roll(int value, int maxFace) {
+        setValue(value);
+        this.maxFace = Math.max(1, maxFace);
+        framesLeft = 7;
+        shownFace = 1 + faces.nextInt(this.maxFace);
+        rollTimer.start();
+    }
+
+    private void nextFace() {
+        if (--framesLeft <= 0) {
+            rollTimer.stop();
+            shownFace = value;
+        } else {
+            shownFace = 1 + faces.nextInt(maxFace);
+        }
+        repaint();
+    }
+
+    /** @return true while the die is still rolling (for tests) */
+    boolean isRolling() {
+        return rollTimer.isRunning();
     }
 
     /** @return the value shown, or 0 before the first roll */
@@ -44,7 +82,7 @@ public class DieView extends JComponent {
     @Override
     protected void paintComponent(Graphics graphics) {
         Graphics2D g = (Graphics2D) graphics.create();
-        ThemeManager.get().current().paintDie(g, new Rectangle(0, 0, getWidth(), getHeight()), value, multiplier);
+        ThemeManager.get().current().paintDie(g, new Rectangle(0, 0, getWidth(), getHeight()), shownFace, multiplier);
         g.dispose();
     }
 }

@@ -74,6 +74,13 @@ public class BoardView extends JPanel implements GameListener {
     /** Where each piece was drawn last time, so a click can be matched to a piece. */
     private final transient Map<Piece, Rectangle> pieceBounds = new HashMap<>();
 
+    /** The piece that is walking to its new square now (bonus), or null. */
+    private transient Piece animatedPiece;
+    /** Where the walking piece is drawn now (its progress). */
+    private int animatedProgress;
+    private final transient java.util.ArrayDeque<Integer> animationFrames = new java.util.ArrayDeque<>();
+    private final javax.swing.Timer animationTimer = new javax.swing.Timer(MoveAnimation.FRAME_MS, e -> nextFrame());
+
     public BoardView() {
         this(ThemeManager.get());
     }
@@ -120,6 +127,7 @@ public class BoardView extends JPanel implements GameListener {
 
     /** Shows a new game: its board and all its pieces, nothing highlighted. */
     public void showGame(Game game) {
+        stopAnimation();
         List<Piece> all = new ArrayList<>();
         for (Player player : game.getPlayers()) {
             all.addAll(player.getPieces());
@@ -184,10 +192,44 @@ public class BoardView extends JPanel implements GameListener {
         setHighlighted(game.getLegalMoves());
     }
 
-    /** Observer: the pieces know their new places, so drawing again is enough. */
+    /**
+     * Observer: the pieces know their new places. The piece that moved walks there square
+     * by square (bonus); everything else is drawn in its new place at once.
+     */
     @Override
     public void pieceMoved(Game game, Player mover, MoveResult result) {
+        stopAnimation();
+        List<Integer> frames = MoveAnimation.frames(result.fromProgress(), result.toProgress(),
+                MoveAnimation.MAX_FRAMES);
+        if (frames.size() > 1 && board != null) {
+            animatedPiece = result.piece();
+            animationFrames.addAll(frames);
+            animatedProgress = animationFrames.poll();
+            animationTimer.start();
+        }
         setHighlighted(List.of());
+    }
+
+    /** Shows the next square of the walking piece; at the last one the animation ends. */
+    private void nextFrame() {
+        Integer next = animationFrames.poll();
+        if (next == null) {
+            stopAnimation();
+        } else {
+            animatedProgress = next;
+        }
+        repaint();
+    }
+
+    private void stopAnimation() {
+        animationTimer.stop();
+        animationFrames.clear();
+        animatedPiece = null;
+    }
+
+    /** @return true while a piece is walking to its new square (for tests) */
+    boolean isAnimating() {
+        return animatedPiece != null;
     }
 
     /** Observer: a question moved a piece forward or back - draw it in its new place. */
@@ -353,12 +395,25 @@ public class BoardView extends JPanel implements GameListener {
 
     /** @return the grid cell where the piece is drawn */
     private Point cellOf(Piece piece) {
+        if (piece == animatedPiece && !piece.isInCastle()
+                && animatedProgress <= board.getFinishProgress(piece.getColor())) {
+            return cellAtProgress(piece, animatedProgress);
+        }
         if (piece.isInCastle()) {
             Point corner = layout.castleCorner(piece.getColor());
             int[] place = CASTLE_PLACES[piece.getNumber()];
             return new Point(corner.x + place[0], corner.y + place[1]);
         }
         Square square = piece.getSquare(board);
+        if (square instanceof HomeSquare home) {
+            return layout.homeCell(home.getColor(), home.getIndex());
+        }
+        return layout.routeCell(square.getIndex());
+    }
+
+    /** @return the grid cell of the square at this progress of the piece's colour */
+    private Point cellAtProgress(Piece piece, int progress) {
+        Square square = board.getSquareAtProgress(piece.getColor(), progress);
         if (square instanceof HomeSquare home) {
             return layout.homeCell(home.getColor(), home.getIndex());
         }

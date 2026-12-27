@@ -170,11 +170,12 @@ public class GameView extends ThemedPanel implements GameListener {
     public void diceRolled(Game game, RollResult roll) {
         showDiceCaption(game, specialRollNext);
         specialRollNext = false;
-        diceLabel.setValue(roll.value());
+        diceLabel.roll(roll.value(), 6); // the dice roll for a moment (bonus)
         String name = roll.player().getName();
         String rolled = String.valueOf(roll.value());
         if (roll.hasMultiplier()) {
-            multiplierLabel.setValue(roll.multiplierValue());
+            int maxFace = game.getDice().getMultiplierDie().map(Model.Dice::getMaxValue).orElse(6);
+            multiplierLabel.roll(roll.multiplierValue(), Math.max(maxFace, roll.multiplierValue()));
             rolled += " and " + roll.multiplierValue();
         }
         switch (roll.outcome()) {
