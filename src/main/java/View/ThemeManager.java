@@ -56,7 +56,7 @@ public final class ThemeManager {
     /** @return the manager of the running game, with all built-in themes */
     public static synchronized ThemeManager get() {
         if (instance == null) {
-            instance = new ThemeManager(List.of(new WoodTheme(), new ClassicTheme()), defaultFile());
+            instance = new ThemeManager(List.of(new WoodTheme(), new ForestTheme(), new BeachTheme()), defaultFile());
         }
         return instance;
     }

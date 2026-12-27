@@ -1,6 +1,7 @@
 package Controller;
 
-import View.ClassicTheme;
+import View.BeachTheme;
+import View.ForestTheme;
 import View.ThemeManager;
 import View.ThemeView;
 import View.WoodTheme;
@@ -23,7 +24,7 @@ class ThemeControllerTest {
     private int wentToSetup;
 
     private ThemeManager themes() {
-        return new ThemeManager(List.of(new WoodTheme(), new ClassicTheme()),
+        return new ThemeManager(List.of(new WoodTheme(), new ForestTheme(), new BeachTheme()),
                 folder.resolve(ThemeManager.FILE_NAME));
     }
 
@@ -37,7 +38,7 @@ class ThemeControllerTest {
 
         controller(view, themes()).open();
 
-        assertEquals(List.of(WoodTheme.ID, ClassicTheme.ID), view.getThemeIds());
+        assertEquals(List.of(WoodTheme.ID, ForestTheme.ID, BeachTheme.ID), view.getThemeIds());
         assertNull(view.getChosenId());
     }
 
@@ -47,11 +48,11 @@ class ThemeControllerTest {
         ThemeManager themes = themes();
         ThemeController controller = controller(view, themes);
         controller.open();
-        view.choose(ClassicTheme.ID);
+        view.choose(ForestTheme.ID);
 
         controller.useChosenTheme();
 
-        assertEquals(ClassicTheme.ID, themes.current().id());
+        assertEquals(ForestTheme.ID, themes.current().id());
         assertEquals(1, wentToSetup);
         assertEquals(0, wentBack);
     }
@@ -74,10 +75,10 @@ class ThemeControllerTest {
         ThemeView view = new ThemeView();
         ThemeController controller = controller(view, themes());
         controller.open();
-        view.choose(ClassicTheme.ID);
+        view.choose(ForestTheme.ID);
         controller.useChosenTheme();
 
-        assertEquals(ClassicTheme.ID, themes().current().id());
+        assertEquals(ForestTheme.ID, themes().current().id());
     }
 
     @Test
@@ -86,7 +87,7 @@ class ThemeControllerTest {
         ThemeManager themes = themes();
         controller(view, themes).open();
 
-        view.choose(ClassicTheme.ID);
+        view.choose(ForestTheme.ID);
 
         assertEquals(WoodTheme.ID, themes.current().id());
         assertEquals(0, wentToSetup);
