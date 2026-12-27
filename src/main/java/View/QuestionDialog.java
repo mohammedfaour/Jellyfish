@@ -31,7 +31,8 @@ import java.util.List;
  * It shows who must answer, the question level in its board colour, the question and
  * four options. The player chooses one option and presses Submit - only once. The window
  * then marks the correct option in green (and a wrong choice in red), says whether the
- * answer was correct, and the player closes it with Continue.
+ * answer was correct, shows why the correct answer is right (the question's explanation,
+ * bonus), and the player closes it with Continue.
  * <p>
  * The window only asks and shows; what the answer does to the piece is decided by the
  * Model. It is modal: {@link #ask} returns only after the player pressed Continue.
@@ -58,15 +59,19 @@ public final class QuestionDialog extends JDialog {
     private final JButton actionButton = new ThemedButton("Submit", true, 16);
     private final JLabel resultLabel = new ThemedLabel(" ", ThemedLabel.Role.STATUS, 15, true,
             javax.swing.SwingConstants.LEFT);
+    /** Why the correct answer is right; hidden until the answer is submitted. */
+    private final JTextArea explanationArea = new JTextArea();
+    private final String explanation;
     private final transient Theme theme = ThemeManager.get().current();
     private int chosenIndex = -1;
     private boolean submitted;
 
     private QuestionDialog(Window owner, String playerName, QuestionLevel level, String question,
-                           List<String> options, int correctIndex) {
+                           List<String> options, int correctIndex, String explanation) {
         super(owner, "Question", ModalityType.APPLICATION_MODAL);
         this.options = new ArrayList<>(options);
         this.correctIndex = correctIndex;
+        this.explanation = explanation == null ? "" : explanation.trim();
         // The player must answer: closing the window does nothing until the answer is shown.
         setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
 
@@ -107,6 +112,18 @@ public final class QuestionDialog extends JDialog {
      */
     public static int ask(Component parent, String playerName, QuestionLevel level, String question,
                           List<String> options, int correctIndex) {
+        return ask(parent, playerName, level, question, options, correctIndex, "");
+    }
+
+    /**
+     * Like {@link #ask(Component, String, QuestionLevel, String, List, int)}, and after the
+     * answer the window also shows why the correct answer is right.
+     *
+     * @param explanation the explanation of the question; empty or null shows none
+     * @return the index (0-3) of the option the player submitted
+     */
+    public static int ask(Component parent, String playerName, QuestionLevel level, String question,
+                          List<String> options, int correctIndex, String explanation) {
         if (options.size() != 4 || options.stream().distinct().count() != 4) {
             throw new IllegalArgumentException("a question needs four different options");
         }
@@ -118,7 +135,7 @@ public final class QuestionDialog extends JDialog {
             owner = window;
         }
         QuestionDialog dialog = new QuestionDialog(owner, playerName, level, question, options,
-                correctIndex);
+                correctIndex, explanation);
         dialog.setVisible(true); // blocks until the dialog is closed
         return dialog.chosenIndex;
     }
@@ -183,6 +200,23 @@ public final class QuestionDialog extends JDialog {
             body.add(button);
             body.add(Box.createVerticalStrut(4));
         }
+
+        explanationArea.setFont(theme.bodyFont(Font.PLAIN, 15));
+        explanationArea.setForeground(theme.panelText());
+        explanationArea.setBackground(theme.fieldBackground());
+        explanationArea.setOpaque(true);
+        explanationArea.setLineWrap(true);
+        explanationArea.setWrapStyleWord(true);
+        explanationArea.setEditable(false);
+        explanationArea.setFocusable(false);
+        explanationArea.setColumns(36);
+        explanationArea.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 4, 0, 0, theme.accent()),
+                BorderFactory.createEmptyBorder(6, 10, 6, 8)));
+        explanationArea.setAlignmentX(Component.LEFT_ALIGNMENT);
+        explanationArea.setVisible(false); // shown after Submit
+        body.add(Box.createVerticalStrut(8));
+        body.add(explanationArea);
         return body;
     }
 
@@ -237,6 +271,15 @@ public final class QuestionDialog extends JDialog {
                     + (char) ('A' + correctIndex) + ".</html>");
         }
         actionButton.setText("Continue");
+        if (!explanation.isEmpty()) {
+            explanationArea.setText("Why: " + explanation);
+            explanationArea.setSize(explanationArea.getPreferredSize().width, Short.MAX_VALUE);
+            explanationArea.setVisible(true);
+            int width = getWidth();
+            pack();
+            setSize(Math.max(width, getWidth()), getHeight());
+            setLocationRelativeTo(getOwner());
+        }
         setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
     }
 }

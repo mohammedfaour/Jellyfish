@@ -194,7 +194,8 @@ public class GameController implements GameListener {
         AskedQuestion asked = game.getAskedQuestion();
         Question question = asked.question();
         int choice = QuestionDialog.ask(view, asked.player().getName(), asked.level(),
-                question.getText(), question.getOptions(), question.getCorrectIndex());
+                question.getText(), question.getOptions(), question.getCorrectIndex(),
+                question.getExplanation());
         game.answerQuestion(choice);
     }
 

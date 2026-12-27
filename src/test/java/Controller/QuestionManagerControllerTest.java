@@ -60,7 +60,7 @@ class QuestionManagerControllerTest {
         String[] row = QuestionManagerController.toRows(List.of(new StoredQuestion(7, question))).get(0);
 
         assertArrayEquals(new String[] {"7", "Hard", "How severe is it?", "Critical",
-            "Low", "Medium", "High", "Critical", "4"}, row);
+            "Low", "Medium", "High", "Critical", "4", ""}, row);
     }
 
     @Test
@@ -80,5 +80,19 @@ class QuestionManagerControllerTest {
         QuestionFormDialog.Values values = QuestionManagerController.toValues(question);
 
         assertEquals(question, QuestionManagerController.toQuestion(values));
+    }
+
+    @Test
+    void theExplanationGoesFromTheFormToTheQuestionAndBack() {
+        QuestionFormDialog.Values typed = new QuestionFormDialog.Values("Who orders the backlog?",
+                ANSWERS, 1, QuestionLevel.EASY, "The Product Owner orders it by value.");
+
+        Question question = QuestionManagerController.toQuestion(typed);
+
+        assertEquals("The Product Owner orders it by value.", question.getExplanation());
+        assertEquals("The Product Owner orders it by value.",
+                QuestionManagerController.toValues(question).explanation());
+        assertEquals("", new QuestionFormDialog.Values("Q?", ANSWERS, 0, QuestionLevel.EASY).explanation(),
+                "a form without an explanation gives an empty one");
     }
 }

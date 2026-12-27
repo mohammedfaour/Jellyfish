@@ -43,7 +43,7 @@ public final class QuestionRepository {
     static final String SCHEMA_RESOURCE = "/db/schema.sql";
 
     private static final String COLUMNS =
-            "id, text, answer1, answer2, answer3, answer4, correct, level";
+            "id, text, answer1, answer2, answer3, answer4, correct, level, explanation";
 
     private final Path file;
 
@@ -92,7 +92,12 @@ public final class QuestionRepository {
     /**
      * Creates the table if it does not exist yet. If the table is empty, it is filled with
      * the questions of the bundled questions file, so the first run of the game already has
-     * all the questions. A table that already has questions is never changed (DATA-06).
+     * all the questions. The questions of a table that already has questions are never
+     * changed (DATA-06).
+     * <p>
+     * A database made by an older version of the game has no explanation column: the column
+     * is added, and a question that has no explanation yet gets the explanation of the
+     * bundled question with the same text, if there is one. Nothing else changes.
      *
      * @return how many questions were imported (0 if the table already had questions)
      * @throws QuestionStorageException if the file cannot be created or read
@@ -104,14 +109,62 @@ public final class QuestionRepository {
                     sql.execute(statement);
                 }
             }
+            addExplanationColumnIfMissing(connection);
         } catch (SQLException e) {
             throw new QuestionStorageException("Cannot create the questions database "
                     + file + ": " + e.getMessage(), e);
         }
         if (count() > 0) {
+            addMissingExplanations(bundledQuestions());
             return 0;
         }
         return importAll(bundledQuestions());
+    }
+
+    /** Adds the explanation column to a table made before explanations existed. */
+    private static void addExplanationColumnIfMissing(Connection connection) throws SQLException {
+        try (Statement sql = connection.createStatement();
+             ResultSet columns = sql.executeQuery("PRAGMA table_info(questions)")) {
+            while (columns.next()) {
+                if ("explanation".equalsIgnoreCase(columns.getString("name"))) {
+                    return;
+                }
+            }
+        }
+        try (Statement sql = connection.createStatement()) {
+            sql.execute("ALTER TABLE questions ADD COLUMN explanation TEXT");
+        }
+    }
+
+    /**
+     * Gives every saved question that has no explanation the explanation of the question
+     * with the same text (in any letter case) in the given list. Questions that already
+     * have an explanation, and questions added by the administrator, are not changed.
+     *
+     * @param source the questions to take the explanations from
+     * @return how many questions got an explanation
+     * @throws QuestionStorageException if the database cannot be changed
+     */
+    public int addMissingExplanations(List<Question> source) throws QuestionStorageException {
+        if (source == null) {
+            throw new IllegalArgumentException("source must not be null");
+        }
+        String sql = "UPDATE questions SET explanation = ? WHERE text = ? "
+                + "AND (explanation IS NULL OR trim(explanation) = '')";
+        int changed = 0;
+        try (Connection connection = open();
+             PreparedStatement update = connection.prepareStatement(sql)) {
+            for (Question question : source) {
+                if (question.hasExplanation()) {
+                    update.setString(1, question.getExplanation());
+                    update.setString(2, question.getText()); // the column compares without case
+                    changed += update.executeUpdate();
+                }
+            }
+            return changed;
+        } catch (SQLException e) {
+            throw storageError("Cannot add the explanations", e);
+        }
     }
 
     /**
@@ -202,8 +255,8 @@ public final class QuestionRepository {
     // ------------------------------------------------------------------ changing
 
     private static final String INSERT = "INSERT INTO questions "
-            + "(text, answer1, answer2, answer3, answer4, correct, level) "
-            + "VALUES (?, ?, ?, ?, ?, ?, ?)";
+            + "(text, answer1, answer2, answer3, answer4, correct, level, explanation) "
+            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
 
     /**
      * Saves a new question (FR-A-07).
@@ -246,11 +299,11 @@ public final class QuestionRepository {
             throw new IllegalArgumentException("question must not be null");
         }
         String sql = "UPDATE questions SET text = ?, answer1 = ?, answer2 = ?, answer3 = ?, "
-                + "answer4 = ?, correct = ?, level = ? WHERE id = ?";
+                + "answer4 = ?, correct = ?, level = ?, explanation = ? WHERE id = ?";
         try (Connection connection = open();
              PreparedStatement update = connection.prepareStatement(sql)) {
             bind(update, question);
-            update.setInt(8, id);
+            update.setInt(9, id);
             if (update.executeUpdate() == 0) {
                 throw new QuestionStorageException("There is no question number " + id);
             }
@@ -283,7 +336,7 @@ public final class QuestionRepository {
         return DriverManager.getConnection("jdbc:sqlite:" + file.toAbsolutePath());
     }
 
-    /** Fills the 7 parameters of an INSERT or UPDATE, in the order of {@link #INSERT}. */
+    /** Fills the 8 parameters of an INSERT or UPDATE, in the order of {@link #INSERT}. */
     private static void bind(PreparedStatement statement, Question question) throws SQLException {
         statement.setString(1, question.getText());
         List<String> options = question.getOptions();
@@ -292,6 +345,7 @@ public final class QuestionRepository {
         }
         statement.setInt(6, question.getCorrectIndex() + 1); // the table counts answers 1-4
         statement.setString(7, question.getLevel().name());
+        statement.setString(8, question.hasExplanation() ? question.getExplanation() : null);
     }
 
     private List<StoredQuestion> query(String sql, String parameter) throws QuestionStorageException {
@@ -320,7 +374,8 @@ public final class QuestionRepository {
             List<String> options = List.of(row.getString("answer1"), row.getString("answer2"),
                     row.getString("answer3"), row.getString("answer4"));
             Question question = new Question(row.getString("text"), options,
-                    row.getInt("correct") - 1, QuestionLevel.valueOf(row.getString("level")));
+                    row.getInt("correct") - 1, QuestionLevel.valueOf(row.getString("level")),
+                    row.getString("explanation"));
             return new StoredQuestion(id, question);
         } catch (IllegalArgumentException | NullPointerException e) {
             throw new QuestionStorageException("Question number " + id

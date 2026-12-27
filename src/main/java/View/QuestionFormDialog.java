@@ -32,7 +32,7 @@ import java.util.function.Function;
 
 /**
  * The window for adding or editing a question (FR-A-07, FR-A-08): the question text, the
- * four answers, which answer is correct and the level.
+ * four answers, which answer is correct, the level and an optional explanation (bonus).
  * <p>
  * Save does not close the window by itself: it hands the typed values to the controller,
  * which checks them (FR-A-10). If the controller returns an error message, the message is
@@ -53,14 +53,22 @@ public final class QuestionFormDialog extends JDialog {
      * @param answers      the four answers, in order A-D
      * @param correctIndex which answer is correct, 0-3, or -1 if none was chosen
      * @param level        the level
+     * @param explanation  why the correct answer is right; may be empty
      */
-    public record Values(String text, List<String> answers, int correctIndex, QuestionLevel level) {
+    public record Values(String text, List<String> answers, int correctIndex, QuestionLevel level,
+                         String explanation) {
+
+        /** Values without an explanation. */
+        public Values(String text, List<String> answers, int correctIndex, QuestionLevel level) {
+            this(text, answers, correctIndex, level, "");
+        }
     }
 
     private final JTextArea questionArea = new JTextArea(3, 46);
     private final JTextField[] answerFields = new JTextField[4];
     private final JRadioButton[] correctButtons = new JRadioButton[4];
     private final JComboBox<QuestionLevel> levelBox = new JComboBox<>(QuestionLevel.values());
+    private final JTextArea explanationArea = new JTextArea(3, 46);
     private final JLabel errorLabel = new JLabel(" ");
     private final Function<Values, String> onSave;
     private boolean saved;
@@ -113,10 +121,16 @@ public final class QuestionFormDialog extends JDialog {
         levelLine.add(levelBox);
         addRow(form, c, 5, "Level:", levelLine);
 
+        explanationArea.setFont(TEXT);
+        explanationArea.setLineWrap(true);
+        explanationArea.setWrapStyleWord(true);
+        explanationArea.setToolTipText("Optional: shown to the player after the answer");
+        addRow(form, c, 6, "Explanation:", new JScrollPane(explanationArea));
+
         errorLabel.setFont(BOLD);
         errorLabel.setForeground(new Color(190, 30, 30));
         c.gridx = 0;
-        c.gridy = 6;
+        c.gridy = 7;
         c.gridwidth = 2;
         form.add(errorLabel, c);
 
@@ -146,6 +160,7 @@ public final class QuestionFormDialog extends JDialog {
                 correctButtons[initial.correctIndex()].setSelected(true);
             }
             levelBox.setSelectedItem(initial.level());
+            explanationArea.setText(initial.explanation() == null ? "" : initial.explanation());
         }
 
         pack();
@@ -183,7 +198,7 @@ public final class QuestionFormDialog extends JDialog {
             }
         }
         Values values = new Values(questionArea.getText(), answers, correct,
-                (QuestionLevel) levelBox.getSelectedItem());
+                (QuestionLevel) levelBox.getSelectedItem(), explanationArea.getText());
         String error = onSave.apply(values);
         if (error == null) {
             saved = true;

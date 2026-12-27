@@ -13,7 +13,8 @@ import java.util.Set;
  * asked (FR-Q-04). A question does not change after it is created.
  * <p>
  * The question window shows {@link #getText()} and {@link #getOptions()}; the game checks the
- * player's choice with {@link #isCorrect(int)}.
+ * player's choice with {@link #isCorrect(int)}. After the answer, the window shows the
+ * question's {@link #getExplanation() explanation}: why the correct answer is right (bonus).
  */
 public final class Question {
 
@@ -24,6 +25,16 @@ public final class Question {
     private final List<String> options;
     private final int correctIndex;
     private final QuestionLevel level;
+    private final String explanation;
+
+    /**
+     * A question without an explanation.
+     *
+     * @see #Question(String, List, int, QuestionLevel, String)
+     */
+    public Question(String text, List<String> options, int correctIndex, QuestionLevel level) {
+        this(text, options, correctIndex, level, "");
+    }
 
     /**
      * @param text         the question; must not be blank
@@ -31,9 +42,12 @@ public final class Question {
      *                     case and spaces at the ends)
      * @param correctIndex index of the correct option, 0 to 3
      * @param level        the question's level
+     * @param explanation  why the correct answer is right, shown after the answer; may be
+     *                     empty or null (no explanation)
      * @throws IllegalArgumentException if any of the rules above is broken
      */
-    public Question(String text, List<String> options, int correctIndex, QuestionLevel level) {
+    public Question(String text, List<String> options, int correctIndex, QuestionLevel level,
+                    String explanation) {
         if (text == null || text.isBlank()) {
             throw new IllegalArgumentException("question text must not be blank");
         }
@@ -65,6 +79,7 @@ public final class Question {
         this.options = List.copyOf(trimmed);
         this.correctIndex = correctIndex;
         this.level = level;
+        this.explanation = explanation == null ? "" : explanation.trim();
     }
 
     /** @return the question text */
@@ -92,6 +107,16 @@ public final class Question {
         return level;
     }
 
+    /** @return why the correct answer is right, or an empty text if there is no explanation */
+    public String getExplanation() {
+        return explanation;
+    }
+
+    /** @return true if the question has an explanation to show after the answer */
+    public boolean hasExplanation() {
+        return !explanation.isEmpty();
+    }
+
     /**
      * @param chosenIndex index of the option the player chose, 0 to 3
      * @return true if it is the correct option
@@ -104,7 +129,10 @@ public final class Question {
         return chosenIndex == correctIndex;
     }
 
-    /** Two questions are equal when their text, options, correct option and level are equal. */
+    /**
+     * Two questions are equal when their text, options, correct option and level are equal.
+     * The explanation is not compared: it helps the player but does not change the question.
+     */
     @Override
     public boolean equals(Object other) {
         if (this == other) {
