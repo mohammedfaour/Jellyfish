@@ -150,18 +150,18 @@ public class QuestionManagerController {
             throw new IllegalArgumentException("choose which answer is correct");
         }
         return new Question(values.text(), values.answers(), values.correctIndex(),
-                values.level());
+                values.level(), values.explanation());
     }
 
     /** A saved question as the starting values of the edit form. */
     static QuestionFormDialog.Values toValues(Question question) {
         return new QuestionFormDialog.Values(question.getText(), question.getOptions(),
-                question.getCorrectIndex(), question.getLevel());
+                question.getCorrectIndex(), question.getLevel(), question.getExplanation());
     }
 
     /**
-     * The rows of the table: id, level, question, correct answer, the four answers and the
-     * number (1-4) of the correct answer.
+     * The rows of the table: id, level, question, correct answer, the four answers, the
+     * number (1-4) of the correct answer and the explanation ("" if there is none).
      */
     static List<String[]> toRows(List<StoredQuestion> questions) {
         List<String[]> rows = new ArrayList<>();
@@ -174,7 +174,8 @@ public class QuestionManagerController {
                 question.getText(),
                 question.getCorrectAnswer(),
                 answers.get(0), answers.get(1), answers.get(2), answers.get(3),
-                String.valueOf(question.getCorrectIndex() + 1)});
+                String.valueOf(question.getCorrectIndex() + 1),
+                question.getExplanation()});
         }
         return rows;
     }

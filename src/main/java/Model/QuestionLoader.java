@@ -31,8 +31,9 @@ import java.util.zip.ZipInputStream;
  * The file is read with the standard Java library only (an {@code .xlsx} file is a ZIP of XML
  * files), so the game needs no extra library. The first sheet must have a header row with the
  * columns {@code Question}, {@code Answer 1} to {@code Answer 4}, {@code Correct answer (1-4)}
- * and {@code Level} ({@code easy}, {@code medium} or {@code hard}); other columns (ID, Topic,
- * Source, Explanation) are ignored, and the columns may be in any order. Empty rows are skipped.
+ * and {@code Level} ({@code easy}, {@code medium} or {@code hard}). A column whose header starts
+ * with {@code Explanation} is read too, but it is optional. Other columns (ID, Topic, Source) are
+ * ignored, and the columns may be in any order. Empty rows are skipped.
  */
 public final class QuestionLoader {
 
@@ -43,6 +44,7 @@ public final class QuestionLoader {
     static final String ANSWER_COLUMN = "answer ";
     static final String CORRECT_COLUMN = "correct answer";
     static final String LEVEL_COLUMN = "level";
+    static final String EXPLANATION_COLUMN = "explanation";
 
     private static final String MAIN_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
     private static final String REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -125,6 +127,8 @@ public final class QuestionLoader {
                 columns.put(CORRECT_COLUMN, cell.getKey());
             } else if (name.equals(LEVEL_COLUMN)) {
                 columns.put(LEVEL_COLUMN, cell.getKey());
+            } else if (name.startsWith(EXPLANATION_COLUMN)) {
+                columns.put(EXPLANATION_COLUMN, cell.getKey()); // optional
             }
         }
         List<String> needed = new ArrayList<>(List.of(QUESTION_COLUMN, CORRECT_COLUMN, LEVEL_COLUMN));
@@ -147,7 +151,9 @@ public final class QuestionLoader {
         }
         int correct = correctAnswer(cells.getOrDefault(columns.get(CORRECT_COLUMN), ""));
         QuestionLevel level = level(cells.getOrDefault(columns.get(LEVEL_COLUMN), ""));
-        return new Question(text, options, correct - 1, level);
+        Integer explanationColumn = columns.get(EXPLANATION_COLUMN);
+        String explanation = explanationColumn == null ? "" : cells.getOrDefault(explanationColumn, "");
+        return new Question(text, options, correct - 1, level, explanation);
     }
 
     /** @return the correct answer as 1-4; Excel stores whole numbers as e.g. "2" or "2.0" */

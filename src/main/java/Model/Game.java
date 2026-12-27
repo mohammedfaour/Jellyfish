@@ -3,6 +3,7 @@ package Model;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.OptionalInt;
 import java.util.Random;
 
 /**
@@ -336,6 +337,20 @@ public class Game {
      */
     public List<Piece> getSurpriseTargets() {
         return surpriseTargets;
+    }
+
+    /**
+     * Where a piece of the current player would end with the last roll (used by the
+     * computer player to compare moves).
+     *
+     * @param piece a piece of the current player
+     * @return its progress after the move, or empty if it cannot move or no move is awaited
+     */
+    public OptionalInt targetProgress(Piece piece) {
+        if (phase != Phase.WAITING_FOR_MOVE || piece == null || lastDiceRoll == null) {
+            return OptionalInt.empty();
+        }
+        return moveService.targetProgress(piece, lastDiceRoll);
     }
 
     /** @return true if Surprise event 6 was drawn and the next roll is the special roll */

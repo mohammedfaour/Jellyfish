@@ -9,7 +9,8 @@ CREATE TABLE IF NOT EXISTS questions (
     correct  INTEGER NOT NULL CHECK (correct BETWEEN 1 AND 4),
     level    TEXT    NOT NULL CHECK (level IN ('EASY', 'MEDIUM', 'HARD')),
     topic    TEXT,
-    source   TEXT
+    source   TEXT,
+    explanation TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_questions_level ON questions(level);

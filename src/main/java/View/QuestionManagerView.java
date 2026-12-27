@@ -58,6 +58,8 @@ public class QuestionManagerView extends ThemedPanel {
     private final JLabel questionLabel = new ThemedLabel(" ", ThemedLabel.Role.STRONG, 15, true,
             SwingConstants.LEFT);
     private final JLabel[] answerLabels = new JLabel[4];
+    private final JLabel explanationLabel = new ThemedLabel(" ", ThemedLabel.Role.BODY, 14, true,
+            SwingConstants.LEFT);
     private final JLabel messageLabel = new ThemedLabel(" ", ThemedLabel.Role.STATUS, 15, true,
             SwingConstants.LEFT);
     private final JButton addButton = new ThemedButton("Add Question", true, 16);
@@ -68,6 +70,7 @@ public class QuestionManagerView extends ThemedPanel {
     /** The four answers and the correct one (1-4) of every row, in the order of the model. */
     private final List<String[]> answersOfRows = new ArrayList<>();
     private final List<Integer> correctOfRows = new ArrayList<>();
+    private final List<String> explanationOfRows = new ArrayList<>();
 
     public QuestionManagerView() {
         super(new BorderLayout(0, 12), Kind.SCREEN);
@@ -119,6 +122,7 @@ public class QuestionManagerView extends ThemedPanel {
             answerLabels[i] = new ThemedLabel(" ", ThemedLabel.Role.STATUS, 15, true, SwingConstants.LEFT);
             answers.add(answerLabels[i]);
         }
+        answers.add(explanationLabel);
 
         JScrollPane scroll = new JScrollPane(table);
         ThemedTable.style(table, scroll);
@@ -147,7 +151,7 @@ public class QuestionManagerView extends ThemedPanel {
 
     /**
      * Shows the questions. Each row is {id, level, question, correct answer, answer 1..4,
-     * number of the correct answer (1-4)}; the table shows the first four values.
+     * number of the correct answer (1-4), explanation}; the table shows the first four values.
      *
      * @param rows the questions, already in the order to show
      */
@@ -155,10 +159,12 @@ public class QuestionManagerView extends ThemedPanel {
         tableModel.setRowCount(0);
         answersOfRows.clear();
         correctOfRows.clear();
+        explanationOfRows.clear();
         for (String[] row : rows) {
             tableModel.addRow(new Object[] {row[0], row[1], row[2], row[3]});
             answersOfRows.add(new String[] {row[4], row[5], row[6], row[7]});
             correctOfRows.add(Integer.parseInt(row[8]));
+            explanationOfRows.add(row.length > 9 ? row[9] : "");
         }
         showSelectedAnswers();
     }
@@ -254,6 +260,7 @@ public class QuestionManagerView extends ThemedPanel {
             for (int i = 1; i < answerLabels.length; i++) {
                 answerLabels[i].setText(" ");
             }
+            explanationLabel.setText(" ");
         } else {
             int modelRow = table.convertRowIndexToModel(viewRow);
             // The whole question, wrapped: the table cuts long questions off.
@@ -267,6 +274,9 @@ public class QuestionManagerView extends ThemedPanel {
                         + (isCorrect ? "   (correct answer)" : ""));
                 answerLabels[i].setForeground(isCorrect ? SUCCESS : Color.DARK_GRAY);
             }
+            String explanation = explanationOfRows.get(modelRow);
+            explanationLabel.setText(explanation == null || explanation.isBlank() ? "No explanation yet."
+                    : "<html><div style='width:820px'><b>Why:</b> " + escape(explanation) + "</div></html>");
         }
         updateButtons();
     }

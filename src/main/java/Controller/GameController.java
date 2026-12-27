@@ -1,6 +1,7 @@
 package Controller;
 
 import Model.AskedQuestion;
+import Model.ComputerStrategy;
 import Model.DiceFactory;
 import Model.Game;
 import Model.GameConfig;
@@ -8,6 +9,8 @@ import Model.GameHistory;
 import Model.GameListener;
 import Model.HistoryRecorder;
 import Model.Piece;
+import Model.Player;
+import Model.PlayerType;
 import Model.Question;
 import Model.QuestionSource;
 import Model.SurpriseResult;
@@ -20,6 +23,8 @@ import View.ThemedDialogs;
 
 import javax.swing.Timer;
 import java.time.Clock;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.OptionalInt;
 import java.util.Random;
 
@@ -34,7 +39,10 @@ import java.util.Random;
  *   <li>if the piece landed on a Surprise square, event 2 asks for an opponent piece
  *       ({@link Game#chooseSurpriseTarget(Piece)}) and every event is reported in a window
  *       (FR-S-04, FR-S-09);</li>
- *   <li>a timer shows how long the game has been running.</li>
+ *   <li>a timer shows how long the game has been running;</li>
+ *   <li>when the computer plays for the current player (bonus), a short timer makes its
+ *       moves one by one, with the choices of that player's {@link ComputerStrategy}, so
+ *       the people at the screen can follow them.</li>
  * </ul>
  * <b>Observer pattern.</b> The controller does not update the screen after a roll or a
  * move: the views are observers of the game and update themselves
@@ -72,6 +80,13 @@ public class GameController implements GameListener {
     /** The last Surprise event, shown after the action that caused it has returned. */
     private SurpriseResult surpriseToShow;
 
+    /** How long the computer waits before each of its actions, in milliseconds. */
+    static final int COMPUTER_DELAY_MS = 900;
+    /** The strategy of every player that the computer plays (bonus). */
+    private final Map<Player, ComputerStrategy> computers = new HashMap<>();
+    /** Makes the computer's next action after a short pause. */
+    private final Timer computerTimer = new Timer(COMPUTER_DELAY_MS, e -> computerStep());
+
     /**
      * @param view            the game screen
      * @param history         where finished games are saved
@@ -85,13 +100,17 @@ public class GameController implements GameListener {
         this.history = history;
         this.questionSource = questionSource;
         this.gameOverHandler = gameOverHandler;
+        computerTimer.setRepeats(false);
         view.addRollListener(e -> rollDice());
         view.setPieceClickListener(this::movePiece);
         view.addMenuListener(e -> {
+            computerTimer.stop(); // the computer waits while the question is open
             if (ThemedDialogs.confirm(view, "Back to Menu",
                     "Leave this game? The game will not be saved.", "Leave", "Keep playing")) {
                 leaveGame();
                 backToMenu.run();
+            } else {
+                scheduleComputerTurn();
             }
         });
     }
@@ -123,29 +142,90 @@ public class GameController implements GameListener {
         leaveGame();
         game = newGame;
         seconds = 0;
+        Random computerRandom = new Random();
+        for (Player player : game.getPlayers()) {
+            PlayerType type = config.getPlayerType(player.getColor());
+            if (type.isComputer()) {
+                computers.put(player, ComputerStrategy.forType(type, computerRandom));
+            }
+        }
+        view.setComputerPlayers(computers::containsKey);
         view.watch(game);          // the views observe the game
         recorder = new HistoryRecorder(history, Clock.systemDefaultZone(), this::historyNotSaved);
         game.addListener(recorder); // saves the game when it ends, before the results screen
         game.addListener(this);    // the controller observes the end of the game
         game.addListener(soundEffects); // sounds for rolls, moves and the end (FR-UI-11)
         timer.restart();
+        scheduleComputerTurn();     // the first player may be a computer
         return true;
     }
 
     private void rollDice() {
-        if (game != null && game.getPhase() == Game.Phase.WAITING_FOR_ROLL) {
+        if (game != null && game.getPhase() == Game.Phase.WAITING_FOR_ROLL && !isComputerTurn()) {
             game.roll();
+            scheduleComputerTurn();
         }
     }
 
     private void movePiece(Piece piece) {
-        if (game != null && game.getPhase() == Game.Phase.WAITING_FOR_MOVE) {
-            Game current = game;
-            current.move(piece);
-            askQuestionIfWaiting();
-            chooseSurpriseTargetIfWaiting();
-            showSurpriseIfAny(current);
+        if (game != null && game.getPhase() == Game.Phase.WAITING_FOR_MOVE && !isComputerTurn()) {
+            moveAndFollowUp(piece);
+            scheduleComputerTurn();
         }
+    }
+
+    /** Moves the piece, then asks the question or the Surprise choice the move started. */
+    private void moveAndFollowUp(Piece piece) {
+        Game current = game;
+        current.move(piece);
+        askQuestionIfWaiting();
+        chooseSurpriseTargetIfWaiting();
+        showSurpriseIfAny(current);
+    }
+
+    // ------------------------------------------------------------------ computer players
+
+    /** @return true if the computer plays for the player whose turn it is */
+    private boolean isComputerTurn() {
+        return game != null && computers.containsKey(game.getCurrentPlayer());
+    }
+
+    /** Starts the pause before the computer's next action, if it is the computer's turn. */
+    private void scheduleComputerTurn() {
+        if (game != null && !game.isOver() && isComputerTurn()) {
+            computerTimer.restart();
+        }
+    }
+
+    /**
+     * One action of the computer: roll, or choose a piece (and answer the question or make
+     * the Surprise choice that the move starts). The choices come from the player's
+     * strategy; the game checks them with the same rules as for a person.
+     */
+    private void computerStep() {
+        if (game == null || game.isOver() || !isComputerTurn()) {
+            return;
+        }
+        ComputerStrategy strategy = computers.get(game.getCurrentPlayer());
+        switch (game.getPhase()) {
+            case WAITING_FOR_ROLL:
+                game.roll();
+                break;
+            case WAITING_FOR_MOVE:
+                moveAndFollowUp(strategy.choosePiece(game));
+                break;
+            case WAITING_FOR_ANSWER:
+                askQuestionIfWaiting();
+                break;
+            case WAITING_FOR_SURPRISE_TARGET:
+                Game current = game;
+                chooseSurpriseTargetIfWaiting();
+                showSurpriseIfAny(current);
+                break;
+            default:
+                return;
+        }
+        scheduleComputerTurn();
     }
 
     /**
@@ -155,7 +235,9 @@ public class GameController implements GameListener {
      */
     private void chooseSurpriseTargetIfWaiting() {
         if (game != null && game.getPhase() == Game.Phase.WAITING_FOR_SURPRISE_TARGET) {
-            game.chooseSurpriseTarget(SurpriseDialog.chooseTarget(view, game));
+            ComputerStrategy computer = computers.get(game.getCurrentPlayer());
+            game.chooseSurpriseTarget(computer != null ? computer.chooseSurpriseTarget(game)
+                    : SurpriseDialog.chooseTarget(view, game));
         }
     }
 
@@ -163,7 +245,8 @@ public class GameController implements GameListener {
     private void showSurpriseIfAny(Game current) {
         SurpriseResult result = surpriseToShow;
         surpriseToShow = null;
-        if (result != null) {
+        // A computer's event is told in the message line only, so its turn does not stop.
+        if (result != null && !computers.containsKey(result.player())) {
             SurpriseDialog.showEvent(view, current, result);
         }
     }
@@ -193,8 +276,11 @@ public class GameController implements GameListener {
         }
         AskedQuestion asked = game.getAskedQuestion();
         Question question = asked.question();
-        int choice = QuestionDialog.ask(view, asked.player().getName(), asked.level(),
-                question.getText(), question.getOptions(), question.getCorrectIndex());
+        ComputerStrategy computer = computers.get(asked.player());
+        int choice = computer != null ? computer.chooseAnswer(question)
+                : QuestionDialog.ask(view, asked.player().getName(), asked.level(),
+                        question.getText(), question.getOptions(), question.getCorrectIndex(),
+                        question.getExplanation());
         game.answerQuestion(choice);
     }
 
@@ -227,6 +313,8 @@ public class GameController implements GameListener {
      */
     private void leaveGame() {
         timer.stop();
+        computerTimer.stop();
+        computers.clear();
         if (game != null) {
             view.stopWatching(game);
             game.removeListener(recorder);
