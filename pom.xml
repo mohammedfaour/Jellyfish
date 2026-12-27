@@ -123,4 +123,65 @@
             </plugin>
         </plugins>
     </build>
+
+    <!-- Mutation testing (bonus: quality assurance beyond what is required).
+         PIT makes small changes ("mutants") in the Model classes, for example > becomes >=,
+         and runs the tests against every mutant. A mutant that makes a test fail is "killed";
+         one that survives shows a place where the tests check too little.
+         Run it with:  mvn -Pmutation verify
+         Report:       target/pit-reports/index.html
+         It is a profile, so the normal build ("mvn clean package") does not run it. -->
+    <profiles>
+        <profile>
+            <id>mutation</id>
+            <dependencies>
+                <!-- PIT starts the JUnit 5 tests through the JUnit Platform launcher -->
+                <dependency>
+                    <groupId>org.junit.platform</groupId>
+                    <artifactId>junit-platform-launcher</artifactId>
+                    <version>1.10.2</version>
+                    <scope>test</scope>
+                </dependency>
+            </dependencies>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.pitest</groupId>
+                        <artifactId>pitest-maven</artifactId>
+                        <version>1.15.8</version>
+                        <dependencies>
+                            <dependency>
+                                <groupId>org.pitest</groupId>
+                                <artifactId>pitest-junit5-plugin</artifactId>
+                                <version>1.2.1</version>
+                            </dependency>
+                        </dependencies>
+                        <configuration>
+                            <targetClasses>
+                                <param>Model.*</param>
+                            </targetClasses>
+                            <targetTests>
+                                <param>Model.*Test</param>
+                            </targetTests>
+                            <threads>2</threads>
+                            <timestampedReports>false</timestampedReports>
+                            <outputFormats>
+                                <param>HTML</param>
+                                <param>XML</param>
+                            </outputFormats>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <id>mutation-testing</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>mutationCoverage</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>
