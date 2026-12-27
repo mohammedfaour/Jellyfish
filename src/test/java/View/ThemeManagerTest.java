@@ -28,18 +28,18 @@ class ThemeManagerTest {
     @TempDir
     Path folder;
 
-    private final Theme classic = new ClassicTheme();
+    private final Theme forest = new ForestTheme();
     private final Theme second = new NamedTheme("second");
 
     private ThemeManager manager(Path file) {
-        return new ThemeManager(List.of(classic, second), file);
+        return new ThemeManager(List.of(forest, second), file);
     }
 
     @Test
     void withoutASettingsFileTheFirstThemeIsUsed() {
         ThemeManager themes = manager(folder.resolve(ThemeManager.FILE_NAME));
 
-        assertSame(classic, themes.current());
+        assertSame(forest, themes.current());
     }
 
     @Test
@@ -66,7 +66,19 @@ class ThemeManagerTest {
         Path file = folder.resolve(ThemeManager.FILE_NAME);
         Files.writeString(file, "theme=neon\n", StandardCharsets.UTF_8);
 
-        assertSame(classic, manager(file).current());
+        assertSame(forest, manager(file).current());
+    }
+
+    @Test
+    void theClassicChoiceOfAnOlderVersionOpensTheWoodTheme() throws IOException {
+        // The Classic theme was replaced by Sea and beach; an old settings file still says "classic".
+        Path file = folder.resolve(ThemeManager.FILE_NAME);
+        Files.writeString(file, "theme=classic\n", StandardCharsets.UTF_8);
+
+        ThemeManager themes = new ThemeManager(
+                List.of(new WoodTheme(), new ForestTheme(), new BeachTheme()), file);
+
+        assertEquals(WoodTheme.ID, themes.current().id());
     }
 
     @Test
@@ -75,7 +87,7 @@ class ThemeManagerTest {
         // A lone backslash-u with no hex digits makes Properties.load fail.
         Files.writeString(file, "theme=\\u12", StandardCharsets.UTF_8);
 
-        assertSame(classic, manager(file).current());
+        assertSame(forest, manager(file).current());
     }
 
     @Test
@@ -83,7 +95,7 @@ class ThemeManagerTest {
         ThemeManager themes = manager(folder.resolve(ThemeManager.FILE_NAME));
 
         assertThrows(IllegalArgumentException.class, () -> themes.select("neon"));
-        assertSame(classic, themes.current());
+        assertSame(forest, themes.current());
     }
 
     @Test
@@ -104,7 +116,7 @@ class ThemeManagerTest {
         List<Theme> told = new ArrayList<>();
         themes.addListener(told::add);
 
-        themes.select(ClassicTheme.ID);
+        themes.select(ForestTheme.ID);
 
         assertTrue(told.isEmpty());
         assertFalse(Files.exists(file));
@@ -136,7 +148,7 @@ class ThemeManagerTest {
     @Test
     void twoThemesWithTheSameIdAreRefused() {
         assertThrows(IllegalArgumentException.class,
-                () -> new ThemeManager(List.of(classic, new ClassicTheme()), null));
+                () -> new ThemeManager(List.of(forest, new ForestTheme()), null));
     }
 
     @Test
@@ -146,7 +158,7 @@ class ThemeManagerTest {
 
     @Test
     void themesAreListedWithTheDefaultFirst() {
-        assertEquals(List.of(classic, second), manager(null).themes());
+        assertEquals(List.of(forest, second), manager(null).themes());
     }
 
     /** A theme that draws nothing, used only to have a second choice. */
