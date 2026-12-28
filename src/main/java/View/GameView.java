@@ -45,7 +45,9 @@ public class GameView extends ThemedPanel implements GameListener {
 
     private static final long serialVersionUID = 1L;
 
-    private final BoardView boardView = new BoardView();
+    private final Board3DView boardView = new Board3DView();
+    /** Switches between the 3D table and the flat board (bonus). */
+    private final JButton viewButton = new ThemedButton(" ", false, 13);
     private final JLabel difficultyLabel = new ThemedLabel(" ", ThemedLabel.Role.STRONG, 16, true,
             SwingConstants.LEFT);
     private final JLabel currentPlayerLabel = new JLabel(" ") {
@@ -129,10 +131,34 @@ public class GameView extends ThemedPanel implements GameListener {
         side.add(Box.createVerticalStrut(12));
         addLeft(side, new LegendPanel());
         side.add(Box.createVerticalGlue());
+        viewButton.setToolTipText("Show the board as a 3D table that turns to each player, or flat from above.");
+        viewButton.setPreferredSize(new Dimension(274, 36));
+        viewButton.setMaximumSize(new Dimension(274, 36));
+        viewButton.addActionListener(e -> {
+            boardView.setThreeD(!boardView.isThreeD());
+            showViewChoice();
+        });
+        showViewChoice();
+        addLeft(side, viewButton);
+        side.add(Box.createVerticalStrut(6));
         addLeft(side, new SoundToggles()); // music and sounds on or off (FR-UI-11, proposed)
         side.add(Box.createVerticalStrut(8));
         addLeft(side, menuButton);
         return side;
+    }
+
+    private void showViewChoice() {
+        viewButton.setText(boardView.isThreeD() ? "View: 3D table" : "View: flat board");
+    }
+
+    /** @return the board (for tests) */
+    Board3DView getBoardView() {
+        return boardView;
+    }
+
+    /** Presses the 3D / flat button (for tests). */
+    void pressViewButton() {
+        viewButton.doClick();
     }
 
     private static void addLeft(JPanel panel, JComponent component) {
@@ -354,6 +380,7 @@ public class GameView extends ThemedPanel implements GameListener {
      */
     public void setComputerPlayers(Predicate<Player> check) {
         this.computerCheck = check == null ? player -> false : check;
+        boardView.setFollowedPlayers(player -> !computerCheck.test(player));   // the camera turns to people
     }
 
     private boolean isComputer(Player player) {
