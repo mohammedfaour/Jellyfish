@@ -10,7 +10,8 @@ import javax.swing.JButton;
 import javax.swing.SwingConstants;
 
 /**
- * Main menu screen (FR-UI-01): New Game, Game History, Question Manager and Exit.
+ * Main menu screen (FR-UI-01): New Game, How to Play (bonus), Game History, Question Manager
+ * and Exit.
  * The menu is a card in the middle of the screen, drawn by the theme in use (FR-UI-09).
  * <p>
  * The view only displays the buttons. What each button does is decided by the
@@ -21,6 +22,7 @@ public class MainMenuView extends ThemedPanel {
     private static final long serialVersionUID = 1L;
 
     private final JButton newGameButton = createButton("New Game", true);
+    private final JButton tutorialButton = createButton("How to Play", false);
     private final JButton historyButton = createButton("Game History", false);
     private final JButton questionsButton = createButton("Question Manager", false);
     private final JButton exitButton = createButton("Exit", false);
@@ -39,10 +41,12 @@ public class MainMenuView extends ThemedPanel {
         card.add(title);
         card.add(subtitle);
         newGameButton.setToolTipText("Choose a theme, the players and the level, then play.");
+        tutorialButton.setToolTipText("A short picture guide to the rules of the game.");
         historyButton.setToolTipText("See the results of the finished games.");
         questionsButton.setToolTipText("Add, edit and delete questions (the administrator password is needed).");
         exitButton.setToolTipText("Close the game.");
         card.add(newGameButton);
+        card.add(tutorialButton);
         card.add(historyButton);
         card.add(questionsButton);
         card.add(exitButton);
@@ -62,6 +66,11 @@ public class MainMenuView extends ThemedPanel {
     /** @param listener called when "New Game" is pressed */
     public void addNewGameListener(ActionListener listener) {
         newGameButton.addActionListener(listener);
+    }
+
+    /** @param listener called when "How to Play" is pressed */
+    public void addTutorialListener(ActionListener listener) {
+        tutorialButton.addActionListener(listener);
     }
 
     /** @param listener called when "Game History" is pressed */

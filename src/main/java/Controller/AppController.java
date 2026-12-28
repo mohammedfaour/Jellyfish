@@ -19,6 +19,8 @@ import View.ResultsView;
 import View.SetupView;
 import View.ThemeManager;
 import View.ThemeView;
+import View.TutorialProgress;
+import View.TutorialView;
 import View.Music;
 import View.SoundManager;
 import View.ThemedDialogs;
@@ -48,6 +50,8 @@ public class AppController {
     public static final String ADMIN_LOGIN = "ADMIN_LOGIN";
     /** Name of the "Choose a theme" screen inside {@link MainFrame} (FR-UI-09). */
     public static final String THEME = "THEME";
+    /** Name of the "How to play" screen inside {@link MainFrame} (bonus). */
+    public static final String TUTORIAL = "TUTORIAL";
     /** Time for the winner's fanfare before the game-over music starts, in milliseconds. */
     static final int RESULTS_MUSIC_DELAY_MS = 3000;
 
@@ -64,6 +68,7 @@ public class AppController {
             new QuestionRepository(QuestionRepository.defaultFile());
     private final AdminLoginView adminLoginView = new AdminLoginView();
     private final ThemeView themeView = new ThemeView();
+    private final TutorialView tutorialView = new TutorialView();
     /**
      * The administrator login (FR-A-01..05): the password file and the record that a password
      * was set, both next to the JAR and apart from the shared questions database (FR-A-13).
@@ -76,6 +81,7 @@ public class AppController {
     private HistoryController historyController;
     private QuestionManagerController questionManagerController;
     private ThemeController themeController;
+    private TutorialController tutorialController;
 
     /** Builds the window, wires the menu buttons and shows the main menu. */
     public void start() {
@@ -87,6 +93,7 @@ public class AppController {
         frame.addScreen(QUESTIONS, questionManagerView);
         frame.addScreen(ADMIN_LOGIN, adminLoginView);
         frame.addScreen(THEME, themeView);
+        frame.addScreen(TUTORIAL, tutorialView);
 
         new SetupController(setupView, this::showMenu, this::showGame);
         resultsController = new ResultsController(resultsView, this::showThemes, this::showMenu);
@@ -100,7 +107,10 @@ public class AppController {
         themeController = new ThemeController(themeView, ThemeManager.get(), this::showMenu,
                 this::showSetup);
 
+        tutorialController = new TutorialController(tutorialView, TutorialProgress.forGame());
+
         menuView.addNewGameListener(e -> showThemes());
+        menuView.addTutorialListener(e -> showTutorial());
         menuView.addHistoryListener(e -> showHistory());
         menuView.addQuestionsListener(e -> showQuestionManager());
         menuView.addExitListener(e -> confirmExit());
@@ -113,7 +123,12 @@ public class AppController {
             }
         });
 
-        showMenu();
+        // The first time the game is opened it explains itself; later it opens on the menu.
+        if (tutorialController.shouldShowAtStart()) {
+            showTutorial();
+        } else {
+            showMenu();
+        }
         frame.setVisible(true);
         SoundManager.get().startMusic(); // quiet classical music, if it is on (FR-UI-11)
     }
@@ -121,6 +136,12 @@ public class AppController {
     private void showMenu() {
         SoundManager.get().playMusic(Music.GAME); // back from the winner screen: usual music
         frame.showScreen(MENU);
+    }
+
+    /** "How to play" (bonus): pictures with explanations; Skip or the end returns to the menu. */
+    private void showTutorial() {
+        tutorialController.open(this::showMenu);
+        frame.showScreen(TUTORIAL);
     }
 
     private void showSetup() {
