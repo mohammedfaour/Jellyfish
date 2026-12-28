@@ -90,4 +90,42 @@ class TutorialTest {
         new TutorialProgress(file).markSeen();
         assertTrue(java.nio.file.Files.readString(file).contains("theme=forest"), "the theme is kept");
     }
+
+    @Test
+    void picturesAreSharpEnoughAndShrinkToTheExactSize() {
+        for (TutorialView.Slide slide : TutorialView.SLIDES) {
+            java.awt.image.BufferedImage image = ThemeImages.get("tutorial/" + slide.image()).orElseThrow();
+            assertTrue(image.getWidth() >= 600 && image.getHeight() >= 600 || image.getWidth() >= 1200,
+                    slide.image() + " is too small to stay sharp: " + image.getWidth() + "x" + image.getHeight());
+        }
+        java.awt.image.BufferedImage big = new java.awt.image.BufferedImage(1171, 800,
+                java.awt.image.BufferedImage.TYPE_INT_RGB);
+        java.awt.image.BufferedImage small = SharpPicture.shrink(big, 586, 400);
+        assertEquals(586, small.getWidth());
+        assertEquals(400, small.getHeight());
+    }
+
+    @Test
+    void inASmallWindowThePictureGetsSmallerButIsStillShown() {
+        TutorialView view = new TutorialView();
+        for (int[] size : new int[][] {{1200, 820}, {1000, 620}, {660, 420}}) {
+            view.setSize(size[0], size[1]);
+            view.doLayout();
+            layoutAll(view);
+            java.awt.Rectangle area = view.getPictureBounds();
+            assertTrue(view.getPicture() != null, "the picture is loaded");
+            assertTrue(area.width >= 150 && area.height >= 80,
+                    "picture area at " + size[0] + "x" + size[1] + " is " + area.width + "x" + area.height);
+            assertTrue(area.y + area.height <= size[1], "the picture stays inside the window");
+        }
+    }
+
+    private static void layoutAll(java.awt.Container container) {
+        container.doLayout();
+        for (java.awt.Component child : container.getComponents()) {
+            if (child instanceof java.awt.Container inner) {
+                layoutAll(inner);
+            }
+        }
+    }
 }

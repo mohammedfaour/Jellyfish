@@ -1,7 +1,6 @@
 package View;
 
 import javax.swing.BorderFactory;
-import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -9,11 +8,13 @@ import javax.swing.JTextArea;
 import javax.swing.SwingConstants;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
+import java.awt.Container;
+import java.awt.GridLayout;
+import java.awt.Insets;
+import java.awt.LayoutManager;
+import java.awt.Component;
 import java.awt.Font;
-import java.awt.GridBagLayout;
 import java.awt.event.ActionListener;
-import java.awt.image.BufferedImage;
 import java.util.List;
 
 /**
@@ -80,8 +81,8 @@ public class TutorialView extends ThemedPanel {
             SwingConstants.LEFT);
     private final JLabel titleLabel = new ThemedLabel(" ", ThemedLabel.Role.TITLE, 28, true,
             SwingConstants.LEFT);
-    private final JLabel pictureLabel = new JLabel("", SwingConstants.CENTER);
-    private final JTextArea textArea = new JTextArea(4, 44);
+    private final SharpPicture picture = new SharpPicture(new Dimension(720, 400));
+    private final JTextArea textArea = new JTextArea(3, 40);
     private final JButton skipButton = new ThemedButton("Skip", false, 16);
     private final JButton backButton = new ThemedButton("Back", false, 16);
     private final JButton nextButton = new ThemedButton("Next", true, 16);
@@ -89,7 +90,7 @@ public class TutorialView extends ThemedPanel {
     private final List<ActionListener> finishListeners = new java.util.ArrayList<>();
 
     public TutorialView() {
-        super(new GridBagLayout(), Kind.SCREEN); // keeps the card centred in the window
+        super(null, Kind.SCREEN);
 
         ThemedPanel card = new ThemedPanel(new BorderLayout(0, 14), Kind.CARD);
         card.setBorder(BorderFactory.createEmptyBorder(22, 30, 26, 30));
@@ -99,8 +100,6 @@ public class TutorialView extends ThemedPanel {
         header.add(stepLabel, BorderLayout.NORTH);
         header.add(titleLabel, BorderLayout.CENTER);
 
-        pictureLabel.setPreferredSize(new Dimension(640, 370));
-
         textArea.setLineWrap(true);
         textArea.setWrapStyleWord(true);
         textArea.setEditable(false);
@@ -109,28 +108,25 @@ public class TutorialView extends ThemedPanel {
 
         JPanel middle = new JPanel(new BorderLayout(0, 12));
         middle.setOpaque(false);
-        middle.add(pictureLabel, BorderLayout.CENTER);
+        middle.add(picture, BorderLayout.CENTER);
         middle.add(textArea, BorderLayout.SOUTH);
 
-        JPanel buttons = new JPanel(new BorderLayout());
+        // Three equal buttons in one row: they share the width, so they never cover each other.
+        JPanel buttons = new JPanel(new GridLayout(1, 3, 12, 0));
         buttons.setOpaque(false);
-        JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        left.setOpaque(false);
-        left.add(skipButton);
-        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
-        right.setOpaque(false);
-        right.add(backButton);
-        right.add(nextButton);
+        buttons.add(skipButton);
+        buttons.add(backButton);
+        buttons.add(nextButton);
         for (JButton button : new JButton[] {skipButton, backButton, nextButton}) {
-            button.setPreferredSize(new Dimension(150, 48));
+            button.setPreferredSize(new Dimension(150, 46));
+            button.setMinimumSize(new Dimension(60, 40));
         }
-        buttons.add(left, BorderLayout.WEST);
-        buttons.add(right, BorderLayout.EAST);
 
         card.add(header, BorderLayout.NORTH);
         card.add(middle, BorderLayout.CENTER);
         card.add(buttons, BorderLayout.SOUTH);
         add(card);
+        setLayout(new FitCardLayout(card));
 
         backButton.addActionListener(e -> showSlide(index - 1));
         nextButton.addActionListener(e -> {
@@ -160,13 +156,21 @@ public class TutorialView extends ThemedPanel {
         Theme theme = ThemeManager.get().current();
         textArea.setFont(theme.bodyFont(Font.PLAIN, 17));
         textArea.setForeground(theme.panelText());
-        BufferedImage picture = ThemeImages.get("tutorial/" + slide.image()).orElse(null);
-        pictureLabel.setIcon(picture == null ? null : new ImageIcon(picture));
-        pictureLabel.setText(picture == null ? slide.title() : "");
+        picture.setPicture(ThemeImages.get("tutorial/" + slide.image()).orElse(null));
         backButton.setEnabled(index > 0);
         nextButton.setText(isLastSlide() ? "Let's play!" : "Next");
         revalidate();
         repaint();
+    }
+
+    /** @return the area where the picture is drawn (for tests) */
+    java.awt.Rectangle getPictureBounds() {
+        return javax.swing.SwingUtilities.convertRectangle(picture.getParent(), picture.getBounds(), this);
+    }
+
+    /** @return the picture shown, or null if it could not be loaded (for tests) */
+    java.awt.image.BufferedImage getPicture() {
+        return picture.getPicture();
     }
 
     /** @return the number of the picture shown (0 is the first) */
@@ -207,5 +211,49 @@ public class TutorialView extends ThemedPanel {
     /** @param listener called when Next is pressed on the last picture ("Let's play!") */
     public void addFinishListener(ActionListener listener) {
         finishListeners.add(listener);
+    }
+
+    /**
+     * Centres the card and makes it as large as it wants, but never larger than the window
+     * (with a margin). In a small window the picture gets smaller, it does not disappear.
+     */
+    private static final class FitCardLayout implements LayoutManager {
+        private static final int MARGIN = 16;
+        private static final int MAX_WIDTH = 1000;
+        private final Component card;
+
+        FitCardLayout(Component card) {
+            this.card = card;
+        }
+
+        @Override
+        public void layoutContainer(Container parent) {
+            Insets in = parent.getInsets();
+            int freeW = parent.getWidth() - in.left - in.right - 2 * MARGIN;
+            int freeH = parent.getHeight() - in.top - in.bottom - 2 * MARGIN;
+            Dimension pref = card.getPreferredSize();
+            int w = Math.max(0, Math.min(Math.max(pref.width, Math.min(MAX_WIDTH, freeW)), freeW));
+            int h = Math.max(0, Math.min(pref.height, freeH));
+            card.setBounds(in.left + MARGIN + (freeW - w) / 2, in.top + MARGIN + (freeH - h) / 2, w, h);
+        }
+
+        @Override
+        public Dimension preferredLayoutSize(Container parent) {
+            Dimension pref = card.getPreferredSize();
+            return new Dimension(pref.width + 2 * MARGIN, pref.height + 2 * MARGIN);
+        }
+
+        @Override
+        public Dimension minimumLayoutSize(Container parent) {
+            return new Dimension(0, 0);
+        }
+
+        @Override
+        public void addLayoutComponent(String name, Component comp) {
+        }
+
+        @Override
+        public void removeLayoutComponent(Component comp) {
+        }
     }
 }
