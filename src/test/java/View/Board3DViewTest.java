@@ -161,4 +161,113 @@ class Board3DViewTest {
         Board3DView again = new Board3DView(ThemeManager.get(), folder.resolve("settings.properties"));
         assertFalse(again.isThreeD());
     }
+
+    @Test
+    void theDiceStopInFrontOfThePlayerOnEveryScreenShape() throws Exception {
+        start(6, 6, 6, 6, 6);
+        for (int[] size : new int[][] {{800, 600}, {1280, 720}, {1000, 1000}, {1920, 800}, {700, 900}}) {
+            SwingUtilities.invokeAndWait(() -> game.roll());
+            double[] rest = view.dieRestingPlace();
+            assertNotNull(rest);
+            View.board3d.Camera3D cam = view.cameraForTest(size[0], size[1]);
+            double[] p = new double[3];
+            cam.project(rest[0], rest[1], rest[2], p);
+            assertTrue(p[0] > 0 && p[0] < size[0] && p[1] > 0 && p[1] < size[1],
+                    "the die is on a " + size[0] + "x" + size[1] + " screen at " + (int) p[0] + "," + (int) p[1]);
+            if (game.getPhase() == Game.Phase.WAITING_FOR_MOVE) {
+                SwingUtilities.invokeAndWait(() -> game.move(game.getLegalMoves().get(0)));
+            }
+        }
+    }
+
+    @Test
+    void onAScaledScreenTheTableIsDrawnWithItsRealPixels() throws Exception {
+        start();
+        BufferedImage img = new BufferedImage(1200, 900, BufferedImage.TYPE_INT_RGB);
+        SwingUtilities.invokeAndWait(() -> {
+            java.awt.Graphics2D g = img.createGraphics();
+            g.scale(1.5, 1.5);          // a screen set to 150%
+            view.renderFrame(g, 800, 600, view.preparedForTest());
+            g.dispose();
+        });
+        assertEquals(new java.awt.Dimension(1200, 900), view.backgroundSize(), "1.5 x 800 by 1.5 x 600");
+    }
+
+    @Test
+    void theControlsRollAndOpenTheSettings() throws Exception {
+        start(6);
+        int[] rolls = {0};
+        boolean[] flat = {false};
+        view.hud.setSource(new Hud3D.Source() {
+            @Override
+            public String message() {
+                return "<html>Roll the dice</html>";
+            }
+
+            @Override
+            public String time() {
+                return "00:10";
+            }
+
+            @Override
+            public boolean canRoll() {
+                return true;
+            }
+
+            @Override
+            public boolean isComputer(Model.Player player) {
+                return false;
+            }
+
+            @Override
+            public void roll() {
+                rolls[0]++;
+            }
+
+            @Override
+            public void backToMenu() {
+            }
+
+            @Override
+            public void flatBoard() {
+                flat[0] = true;
+            }
+        });
+        BufferedImage img = new BufferedImage(1280, 720, BufferedImage.TYPE_INT_RGB);
+        SwingUtilities.invokeAndWait(() -> view.paintHud(img.createGraphics(), 1280, 720));
+        java.awt.Rectangle roll = view.hud.where("roll");
+        assertNotNull(roll, "the Roll button is drawn");
+        assertTrue(view.overlayClick((int) roll.getCenterX(), (int) roll.getCenterY()));
+        assertEquals(1, rolls[0]);
+        java.awt.Rectangle gear = view.hud.where("settings");
+        view.overlayClick((int) gear.getCenterX(), (int) gear.getCenterY());
+        SwingUtilities.invokeAndWait(() -> view.paintHud(img.createGraphics(), 1280, 720));
+        java.awt.Rectangle toFlat = view.hud.where("flat");
+        assertNotNull(toFlat, "the settings show 'View: flat board'");
+        view.overlayClick((int) toFlat.getCenterX(), (int) toFlat.getCenterY());
+        assertTrue(flat[0]);
+        assertEquals("Roll the dice", Hud3D.plain("<html>Roll the dice</html>"));
+    }
+
+    @Test
+    void theStatisticsCountTheQuestions() throws Exception {
+        start();
+        Piece piece = game.getPlayers().get(0).getPieces().get(0);
+        Model.QuestionEffectResult right = new Model.QuestionEffectResult(piece, Model.QuestionLevel.EASY, true, 0, 1,
+                List.of(), false, Model.QuestionEffectResult.Limit.NONE);
+        Model.QuestionEffectResult wrong = new Model.QuestionEffectResult(piece, Model.QuestionLevel.HARD, false, 1, 0,
+                List.of(), false, Model.QuestionEffectResult.Limit.NONE);
+        view.questionEffectApplied(game, right);
+        view.questionEffectApplied(game, wrong);
+        int[] q = view.questionsOf(PlayerColor.RED);
+        assertEquals(1, q[0], "right");
+        assertEquals(2, q[1], "asked");
+    }
+
+    @Test
+    void theFinishedPieceWearsTheThemesHat() {
+        assertEquals(View.board3d.PieceScenes.TURBAN, Board3DView.hatFor("wood"));
+        assertEquals(View.board3d.PieceScenes.KASA, Board3DView.hatFor("forest"));
+        assertEquals(View.board3d.PieceScenes.SUN_HAT, Board3DView.hatFor("beach"));
+    }
 }

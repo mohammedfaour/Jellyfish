@@ -93,6 +93,9 @@ public class BoardView extends JPanel implements GameListener {
         addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
+                if (overlayClick(e.getX(), e.getY())) {
+                    return;
+                }
                 Piece piece = highlightedPieceAt(e.getX(), e.getY());
                 if (piece != null) {
                     pieceClickListener.accept(piece);
@@ -223,6 +226,11 @@ public class BoardView extends JPanel implements GameListener {
             animatedProgress = next;
         }
         repaint();
+    }
+
+    /** @return true if a control drawn over the board took this click (the 3D table's buttons) */
+    boolean overlayClick(int x, int y) {
+        return false;
     }
 
     /** @return true if a subclass draws the moves its own way (the 3D table) */

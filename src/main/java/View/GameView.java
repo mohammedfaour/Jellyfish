@@ -78,8 +78,51 @@ public class GameView extends ThemedPanel implements GameListener {
         super(new BorderLayout(10, 0), Kind.SCREEN);
         setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         add(boardView, BorderLayout.CENTER);
-        add(createSidePanel(), BorderLayout.EAST);
+        sidePanel = createSidePanel();
+        add(sidePanel, BorderLayout.EAST);
+        // the 3D table fills the screen and draws its own controls; the flat board keeps the panel
+        boardView.hud.setSource(new Hud3D.Source() {
+            @Override
+            public String message() {
+                return messageLabel.getText();
+            }
+
+            @Override
+            public String time() {
+                return timerLabel.getText().replace("Time:", "").trim();
+            }
+
+            @Override
+            public boolean canRoll() {
+                return rollButton.isEnabled();
+            }
+
+            @Override
+            public boolean isComputer(Player player) {
+                return GameView.this.isComputer(player);
+            }
+
+            @Override
+            public void roll() {
+                rollButton.doClick();
+            }
+
+            @Override
+            public void backToMenu() {
+                menuButton.doClick();
+            }
+
+            @Override
+            public void flatBoard() {
+                boardView.setThreeD(false);
+            }
+        });
+        boardView.setCanRoll(rollButton::isEnabled);
+        boardView.setViewListener(this::showViewChoice);
+        showViewChoice();
     }
+
+    private JPanel sidePanel;
 
     private JPanel createSidePanel() {
         // The side panel is a card drawn by the theme (FR-UI-09).
@@ -149,6 +192,13 @@ public class GameView extends ThemedPanel implements GameListener {
 
     private void showViewChoice() {
         viewButton.setText(boardView.isThreeD() ? "View: 3D table" : "View: flat board");
+        if (sidePanel != null) {
+            boolean full = boardView.isThreeD();
+            sidePanel.setVisible(!full);
+            setBorder(BorderFactory.createEmptyBorder(full ? 0 : 10, full ? 0 : 10, full ? 0 : 10, full ? 0 : 10));
+            revalidate();
+            repaint();
+        }
     }
 
     /** @return the board (for tests) */

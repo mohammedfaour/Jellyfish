@@ -110,6 +110,16 @@ public final class DieThrow {
         }
     }
 
+    /** Moves the whole throw so the die stops at (x, y) on the table. */
+    public void endAt(double x, double y) {
+        double[] last = positions.get(positions.size() - 1);
+        double dx = x - last[0], dy = y - last[1];
+        for (double[] p : positions) {
+            p[0] += dx;
+            p[1] += dy;
+        }
+    }
+
     /** @return the step for this time since the throw (the last one once it has stopped) */
     public int step(double seconds) {
         return (int) Math.min(positions.size() - 1, Math.max(0, Math.round(seconds * FPS)));

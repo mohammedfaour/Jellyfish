@@ -17,6 +17,8 @@ public final class Sprite {
     public final double anchorX;
     public final double anchorY;
     public final double pixelsPerUnit;
+    /** True if this picture shows a finished piece with its hat. */
+    public boolean hatted;
 
     private Sprite(BufferedImage image, double anchorX, double anchorY, double pixelsPerUnit) {
         this.image = image;

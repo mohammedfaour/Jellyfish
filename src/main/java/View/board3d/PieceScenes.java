@@ -1,8 +1,8 @@
 package View.board3d;
 
 /**
- * The moving things of the 3D table (bonus): a playing piece (with a tarboosh once it has
- * finished) and a die with rounded edges and hollow pips. Each is built around the origin so
+ * The moving things of the 3D table (bonus): a playing piece (with the theme's hat once it
+ * has finished) and a die with rounded edges and hollow pips. Each is built around the origin so
  * it can be drawn once and placed anywhere.
  */
 public final class PieceScenes {
@@ -14,30 +14,37 @@ public final class PieceScenes {
     public static final int M_BAND = 8;
     public static final int M_TASSEL = 9;
 
-    /** Height of a piece with its tarboosh, in table units at an Easy board's cell size. */
-    public static final double PIECE_HEIGHT = 0.19;
     /** Half the width of a die. */
     public static final double DIE_HALF = 0.056;
 
     private PieceScenes() {
     }
 
-    /** A turned wooden piece, lacquered, in one colour. */
+    /** Hats of a finished piece. */
+    public static final int NO_HAT = 0;
+    public static final int TURBAN = 1;
+    public static final int KASA = 2;
+    public static final int SUN_HAT = 3;
+    public static final int M_CLOTH = 10;
+    public static final int M_GOLD = 11;
+    public static final int M_GEM = 12;
+    public static final int M_STRAW = 13;
+    public static final int M_RIBBON = 14;
+
+    /**
+     * A turned wooden piece, lacquered, in one colour. A finished piece wears the theme's hat:
+     * a turban in the piece's colour with gold (the wooden house), a straw cone with a band in
+     * its colour (the forest), or a round sun hat with a ribbon and a gold medal (the beach).
+     */
     public static final class Piece implements Shader.Sdf {
         private final double r, g, b;
-        private final boolean fez;
+        private final int hat;
 
-        /**
-         * @param r   colour (linear)
-         * @param g   colour (linear)
-         * @param b   colour (linear)
-         * @param fez true: the piece has finished and wears a tarboosh
-         */
-        public Piece(double r, double g, double b, boolean fez) {
+        public Piece(double r, double g, double b, int hat) {
             this.r = r;
             this.g = g;
             this.b = b;
-            this.fez = fez;
+            this.hat = hat;
         }
 
         @Override
@@ -52,21 +59,62 @@ public final class PieceScenes {
             d = Shader.smin(d, collar, 0.006);
             d = Shader.smin(d, head, 0.008);
             int mat = M_PIECE;
-            if (fez) {
-                double fz = z - 0.150;
-                double rr = 0.0275 - fz * 0.12;
-                double side = Math.sqrt(x * x + y * y) - rr;
-                double cap = Math.max(side, Math.max(-fz, fz - 0.036)) - 0.0015;
-                if (cap < d) {
-                    d = cap;
-                    mat = fz < 0.0105 ? M_BAND : M_FEZ;
+            if (hat == TURBAN) {
+                double k = 1.18;
+                double fx = x / k, fy = y / k, fz = (z - 0.146) / k;
+                double rxy = Math.sqrt(fx * fx + fy * fy), ang = Math.atan2(fy, fx);
+                double t1 = len(rxy - 0.026, fz + 0.002 * Math.sin(ang)) - 0.0115;
+                double t2 = len(rxy - 0.021, fz - 0.012 - 0.003 * Math.sin(ang + 1.5)) - 0.0105;
+                double dome = ellipsoid(fx, fy + 0.002, fz - 0.016, 0.025, 0.025, 0.017);
+                double cloth = Shader.smin(Shader.smin(t1, t2, 0.004), dome, 0.005)
+                        + 0.0007 * Math.sin(ang * 9 + fz * 400);
+                double band = len(rxy - 0.029, fz + 0.003) - 0.0052;
+                double brooch = Math.sqrt(fx * fx + (fy - 0.031) * (fy - 0.031) + (fz - 0.007) * (fz - 0.007)) - 0.0088;
+                double gem = Math.sqrt(fx * fx + (fy - 0.033) * (fy - 0.033) + (fz - 0.007) * (fz - 0.007)) - 0.0062;
+                double plume = capsule(fx, fy, fz, 0, 0.026, 0.012, 0.003, 0.02, 0.048, 0.0022);
+                double tip = ellipsoid(fx - 0.004, fy - 0.019, fz - 0.052, 0.004, 0.003, 0.009);
+                cloth *= k;
+                double gold = Math.min(Math.min(band, brooch), Math.min(plume, tip)) * k;
+                gem *= k;
+                if (cloth < d) {
+                    d = cloth;
+                    mat = M_CLOTH;
                 }
-                double tassel = capsule(x, y, fz, 0, 0, 0.037, 0.024, 0, 0.018, 0.0022);
-                double end = capsule(x, y, fz, 0.024, 0, 0.018, 0.026, 0, 0.004, 0.0034);
-                double t = Math.min(tassel, end);
-                if (t < d) {
-                    d = t;
-                    mat = M_TASSEL;
+                if (gold < d) {
+                    d = gold;
+                    mat = M_GOLD;
+                }
+                if (gem < d) {
+                    d = gem;
+                    mat = M_GEM;
+                }
+            } else if (hat == KASA) {
+                double fz = z - 0.157, rxy = Math.sqrt(x * x + y * y);
+                double h = 0.03, rad = 0.056;
+                double cone = Math.max((rxy / rad) * h + fz - h, -(fz + 0.002)) * 0.85 - 0.001;
+                double knob = Math.sqrt(x * x + y * y + (fz - h - 0.002) * (fz - h - 0.002)) - 0.0045;
+                if (cone < d) {
+                    d = cone;
+                    mat = Math.abs(fz - 0.006) < 0.0028 ? M_RIBBON : M_STRAW;
+                }
+                if (knob < d) {
+                    d = knob;
+                    mat = M_RIBBON;
+                }
+            } else if (hat == SUN_HAT) {
+                double fz = z - 0.155, rxy = Math.sqrt(x * x + y * y);
+                double crown = Math.max(ellipsoid(x, y, fz - 0.012, 0.027, 0.027, 0.021), -fz + 0.001);
+                double droop = 0.004 * Shader.smooth(0.03, 0.06, rxy);
+                double brim = Math.max(Math.abs(fz + droop) - 0.0018, rxy - 0.058) - 0.0006;
+                double medal = Math.max(Math.sqrt(x * x + (fz - 0.006) * (fz - 0.006)) - 0.0065, Math.abs(y - 0.029) - 0.0015);
+                double hatd = Math.min(crown, brim);
+                if (hatd < d) {
+                    d = hatd;
+                    mat = (crown <= brim && Math.abs(fz - 0.006) < 0.0042) ? M_RIBBON : M_STRAW;
+                }
+                if (medal < d) {
+                    d = medal;
+                    mat = M_GOLD;
                 }
             }
             hit.d = d;
@@ -77,24 +125,40 @@ public final class PieceScenes {
 
         @Override
         public void material(int material, int id, double x, double y, double z, Shader.Surface s) {
-            if (material == M_FEZ) {
-                double fl = Shader.fbm(x * 900, y * 900, z * 900);
-                s.r = 0.25 * (0.85 + 0.3 * fl);
-                s.g = 0.02 * (0.85 + 0.3 * fl);
-                s.b = 0.03 * (0.85 + 0.3 * fl);
-                s.rough = 0.75;
-                s.spec = 0.02;
-            } else if (material == M_BAND) {
+            if (material == M_CLOTH) {
+                double st = 0.5 + 0.5 * Math.sin(z * 2600 + Math.atan2(y, x) * 3);
+                double k = 1.15 - 0.25 * st;
+                s.r = r * k;
+                s.g = g * k;
+                s.b = b * k;
+                s.rough = 0.65;
+                s.spec = 0.03;
+            } else if (material == M_GOLD) {
                 s.r = 1.0;
-                s.g = 0.72;
-                s.b = 0.28;
-                s.rough = 0.22;
+                s.g = 0.74;
+                s.b = 0.3;
+                s.rough = 0.2;
                 s.metal = true;
-            } else if (material == M_TASSEL) {
-                s.r = 0.02;
-                s.g = 0.018;
-                s.b = 0.016;
-                s.rough = 0.8;
+            } else if (material == M_GEM) {
+                s.r = 0.6;
+                s.g = 0.02;
+                s.b = 0.05;
+                s.rough = 0.05;
+                s.spec = 0.08;
+            } else if (material == M_STRAW) {
+                double rr = Math.sqrt(x * x + y * y), a = Math.atan2(y, x);
+                double weave = 0.5 + 0.5 * Math.sin(rr * 1400) * Math.sin(a * 60);
+                s.r = Shader.lerp(0.62, 0.85, weave);
+                s.g = Shader.lerp(0.47, 0.70, weave);
+                s.b = Shader.lerp(0.22, 0.40, weave);
+                s.rough = 0.7;
+                s.spec = 0.03;
+            } else if (material == M_RIBBON) {
+                s.r = r * 1.1;
+                s.g = g * 1.1;
+                s.b = b * 1.1;
+                s.rough = 0.4;
+                s.spec = 0.05;
             } else {
                 s.r = r;
                 s.g = g;
@@ -103,6 +167,17 @@ public final class PieceScenes {
                 s.spec = 0.06;
             }
         }
+    }
+
+    static double len(double a, double b) {
+        return Math.sqrt(a * a + b * b);
+    }
+
+    /** An ellipsoid with radii rx, ry, rz around the origin (close to a true distance). */
+    static double ellipsoid(double x, double y, double z, double rx, double ry, double rz) {
+        double k0 = Math.sqrt((x / rx) * (x / rx) + (y / ry) * (y / ry) + (z / rz) * (z / rz));
+        double k1 = Math.sqrt((x / (rx * rx)) * (x / (rx * rx)) + (y / (ry * ry)) * (y / (ry * ry)) + (z / (rz * rz)) * (z / (rz * rz)));
+        return k1 == 0 ? -Math.min(rx, Math.min(ry, rz)) : k0 * (k0 - 1) / k1;
     }
 
     static double capsule(double x, double y, double z, double ax, double ay, double az,

@@ -69,7 +69,7 @@ class Board3DEngineTest {
     @Test
     void aPictureOfAPieceHasThePieceInItAndAClearBackground() {
         Camera3D cam = new Camera3D(0, 41, 3.4, 2.4, 100, 100);
-        Sprite s = Sprite.render(new PieceScenes.Piece(0.5, 0.03, 0.02, true), cam, 300, 0.06, 0, 0.2);
+        Sprite s = Sprite.render(new PieceScenes.Piece(0.5, 0.03, 0.02, PieceScenes.TURBAN), cam, 300, 0.06, 0, 0.2);
         int w = s.image.getWidth(), h = s.image.getHeight();
         assertEquals(0, s.image.getRGB(0, 0) >>> 24, "corner is transparent");
         int middle = s.image.getRGB((int) s.anchorX, (int) (s.anchorY - 0.08 * 300));
@@ -90,5 +90,74 @@ class Board3DEngineTest {
         assertTrue(tileTop > 0.003, "a square stands out");
         assertTrue(bowl < -0.015, "the castle has a bowl");
         assertEquals(1.0, scene.bowlAmount(origin + 3 * cell, origin + 3 * cell), 1e-9);
+    }
+
+    @Test
+    void farAwayTheBoardIsReadFromASmallerSmoothCopy() {
+        int n = 64;
+        int[] checker = new int[n * n];
+        for (int y = 0; y < n; y++) {
+            for (int x = 0; x < n; x++) {
+                checker[y * n + x] = ((x + y) % 2 == 0) ? 0xffffffff : 0xff000000;
+            }
+        }
+        MipTexture mip = new MipTexture(checker, n, n);
+        int near = mip.sample(10.0, 10.0, 1.0);
+        int far = mip.sample(10.0, 10.0, 8.0);
+        int grey = (far >> 16) & 255;
+        assertTrue(near == 0xffffffff || near == 0xff000000, "close up: the real squares");
+        assertTrue(grey > 100 && grey < 155, "far away: their average, not a flickering black or white (" + grey + ")");
+    }
+
+    @Test
+    void thePlaceAroundTheTableGoesAllTheWayRound() {
+        for (int theme : new int[] {Backdrop.HOUSE, Backdrop.FOREST, Backdrop.BEACH}) {
+            Backdrop b = Backdrop.make(theme);
+            int[] screen = new int[160 * 90];
+            b.draw(screen, new Camera3D(theme * 120.0, 30, 3.6, 2.3, 160, 90), 1.0);
+            int filled = 0;
+            for (int c : screen) {
+                if ((c >>> 24) != 0) {
+                    filled++;
+                }
+            }
+            assertEquals(screen.length, filled, "every pixel sees the place around the table");
+        }
+    }
+
+    @Test
+    void thePeopleHaveHandsOnTheTable() {
+        People.Person p = new People.Person(180, new double[] {0.3, 0.2, 0.05}, new double[] {0.5, 0.3, 0.2},
+                new double[] {0.03, 0.02, 0.01}, 0.1);
+        People people = new People(java.util.List.of(p), People.KURTA, false);
+        Shader.Hit hit = new Shader.Hit();
+        double[] seat = p.seatXY();
+        // the person sits at Yellow's side (y < 0), looking at the middle of the table
+        assertTrue(seat[1] < -3, "Yellow's side");
+        double chest = people.map(seat[0], seat[1] + 0.2, TableScene.TABLE_Z + 0.9, hit);
+        assertTrue(chest < 0, "the body is there");
+        assertEquals(People.M_CLOTHES, hit.material);
+        // the right hand lies on the table near the person, towards the middle
+        boolean hand = false;
+        for (double dx = -1; dx <= 1 && !hand; dx += 0.02) {
+            for (double dy = 0.8; dy <= 1.6 && !hand; dy += 0.02) {
+                people.map(seat[0] + dx, seat[1] + dy, TableScene.TABLE_Z + 0.1, hit);
+                hand = hit.d < 0 && hit.material == People.M_SKIN;
+            }
+        }
+        assertTrue(hand, "a hand on the table");
+    }
+
+    @Test
+    void eachHatSitsOnTheHead() {
+        Shader.Hit hit = new Shader.Hit();
+        new PieceScenes.Piece(0.5, 0.03, 0.02, PieceScenes.TURBAN).map(0, 0, 0.165, hit);
+        assertTrue(hit.d < 0 && hit.material == PieceScenes.M_CLOTH, "the turban's cloth");
+        new PieceScenes.Piece(0.5, 0.03, 0.02, PieceScenes.KASA).map(0.04, 0, 0.162, hit);
+        assertTrue(hit.d < 0, "the straw cone is wider than the head");
+        new PieceScenes.Piece(0.5, 0.03, 0.02, PieceScenes.SUN_HAT).map(0.05, 0, 0.154, hit);
+        assertTrue(hit.d < 0 && hit.material == PieceScenes.M_STRAW, "the sun hat's brim");
+        new PieceScenes.Piece(0.5, 0.03, 0.02, PieceScenes.NO_HAT).map(0, 0, 0.175, hit);
+        assertTrue(hit.d > 0, "no hat before the piece finishes");
     }
 }

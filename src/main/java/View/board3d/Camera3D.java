@@ -22,6 +22,12 @@ public final class Camera3D {
     private final double fpx;         // focal length in pixels
     private final double cx, cy;      // screen centre
 
+    /** Where the dice may land, seen from the player's side (x to the right, y towards the player). */
+    /** How high above the board the camera aims: higher shows more of the place behind the table. */
+    public static final double LOOK_Z = 0.32;
+
+    public static final double[][] DICE_TRAY = {{-0.15, 1.22}, {0.75, 1.36}};
+
     public Camera3D(double theta, double elevation, double distance, double focal, int width, int height) {
         this.theta = theta;
         this.elevation = elevation;
@@ -34,7 +40,7 @@ public final class Camera3D {
         px = dx * distance * Math.cos(el);
         py = dy * distance * Math.cos(el);
         pz = distance * Math.sin(el);
-        double tx = -dx * 0.05, ty = -dy * 0.05, tz = -0.02;
+        double tx = -dx * 0.05, ty = -dy * 0.05, tz = LOOK_Z;
         double ffx = tx - px, ffy = ty - py, ffz = tz - pz;
         double l = Math.sqrt(ffx * ffx + ffy * ffy + ffz * ffz);
         fx = ffx / l;
@@ -80,6 +86,13 @@ public final class Camera3D {
                         return false;
                     }
                 }
+            }
+        }
+        // the dice tray in front of the player must be on the screen too
+        for (double[] t : DICE_TRAY) {
+            c.project(t[0], t[1], TableScene.TABLE_Z + 0.12, p);
+            if (p[0] < mx || p[0] > c.width - mx || p[1] < my || p[1] > c.height - my * 3) {
+                return false;
             }
         }
         return true;

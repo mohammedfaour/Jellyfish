@@ -19,6 +19,17 @@
  *       every frame while it rolls; {@link View.board3d.DieThrow} works out how a thrown die
  *       flies, bounces and stops on the rolled number.</li>
  * </ul>
- * {@link View.Board3DView} puts it together in the game.
+ * The place around the table: {@link View.board3d.Backdrop} paints each theme's surroundings on a
+ * cylinder (an Indian wooden room, a Japanese garden, a beach); {@link View.board3d.People} and
+ * {@link View.board3d.PeopleLayer} draw the other players sitting at the table, out of focus, once
+ * for each side the camera stops at.
+ * <p>
+ * <b>Sharp on every screen.</b> Everything is drawn in the screen's real pixels (also on screens
+ * scaled to 125% or 150%), the board's picture is 2560 pixels wide, far parts are read from
+ * smaller smooth copies ({@link View.board3d.MipTexture}), and the pieces' pictures are made as
+ * sharp as the nearest piece needs.
+ * <p>
+ * {@link View.Board3DView} puts it together in the game, and {@link View.Hud3D} draws the controls
+ * over it.
  */
 package View.board3d;

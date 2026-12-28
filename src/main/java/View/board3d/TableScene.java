@@ -140,7 +140,10 @@ public final class TableScene implements Shader.Sdf {
 
     @Override
     public double map(double x, double y, double z, Shader.Hit hit) {
-        double best = z - TABLE_Z;
+        // the table: a thick top with rounded corners
+        double tq = Shader.roundRect(x, y, Bake.TABLE_TOP, Bake.TABLE_TOP, 0.12);
+        double tz = Math.abs(z - (TABLE_Z - 0.2)) - 0.2;
+        double best = Math.min(Math.max(tq, tz), 0) + Math.sqrt(Math.max(tq, 0) * Math.max(tq, 0) + Math.max(tz, 0) * Math.max(tz, 0));
         int mat = M_TABLE;
         double zc = (TOP_Z + TABLE_Z) * 0.5, hz = (TOP_Z - TABLE_Z) * 0.5;
         double d2 = Shader.roundRect(x, y, 1.0, 1.0, CORNER);
