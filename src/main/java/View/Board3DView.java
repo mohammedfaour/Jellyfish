@@ -304,13 +304,18 @@ public class Board3DView extends BoardView {
 
     public void setThreeD(boolean on) {
         use3D = on;
+        if (!on) {
+            ticker.stop();
+        } else {
+            completeFinishOrder();
+            start();
+        }
         viewListener.run();
         SettingsFile.save(settingsFile, SETTING, Boolean.toString(on));
         background = null;
         repaint();
     }
 
-    /** @param check the players the camera turns to (people, not computers) */
     /** Turns the camera's following of the players on or off, and remembers the choice. */
     void setCameraFollows(boolean on) {
         cameraFollows = on;
@@ -324,6 +329,7 @@ public class Board3DView extends BoardView {
         return cameraFollows;
     }
 
+    /** @param check the players the camera turns to (people, not computers) */
     public void setFollowedPlayers(Predicate<Player> check) {
         followed = check == null ? p -> true : check;
     }
@@ -432,15 +438,23 @@ public class Board3DView extends BoardView {
     @Override
     public void pieceMoved(Game g, Player mover, MoveResult result) {
         super.pieceMoved(g, mover, result);
-        if (!use3D || board == null) {
-            return;
-        }
         Piece piece = result.piece();
+        // the Live stats and the order of the pieces at home are kept on the flat board too,
+        // so they are right after a switch to the 3D table
         if (!result.captured().isEmpty()) {
             captures.computeIfAbsent(piece.getColor(), c -> new int[2])[0] += result.captured().size();
             for (Piece lost : result.captured()) {
                 captures.computeIfAbsent(lost.getColor(), c -> new int[2])[1]++;
             }
+        }
+        if (result.finished()) {
+            List<Piece> order = finishOrder.computeIfAbsent(piece.getColor(), c -> new ArrayList<>());
+            if (!order.contains(piece)) {
+                order.add(piece);
+            }
+        }
+        if (!use3D || board == null) {
+            return;
         }
         Shown s = shownFor(piece);
         s.path.clear();
@@ -464,7 +478,6 @@ public class Board3DView extends BoardView {
             last = w;
         }
         if (result.finished()) {
-            finishOrder.computeIfAbsent(piece.getColor(), c -> new ArrayList<>()).add(piece);
             requestSprite(piece.getColor(), true, bucket(theta), spriteResolution);
         }
         // captured pieces fly home after the mover lands
@@ -481,21 +494,39 @@ public class Board3DView extends BoardView {
     // ------------------------------------------------------------------ animation
 
     private void start() {
-        if (!ticker.isRunning() && isShowing()) {
+        if (!ticker.isRunning() && isShowing() && use3D) {
             ticker.start();
         }
     }
 
+    /** True when nothing moves but something glows: the frames then come slowly (saves the computer). */
+    private boolean glowOnly;
+    /** Frames a second while something moves, and while only something glows. */
+    static final int MOVING_MS = 16;
+    static final int GLOW_MS = 66;
+
     private void tick() {
-        if (!isShowing()) {
-            ticker.stop();      // nothing to animate off the screen
+        if (!isShowing() || !use3D) {
+            ticker.stop();      // nothing to animate off the screen or on the flat board
             return;
         }
         boolean busy = advance(clock());
         repaint();
         if (!busy) {
             ticker.stop();
+        } else {
+            ticker.setDelay(glowOnly ? GLOW_MS : MOVING_MS);
         }
+    }
+
+    /** @return true while the 3D table's animation timer runs (tests) */
+    boolean isAnimating() {
+        return ticker.isRunning();
+    }
+
+    /** @return the time between frames now, in milliseconds (tests) */
+    int frameDelay() {
+        return ticker.getDelay();
     }
 
     /** Moves everything on to this time. @return true while something still moves */
@@ -601,11 +632,11 @@ public class Board3DView extends BoardView {
         if ((now - arrivedAt) / 1e9 < 0.7) {
             busy = true;     // the people are fading in
         }
-        if (!highlighted.isEmpty()) {
-            busy = true;     // the gold rings pulse
-        }
-        if (hud.hasSource() && hudCanRoll()) {
-            busy = true;     // the Roll button glows
+        // only something glowing (the gold rings, the Roll button): a slow, cheap pulse
+        glowOnly = false;
+        if (!busy && use3D && (!highlighted.isEmpty() || hud.hasSource() && hudCanRoll())) {
+            glowOnly = true;
+            busy = true;
         }
         return busy;
     }
@@ -760,10 +791,29 @@ public class Board3DView extends BoardView {
     }
 
     /** Where the piece should stand now: its square, moved aside if it shares the square. */
+    /**
+     * Adds every piece already at home that is not in the finish order yet (a saved game,
+     * or pieces that came home some other way), so no two of them stand on the same spot.
+     */
+    private void completeFinishOrder() {
+        if (board == null) {
+            return;
+        }
+        for (Piece p : pieces) {
+            if (isFinished(p)) {
+                List<Piece> order = finishOrder.computeIfAbsent(p.getColor(), c -> new ArrayList<>());
+                if (!order.contains(p)) {
+                    order.add(p);
+                }
+            }
+        }
+    }
+
     private double[] target(Piece piece) {
         Point cell = cellOf(piece);
         double[] c = centre(cell);
         if (isFinished(piece)) {
+            completeFinishOrder();
             List<Piece> order = finishOrder.getOrDefault(piece.getColor(), List.of());
             int i = Math.max(0, order.indexOf(piece));
             int n = 0;
@@ -2074,6 +2124,11 @@ public class Board3DView extends BoardView {
     }
 
     /** @return where each piece is drawn now (tests) */
+    /** @return captures made and pieces lost by a colour, as the Live stats count them (tests) */
+    int[] capturesOf(PlayerColor colour) {
+        return captures.getOrDefault(colour, new int[2]).clone();
+    }
+
     Map<Piece, double[]> shownPlaces() {
         Map<Piece, double[]> out = new HashMap<>();
         for (Piece piece : pieces) {

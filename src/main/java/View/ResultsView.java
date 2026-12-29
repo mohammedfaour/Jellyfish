@@ -68,9 +68,11 @@ public class ResultsView extends ThemedPanel {
     private Fireworks fireworks;
     private long fireworksStart;
     private final javax.swing.Timer fireworksTimer = new javax.swing.Timer(16, e -> {
-        if (fireworks == null || !isShowing() || fireworksSeconds() > fireworks.length()) {
+        if (fireworks == null || fireworksSeconds() > fireworks.length()) {
             ((javax.swing.Timer) e.getSource()).stop();
             fireworks = null;
+        } else if (!isShowing()) {
+            ((javax.swing.Timer) e.getSource()).stop();     // nothing to draw off the screen
         }
         repaint();
     });

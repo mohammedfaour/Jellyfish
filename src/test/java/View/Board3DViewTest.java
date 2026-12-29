@@ -381,4 +381,80 @@ class Board3DViewTest {
         SwingUtilities.invokeAndWait(() -> view.celebrateWin(() -> opened[0] = true));
         assertTrue(opened[0]);
     }
+
+    @Test
+    void capturesOnTheFlatBoardAreCountedInTheLiveStats() throws Exception {
+        startFair("A", "B");
+        Model.Player red = game.getPlayers().get(0);
+        Piece mine = red.getPieces().get(0);
+        Piece theirs = game.getPlayers().get(1).getPieces().get(0);
+        SwingUtilities.invokeAndWait(() -> {
+            view.setThreeD(false);
+            view.pieceMoved(game, red, new Model.MoveResult(mine, 10, 14, List.of(theirs), false, false));
+        });
+        assertEquals(1, view.capturesOf(PlayerColor.RED)[0], "Red captured one");
+        assertEquals(1, view.capturesOf(theirs.getColor())[1], "the other lost one");
+    }
+
+    @Test
+    void piecesThatCameHomeOnTheFlatBoardStandSideBySideIn3D() throws Exception {
+        startFair("A", "B", "C");
+        SwingUtilities.invokeAndWait(() -> {
+            view.setThreeD(false);
+            playUntil(() -> game.getPlayers().stream().anyMatch(p -> p.getFinishedPieceCount(game.getBoard()) >= 2));
+            view.setThreeD(true);
+        });
+        runFor(40, () -> false);
+        Map<Piece, double[]> shown = view.shownPlaces();
+        for (Model.Player p : game.getPlayers()) {
+            List<double[]> home = new java.util.ArrayList<>();
+            for (Piece piece : p.getPieces()) {
+                if (!piece.isInCastle() && piece.getProgress() == game.getBoard().getFinishProgress(p.getColor())) {
+                    home.add(shown.get(piece));
+                }
+            }
+            for (int a = 0; a < home.size(); a++) {
+                for (int b = a + 1; b < home.size(); b++) {
+                    double d = Math.hypot(home.get(a)[0] - home.get(b)[0], home.get(a)[1] - home.get(b)[1]);
+                    assertTrue(d > 0.02, p.getName() + ": two pieces at home on one spot");
+                }
+            }
+        }
+    }
+
+    @Test
+    void theTableDoesNotKeepDrawingWhenNothingMoves() throws Exception {
+        startFair("A", "B");
+        javax.swing.JFrame[] frame = new javax.swing.JFrame[1];
+        SwingUtilities.invokeAndWait(() -> {
+            view.setClock(-1);                        // the real clock, as in the game
+            view.setCanRoll(() -> true);              // the Roll button glows
+            view.hud.setSource(new Hud3D.Source() {
+                public String message() { return ""; }
+                public String time() { return "00:00"; }
+                public boolean canRoll() { return true; }
+                public boolean isComputer(Model.Player p) { return false; }
+                public void roll() { }
+                public void backToMenu() { }
+                public void flatBoard() { }
+            });
+            frame[0] = new javax.swing.JFrame();
+            frame[0].add(view);
+            frame[0].setSize(800, 600);
+            frame[0].setVisible(true);
+        });
+        try {
+            Thread.sleep(2500);                       // the camera and the people settle
+            int[] delay = new int[1];
+            SwingUtilities.invokeAndWait(() -> delay[0] = view.frameDelay());
+            assertEquals(Board3DView.GLOW_MS, delay[0], "only the glow: slow frames");
+            SwingUtilities.invokeAndWait(() -> view.setThreeD(false));
+            Thread.sleep(300);
+            boolean[] running = new boolean[1];
+            SwingUtilities.invokeAndWait(() -> running[0] = view.isAnimating());
+            assertFalse(running[0], "no 3D frames on the flat board");
+        } finally {
+            SwingUtilities.invokeAndWait(() -> frame[0].dispose());
+        }
+    }
 }
