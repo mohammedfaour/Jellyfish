@@ -21,7 +21,7 @@ import java.util.function.Consumer;
  */
 public class ReviewController {
 
-    static final String NOTHING = "No mistakes to review.<br><br>Questions are asked on the Medium and Hard boards. "
+    static final String NOTHING = "No mistakes to review.<br><br>Questions are asked on the Medium and Hard boards.<br>"
             + "A question that is answered wrong is kept here until the player fixes it.";
 
     private final ReviewView view;
