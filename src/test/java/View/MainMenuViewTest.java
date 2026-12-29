@@ -39,6 +39,18 @@ class MainMenuViewTest {
     }
 
     @Test
+    void theShopButtonCallsItsListener() {
+        MainMenuView menu = new MainMenuView();
+        int[] pressed = {0};
+        menu.addShopListener(e -> pressed[0]++);
+
+        buttonsOf(menu).stream().filter(b -> b.getText().equals("Token Shop"))
+                .findFirst().orElseThrow().doClick(0);
+
+        assertEquals(1, pressed[0]);
+    }
+
+    @Test
     void theStatisticsButtonCallsItsListener() {
         MainMenuView menu = new MainMenuView();
         int[] pressed = {0};
