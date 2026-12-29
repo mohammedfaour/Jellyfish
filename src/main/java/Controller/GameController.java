@@ -76,6 +76,8 @@ public class GameController implements GameListener {
 
     private Game game;
     private HistoryRecorder recorder;
+    /** Saves the wrong answers of every game (bonus, FR-Q-10 proposed); null saves none. */
+    private GameListener mistakeRecorder;
     private int seconds;
     /** The last Surprise event, shown after the action that caused it has returned. */
     private SurpriseResult surpriseToShow;
@@ -153,11 +155,19 @@ public class GameController implements GameListener {
         view.watch(game);          // the views observe the game
         recorder = new HistoryRecorder(history, Clock.systemDefaultZone(), this::historyNotSaved);
         game.addListener(recorder); // saves the game when it ends, before the results screen
+        if (mistakeRecorder != null) {
+            game.addListener(mistakeRecorder);
+        }
         game.addListener(this);    // the controller observes the end of the game
         game.addListener(soundEffects); // sounds for rolls, moves and the end (FR-UI-11)
         timer.restart();
         scheduleComputerTurn();     // the first player may be a computer
         return true;
+    }
+
+    /** @param listener observes every game from the next one on, to save the wrong answers */
+    public void setMistakeRecorder(GameListener listener) {
+        mistakeRecorder = listener;
     }
 
     private void rollDice() {
@@ -318,6 +328,9 @@ public class GameController implements GameListener {
         if (game != null) {
             view.stopWatching(game);
             game.removeListener(recorder);
+            if (mistakeRecorder != null) {
+                game.removeListener(mistakeRecorder);
+            }
             game.removeListener(this);
             game.removeListener(soundEffects);
             game = null;
