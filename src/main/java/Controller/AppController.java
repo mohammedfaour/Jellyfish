@@ -7,10 +7,12 @@ import Model.GameConfig;
 import Model.GameHistory;
 import Model.MistakeFile;
 import Model.MistakeRecorder;
+import Model.PurchaseFile;
 import Model.QuestionManager;
 import Model.QuestionRepository;
 import Model.QuestionSource;
 import Model.QuestionStorageException;
+import Model.TokenShop;
 import View.AdminLoginView;
 import View.GameView;
 import View.HistoryView;
@@ -21,6 +23,7 @@ import View.QuestionManagerView;
 import View.ResultsView;
 import View.ReviewView;
 import View.SetupView;
+import View.ShopView;
 import View.ThemeManager;
 import View.ThemeView;
 import View.TutorialProgress;
@@ -55,6 +58,8 @@ public class AppController {
     public static final String STATISTICS = "STATISTICS";
     /** Name of the "Review Your Mistakes" screen inside {@link MainFrame} (bonus). */
     public static final String REVIEW = "REVIEW";
+    /** Name of the token shop screen inside {@link MainFrame} (bonus). */
+    public static final String SHOP = "SHOP";
     public static final String QUESTIONS = "QUESTIONS";
     /** Name of the administrator login screen inside {@link MainFrame}. */
     public static final String ADMIN_LOGIN = "ADMIN_LOGIN";
@@ -73,6 +78,7 @@ public class AppController {
     private final HistoryView historyView = new HistoryView();
     private final StatisticsView statisticsView = new StatisticsView();
     private final ReviewView reviewView = new ReviewView();
+    private final ShopView shopView = new ShopView();
     /** The questions answered wrong and not fixed yet (bonus, FR-Q-10 proposed). */
     private final MistakeFile mistakes = new MistakeFile(MistakeFile.defaultFile());
     /** Finished games, saved next to the runnable JAR (FR-H-01); read by the history screen. */
@@ -95,6 +101,7 @@ public class AppController {
     private HistoryController historyController;
     private StatisticsController statisticsController;
     private ReviewController reviewController;
+    private ShopController shopController;
     private QuestionManagerController questionManagerController;
     private ThemeController themeController;
     private TutorialController tutorialController;
@@ -108,6 +115,7 @@ public class AppController {
         frame.addScreen(HISTORY, historyView);
         frame.addScreen(STATISTICS, statisticsView);
         frame.addScreen(REVIEW, reviewView);
+        frame.addScreen(SHOP, shopView);
         frame.addScreen(QUESTIONS, questionManagerView);
         frame.addScreen(ADMIN_LOGIN, adminLoginView);
         frame.addScreen(THEME, themeView);
@@ -120,6 +128,7 @@ public class AppController {
         historyController = new HistoryController(historyView, history, this::showMenu);
         statisticsController = new StatisticsController(statisticsView, history, this::showMenu);
         connectReview();
+        connectShop();
         questionManagerController = new QuestionManagerController(questionManagerView,
                 new QuestionManager(questions, adminAuth), this::leaveQuestionManager);
         adminLoginController = new AdminLoginController(adminLoginView, adminAuth,
@@ -174,6 +183,7 @@ public class AppController {
     static final int GAME_MUSIC_DELAY_MS = 1300;
 
     private void showGame(GameConfig config) {
+        gameView.setCharacters(shopController.charactersFor(config));
         if (gameController.startGame(config)) {
             frame.showScreen(GAME);
             // each theme has its own music during the game (bonus)
@@ -194,6 +204,7 @@ public class AppController {
     private void showResults(Game game, int seconds) {
         resultsController.showResults(game, seconds, gameController.getSavedGameId());
         resultsView.setReviewVisible(reviewController.hasMistakes());
+        shopController.showEarned(resultsView, game, gameController.getSavedGameId().isPresent());
         frame.showScreen(RESULTS);
         // After the winner's fanfare, the quiet game-over music (FR-UI-11, proposed).
         Timer later = new Timer(RESULTS_MUSIC_DELAY_MS, e -> {
@@ -242,6 +253,22 @@ public class AppController {
     private void showReview(String from) {
         reviewController.open(() -> frame.showScreen(from));
         frame.showScreen(REVIEW);
+    }
+
+    /** The token shop (bonus, FR-T-02 proposed) opens from the main menu and from the results. */
+    private void connectShop() {
+        shopController = new ShopController(shopView, new TokenShop(history,
+                new PurchaseFile(PurchaseFile.defaultFile())),
+                question -> ThemedDialogs.confirm(frame, "Token Shop", question, "Buy", "Not now"),
+                () -> SoundManager.get().play(Sound.CORRECT));
+        menuView.addShopListener(e -> showShop(MENU));
+        resultsView.addShopListener(e -> showShop(RESULTS));
+    }
+
+    /** @param from the screen that "Back" returns to */
+    private void showShop(String from) {
+        shopController.open(() -> frame.showScreen(from));
+        frame.showScreen(SHOP);
     }
 
     /**

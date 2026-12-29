@@ -1,10 +1,7 @@
 package Model;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -13,10 +10,6 @@ import java.util.Locale;
  * The questions that players answered wrong and did not fix yet (bonus, FR-Q-10 proposed),
  * kept in a CSV file next to the game, like the {@link GameHistory}. A question is in the
  * file once for each player, however often it was answered wrong.
- * <p>
- * Every change writes a new file beside the old one and then puts it in its place, so the
- * old file stays whole if the computer stops in the middle. A file with another header is
- * never changed.
  */
 public final class MistakeFile {
 
@@ -28,14 +21,11 @@ public final class MistakeFile {
     private static final int COLUMNS = 10;
     private static final int FIRST_OPTION = 3;
 
-    private final Path file;
+    private final CsvTable table;
 
     /** @param file the CSV file; the first mistake creates it */
     public MistakeFile(Path file) {
-        if (file == null) {
-            throw new IllegalArgumentException("file must not be null");
-        }
-        this.file = file;
+        table = new CsvTable(file, HEADER);
     }
 
     /** @return the file of the running game, in the folder of the game history */
@@ -50,9 +40,9 @@ public final class MistakeFile {
      */
     public List<Mistake> read() throws IOException {
         List<Mistake> mistakes = new ArrayList<>();
-        for (HistoryCsv.Row row : rows()) {
+        for (List<String> row : table.read()) {
             try {
-                mistakes.add(parse(row.values()));
+                mistakes.add(parse(row));
             } catch (IllegalArgumentException e) {
                 // a row changed by hand: the other mistakes can still be reviewed
             }
@@ -76,32 +66,8 @@ public final class MistakeFile {
         }
     }
 
-    private List<HistoryCsv.Row> rows() throws IOException {
-        if (!Files.exists(file)) {
-            return List.of();
-        }
-        String text = Files.readString(file, StandardCharsets.UTF_8);
-        if (text.startsWith("\uFEFF")) {
-            text = text.substring(1); // Excel writes a byte order mark when it saves the file
-        }
-        if (text.isEmpty()) {
-            return List.of();
-        }
-        List<HistoryCsv.Row> rows = HistoryCsv.split(text, 1);
-        if (rows.isEmpty() || !HistoryCsv.join(rows.get(0).values()).equals(HEADER)) {
-            throw new IOException(file.getFileName() + " does not start with the expected header");
-        }
-        return rows.subList(1, rows.size());
-    }
-
     private void write(List<Mistake> mistakes) throws IOException {
-        StringBuilder text = new StringBuilder(HEADER).append(HistoryCsv.LINE_END);
-        for (Mistake mistake : mistakes) {
-            text.append(format(mistake)).append(HistoryCsv.LINE_END);
-        }
-        Path fresh = file.resolveSibling(file.getFileName() + ".new");
-        Files.writeString(fresh, text, StandardCharsets.UTF_8);
-        Files.move(fresh, file, StandardCopyOption.REPLACE_EXISTING);
+        table.write(mistakes.stream().map(MistakeFile::format).toList());
     }
 
     static String format(Mistake mistake) {

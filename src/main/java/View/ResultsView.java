@@ -30,6 +30,7 @@ import java.awt.event.ActionListener;
 import java.awt.geom.Arc2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
+import java.util.List;
 
 /**
  * Winner screen, the final-result screen of a game (FR-UI-05).
@@ -54,6 +55,8 @@ public class ResultsView extends ThemedPanel {
 
     /** Opens the wrong questions; hidden when there are none (bonus, FR-Q-10 proposed). */
     private final JButton reviewButton = new ThemedButton("Review Mistakes", false, 17);
+    /** Opens the token shop (bonus, FR-T-02 proposed). */
+    private final JButton shopButton = new ThemedButton("Token Shop", false, 17);
     private final JLabel trophy = new JLabel(new TrophyIcon(84));
     private final JLabel winnerLabel = new JLabel(" ", SwingConstants.CENTER);
     private final ThemedPanel card = new ThemedPanel(new BorderLayout(), Kind.CARD);
@@ -95,7 +98,7 @@ public class ResultsView extends ThemedPanel {
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.CENTER, 16, 0));
         buttons.setOpaque(false);
-        for (JButton button : new JButton[] {menuButton, reviewButton, newGameButton}) {
+        for (JButton button : new JButton[] {menuButton, reviewButton, shopButton, newGameButton}) {
             button.setPreferredSize(new Dimension(190, 50));
             buttons.add(button);
         }
@@ -210,6 +213,31 @@ public class ResultsView extends ThemedPanel {
         return row;
     }
 
+    /**
+     * Adds to every line the tokens that the player got for this game and has now (bonus,
+     * FR-T-01 proposed). To be called after {@link #showResults}.
+     *
+     * @param earned   the tokens for every place, first place first; 0 for a computer player
+     * @param balances how many tokens these players have now
+     */
+    public void showTokens(List<Integer> earned, List<Integer> balances) {
+        Theme theme = ThemeManager.get().current();
+        for (int i = 0; i < earned.size(); i++) {
+            JLabel tokens = new JLabel();
+            tokens.setPreferredSize(new Dimension(170, 28)); // also when it is empty: the lines stay aligned
+            if (earned.get(i) > 0) {
+                tokens.setIcon(new TokenIcon(22));
+                tokens.setText("+" + earned.get(i) + "  (now " + balances.get(i) + ")");
+                tokens.setToolTipText("Tokens for the shop");
+            }
+            tokens.setFont(theme.bodyFont(Font.BOLD, 15));
+            tokens.setForeground(theme.panelText());
+            ((JPanel) standingsPanel.getComponent(i)).add(tokens);
+        }
+        revalidate();
+        repaint();
+    }
+
     /** @return 1st, 2nd, 3rd or 4th */
     private static String ordinal(int rank) {
         switch (rank) {
@@ -237,6 +265,11 @@ public class ResultsView extends ThemedPanel {
     /** @param listener called when "Review Mistakes" is pressed */
     public void addReviewListener(ActionListener listener) {
         reviewButton.addActionListener(listener);
+    }
+
+    /** @param listener called when "Token Shop" is pressed */
+    public void addShopListener(ActionListener listener) {
+        shopButton.addActionListener(listener);
     }
 
     /** @param listener called when "New Game" is pressed */

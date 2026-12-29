@@ -9,6 +9,7 @@ import Model.HomeSquare;
 import Model.MoveResult;
 import Model.QuestionEffectResult;
 import Model.Piece;
+import Model.PieceCharacter;
 import Model.Player;
 import Model.PlayerColor;
 import Model.QuestionSquare;
@@ -78,6 +79,8 @@ public class BoardView extends JPanel implements GameListener {
     private transient Piece animatedPiece;
     /** Where the walking piece is drawn now (its progress). */
     private int animatedProgress;
+    /** What the pieces of each colour look like, if they are not plain pawns (bonus, FR-T-03). */
+    private transient Map<PlayerColor, PieceCharacter> characters = Map.of();
     private final transient java.util.ArrayDeque<Integer> animationFrames = new java.util.ArrayDeque<>();
     private final javax.swing.Timer animationTimer = new javax.swing.Timer(MoveAnimation.FRAME_MS, e -> nextFrame());
 
@@ -126,6 +129,12 @@ public class BoardView extends JPanel implements GameListener {
     /** @param listener called with the piece when the user clicks a highlighted piece */
     public void setPieceClickListener(Consumer<Piece> listener) {
         this.pieceClickListener = listener;
+    }
+
+    /** @param characters what the pieces of a colour look like (bonus, FR-T-03); a pawn if not named */
+    public void setCharacters(Map<PlayerColor, PieceCharacter> characters) {
+        this.characters = Map.copyOf(characters);
+        repaint();
     }
 
     /** Shows a new game: its board and all its pieces, nothing highlighted. */
@@ -418,7 +427,8 @@ public class BoardView extends JPanel implements GameListener {
                 int x = entry.getKey().x * cell + (i % columns) * size;
                 int y = entry.getKey().y * cell + top + (i / columns % columns) * size;
                 Piece piece = here.get(i);
-                theme.paintPiece(g, piece.getColor(), new Rectangle(x, y, size, size), highlighted.contains(piece));
+                CharacterArt.piece(g, theme, characters.getOrDefault(piece.getColor(), PieceCharacter.PAWN),
+                        piece.getColor(), new Rectangle(x, y, size, size), highlighted.contains(piece));
                 pieceBounds.put(piece, new Rectangle(x + offsetX, y + offsetY, size, size));
             }
         }

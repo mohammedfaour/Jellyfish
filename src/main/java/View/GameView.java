@@ -4,7 +4,9 @@ import Model.Game;
 import Model.GameListener;
 import Model.MoveResult;
 import Model.Piece;
+import Model.PieceCharacter;
 import Model.Player;
+import Model.PlayerColor;
 import Model.QuestionEffectResult;
 import Model.RollResult;
 import Model.SurpriseEvent;
@@ -24,6 +26,7 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.event.ActionListener;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -214,6 +217,11 @@ public class GameView extends ThemedPanel implements GameListener {
     private static void addLeft(JPanel panel, JComponent component) {
         component.setAlignmentX(Component.LEFT_ALIGNMENT);
         panel.add(component);
+    }
+
+    /** @param characters what the pieces of a colour look like (bonus, FR-T-03); a pawn if not named */
+    public void setCharacters(Map<PlayerColor, PieceCharacter> characters) {
+        boardView.setCharacters(characters);
     }
 
     /**

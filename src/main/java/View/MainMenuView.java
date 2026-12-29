@@ -1,5 +1,6 @@
 package View;
 
+import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.GridBagConstraints;
@@ -9,11 +10,12 @@ import java.awt.event.ActionListener;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 
 /**
  * Main menu screen (FR-UI-01): New Game, How to Play (bonus), Game History, Player
- * Statistics (bonus), Question Manager and Exit.
+ * Statistics (bonus), Token Shop (bonus), Question Manager and Exit.
  * The menu is a card in the middle of the screen, drawn by the theme in use (FR-UI-09).
  * <p>
  * The view only displays the buttons. What each button does is decided by the
@@ -27,6 +29,7 @@ public class MainMenuView extends ThemedPanel {
     private final JButton tutorialButton = createButton("How to Play", false);
     private final JButton historyButton = createButton("Game History", false);
     private final JButton statisticsButton = createButton("Player Statistics", false);
+    private final JButton shopButton = createButton("Token Shop", false);
     private final JButton questionsButton = createButton("Question Manager", false);
     private final JButton exitButton = createButton("Exit", false);
 
@@ -48,12 +51,13 @@ public class MainMenuView extends ThemedPanel {
         tutorialButton.setToolTipText("A short picture guide to the rules of the game.");
         historyButton.setToolTipText("See the results of the finished games.");
         statisticsButton.setToolTipText("The podium, the wins and the badges of every player.");
+        shopButton.setToolTipText("Change the tokens of finished games for new pieces.");
         questionsButton.setToolTipText("Add, edit and delete questions (the administrator password is needed).");
         exitButton.setToolTipText("Close the game.");
         addRow(card, newGameButton);
         addRow(card, tutorialButton);
         addRow(card, historyButton);
-        addRow(card, statisticsButton);
+        addRow(card, sideBySide(statisticsButton, shopButton));
         addRow(card, questionsButton);
         addRow(card, exitButton);
         addRow(card, new SoundToggles()); // music and sounds on or off (FR-UI-11, proposed)
@@ -69,6 +73,17 @@ public class MainMenuView extends ThemedPanel {
         place.fill = GridBagConstraints.HORIZONTAL;
         place.insets = new Insets(5, 0, 5, 0);
         card.add(row, place);
+    }
+
+    /** Two buttons in one row: there is no room in the window for one more row. */
+    private static JPanel sideBySide(JButton wide, JButton narrow) {
+        wide.setPreferredSize(new Dimension(190, 54));
+        narrow.setPreferredSize(new Dimension(140, 54));
+        JPanel row = new JPanel(new BorderLayout(10, 0));
+        row.setOpaque(false);
+        row.add(wide, BorderLayout.CENTER);
+        row.add(narrow, BorderLayout.EAST);
+        return row;
     }
 
     private static JButton createButton(String text, boolean primary) {
@@ -95,6 +110,11 @@ public class MainMenuView extends ThemedPanel {
     /** @param listener called when "Player Statistics" is pressed */
     public void addStatisticsListener(ActionListener listener) {
         statisticsButton.addActionListener(listener);
+    }
+
+    /** @param listener called when "Token Shop" is pressed */
+    public void addShopListener(ActionListener listener) {
+        shopButton.addActionListener(listener);
     }
 
     /** @param listener called when "Question Manager" is pressed */
