@@ -11,6 +11,9 @@ import View.board3d.Figure.Rod;
  * The characters of the token shop as pieces of the 3D table (bonus, FR-T-03 proposed). Each
  * one is put together from simple solid shapes, like a wooden toy, on a round stand. The stand
  * and the clothes are in the player's colour, so the players still know their pieces (FR-UI-07).
+ * <p>
+ * A character that has finished gets a gold star on its head: the theme's hat, which a plain
+ * piece gets, does not fit on ears and crowns.
  */
 public final class CharacterScenes {
 
@@ -22,6 +25,9 @@ public final class CharacterScenes {
     private static final ToyPaint GOLD = new ToyPaint(0.95, 0.56, 0.07).shiny(0.2, 0.10);
     private static final ToyPaint PINK = new ToyPaint(0.80, 0.25, 0.30);
     private static final ToyPaint CYAN = new ToyPaint(0.12, 0.75, 0.95).shiny(0.1, 0.08);
+
+    /** How far the star of a finished character reaches from its middle. */
+    public static final double STAR_REACH = 0.024;
 
     private CharacterScenes() {
     }
@@ -45,6 +51,30 @@ public final class CharacterScenes {
             case KNIGHT -> knight(f, own);
             case WIZARD -> wizard(f, own);
             case KING -> king(f, own);
+        }
+        return f;
+    }
+
+    /** @return how high the middle of the star is, so that it stands on this character's head */
+    public static double starHeight(PieceCharacter character) {
+        return switch (character) {
+            case PAWN -> throw new IllegalArgumentException("a pawn gets the theme's hat");
+            case CAT, NINJA -> 0.170;
+            case KNIGHT -> 0.174;
+            case KING -> 0.188;
+            case ROBOT -> 0.191;
+            case PIRATE -> 0.195;
+            case WIZARD -> 0.212;
+        };
+    }
+
+    /** @return the gold star that stands on a character that has finished; the same for every colour */
+    public static Shader.Sdf star(PieceCharacter character, double theta) {
+        double middle = starHeight(character);
+        Figure f = new Figure(theta);
+        for (int i = 0; i < 5; i++) {
+            double a = Math.PI * 2 * i / 5 + Math.PI / 2;
+            f.add(new Rod(0, 0, middle, Math.cos(a) * 0.0225, 0, middle + Math.sin(a) * 0.0225, 0.0100, 0.0014), GOLD);
         }
         return f;
     }

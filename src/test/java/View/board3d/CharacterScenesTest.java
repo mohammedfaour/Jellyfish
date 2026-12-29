@@ -91,8 +91,23 @@ class CharacterScenesTest {
         }
     }
 
+    @ParameterizedTest
+    @EnumSource(value = PieceCharacter.class, names = "PAWN", mode = EnumSource.Mode.EXCLUDE)
+    void theStarStandsOnTheHead(PieceCharacter character) {
+        Shader.Sdf figure = CharacterScenes.of(character, PLAYERS[0], 0);
+        Shader.Sdf star = CharacterScenes.star(character, 0);
+        double middle = CharacterScenes.starHeight(character);
+        Shader.Hit hit = new Shader.Hit();
+
+        assertTrue(star.map(0, 0, middle, hit) < 0, "the star is where it says");
+        assertTrue(star.map(0, 0, middle + CharacterScenes.STAR_REACH, hit) > 0, "and as big as it says");
+        assertTrue(figure.map(0, 0, middle, hit) > 0, "the middle of the star is not hidden in the head");
+        assertTrue(figure.map(0, 0, middle - CharacterScenes.STAR_REACH, hit) < 0.01, "it does not float in the air");
+    }
+
     @Test
     void thePawnIsNotACharacterOfThisClass() {
         assertThrows(IllegalArgumentException.class, () -> CharacterScenes.of(PieceCharacter.PAWN, PLAYERS[0], 0));
+        assertThrows(IllegalArgumentException.class, () -> CharacterScenes.star(PieceCharacter.PAWN, 0));
     }
 }
