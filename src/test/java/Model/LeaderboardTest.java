@@ -126,6 +126,15 @@ class LeaderboardTest {
     }
 
     @Test
+    void aPlayerIsFoundInCapitalOrSmallLetters() {
+        game(Difficulty.EASY, "Dana", "Noy");
+
+        assertEquals("Dana", Leaderboard.of(games).find("DANA").orElseThrow().name());
+        assertTrue(Leaderboard.of(games).find("Omar").isEmpty());
+        assertTrue(Leaderboard.of(games).find(null).isEmpty());
+    }
+
+    @Test
     void noSavedGamesGiveAnEmptyBoard() {
         Leaderboard board = Leaderboard.of(List.of());
 

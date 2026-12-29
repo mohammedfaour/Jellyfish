@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
@@ -95,6 +96,11 @@ public final class Leaderboard {
     /** @return the players, best first (read-only) */
     public List<PlayerStatistics> getPlayers() {
         return players;
+    }
+
+    /** @return the player with this name, in capital or small letters, or empty if there is none */
+    public Optional<PlayerStatistics> find(String name) {
+        return players.stream().filter(player -> player.name().equalsIgnoreCase(name)).findFirst();
     }
 
     /** @return how many games were counted */
