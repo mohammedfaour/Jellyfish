@@ -170,9 +170,23 @@ public class AppController {
         frame.showScreen(SETUP);
     }
 
+    /** The game music starts after the start tune (milliseconds). */
+    static final int GAME_MUSIC_DELAY_MS = 1300;
+
     private void showGame(GameConfig config) {
         if (gameController.startGame(config)) {
             frame.showScreen(GAME);
+            // each theme has its own music during the game (bonus)
+            // a short tune says "let's go", then each theme has its own music (bonus)
+            SoundManager.get().play(Sound.GAME_START);
+            Music music = Music.forTheme(ThemeManager.get().current().id());
+            Timer after = new Timer(GAME_MUSIC_DELAY_MS, e -> {
+                if (frame.isShowing(GAME)) {
+                    SoundManager.get().playMusic(music);
+                }
+            });
+            after.setRepeats(false);
+            after.start();
         }
     }
 

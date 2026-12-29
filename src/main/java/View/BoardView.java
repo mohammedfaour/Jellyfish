@@ -57,22 +57,22 @@ public class BoardView extends JPanel implements GameListener {
 
     /** Places of the four pieces inside a castle, as (column, row) from the castle corner. */
     /** Space kept around the squares for the theme's frame, in pixels. */
-    private static final int FRAME_ROOM = 24;
-    private static final int[][] CASTLE_PLACES = {{2, 2}, {3, 2}, {2, 3}, {3, 3}};
+    static final int FRAME_ROOM = 24;
+    static final int[][] CASTLE_PLACES = {{2, 2}, {3, 2}, {2, 3}, {3, 3}};
 
     private final transient ThemeManager themes;
     /** Draws the board again when the player chooses another theme. */
     private final transient Consumer<Theme> themeListener = theme -> repaint();
-    private transient Game game;
-    private transient Board board;
-    private transient BoardLayout layout;
-    private transient List<Piece> pieces = List.of();
-    private transient List<Piece> highlighted = List.of();
+    transient Game game;
+    transient Board board;
+    transient BoardLayout layout;
+    transient List<Piece> pieces = List.of();
+    transient List<Piece> highlighted = List.of();
     /** Explains the cell under the mouse (FR-UI-10, proposed). */
-    private transient BoardHints hints;
+    transient BoardHints hints;
     private transient Consumer<Piece> pieceClickListener = piece -> { };
     /** Where each piece was drawn last time, so a click can be matched to a piece. */
-    private final transient Map<Piece, Rectangle> pieceBounds = new HashMap<>();
+    final transient Map<Piece, Rectangle> pieceBounds = new HashMap<>();
 
     /** The piece that is walking to its new square now (bonus), or null. */
     private transient Piece animatedPiece;
@@ -93,6 +93,9 @@ public class BoardView extends JPanel implements GameListener {
         addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
+                if (overlayClick(e.getX(), e.getY())) {
+                    return;
+                }
                 Piece piece = highlightedPieceAt(e.getX(), e.getY());
                 if (piece != null) {
                     pieceClickListener.accept(piece);
@@ -115,7 +118,7 @@ public class BoardView extends JPanel implements GameListener {
     }
 
     /** Marks the pieces the current player may move (empty list: none). */
-    private void setHighlighted(List<Piece> movable) {
+    void setHighlighted(List<Piece> movable) {
         this.highlighted = List.copyOf(movable);
         repaint();
     }
@@ -182,7 +185,7 @@ public class BoardView extends JPanel implements GameListener {
     }
 
     /** @return the size of one cell, the same as used for drawing (room left for the frame) */
-    private int cellSize() {
+    int cellSize() {
         return (Math.min(getWidth(), getHeight()) - 2 * FRAME_ROOM) / layout.getGridSize();
     }
 
@@ -192,6 +195,15 @@ public class BoardView extends JPanel implements GameListener {
         setHighlighted(game.getLegalMoves());
     }
 
+    /** @return how long the board takes to move this piece to its new square (milliseconds) */
+    public int landingMillis(MoveResult result) {
+        if (result.fromProgress() < 0 && result.toProgress() < 0) {
+            return 0;
+        }
+        return MoveAnimation.frames(result.fromProgress(), result.toProgress(), MoveAnimation.MAX_FRAMES).size()
+                * MoveAnimation.FRAME_MS;
+    }
+
     /**
      * Observer: the pieces know their new places. The piece that moved walks there square
      * by square (bonus); everything else is drawn in its new place at once.
@@ -199,6 +211,10 @@ public class BoardView extends JPanel implements GameListener {
     @Override
     public void pieceMoved(Game game, Player mover, MoveResult result) {
         stopAnimation();
+        if (animatesMovesItself()) {
+            setHighlighted(List.of());
+            return;
+        }
         List<Integer> frames = MoveAnimation.frames(result.fromProgress(), result.toProgress(),
                 MoveAnimation.MAX_FRAMES);
         if (frames.size() > 1 && board != null) {
@@ -221,7 +237,17 @@ public class BoardView extends JPanel implements GameListener {
         repaint();
     }
 
-    private void stopAnimation() {
+    /** @return true if a control drawn over the board took this click (the 3D table's buttons) */
+    boolean overlayClick(int x, int y) {
+        return false;
+    }
+
+    /** @return true if a subclass draws the moves its own way (the 3D table) */
+    boolean animatesMovesItself() {
+        return false;
+    }
+
+    void stopAnimation() {
         animationTimer.stop();
         animationFrames.clear();
         animatedPiece = null;
@@ -258,16 +284,28 @@ public class BoardView extends JPanel implements GameListener {
         super.paintComponent(graphics);
         Graphics2D g = (Graphics2D) graphics.create();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        Theme theme = themes.current();
         if (board == null) {
             g.dispose();
             return;
         }
-
         // The board is square: use the smaller side, leave room for the frame, and centre it.
         int cell = cellSize();
         int boardSize = cell * layout.getGridSize();
         g.translate((getWidth() - boardSize) / 2, (getHeight() - boardSize) / 2);
+        paintBoard(g, cell, true);
+        g.dispose();
+    }
+
+    /**
+     * Draws the board with its top-left corner at (0, 0).
+     *
+     * @param g          where to draw
+     * @param cell       size of one cell in pixels
+     * @param withPieces false to draw only the board (the 3D table draws the pieces itself)
+     */
+    void paintBoard(Graphics2D g, int cell, boolean withPieces) {
+        Theme theme = themes.current();
+        int boardSize = cell * layout.getGridSize();
         theme.paintBoardFrame(g, new Rectangle(0, 0, boardSize, boardSize));
 
         for (PlayerColor color : PlayerColor.values()) {
@@ -278,9 +316,15 @@ public class BoardView extends JPanel implements GameListener {
         for (int i = 0; i < board.getRouteLength(); i++) {
             drawRouteSquare(g, theme, board.getRouteSquare(i), layout.routeCell(i), cell);
         }
-        drawPieces(g, theme, cell);
-        drawDoubleBlocks(g, theme, cell);
-        g.dispose();
+        if (withPieces) {
+            drawPieces(g, theme, cell);
+            drawDoubleBlocks(g, theme, cell);
+        }
+    }
+
+    /** @return the theme the board is drawn with */
+    Theme currentTheme() {
+        return themes.current();
     }
 
     private void drawCastle(Graphics2D g, Theme theme, PlayerColor color, int cell) {
@@ -394,7 +438,7 @@ public class BoardView extends JPanel implements GameListener {
     }
 
     /** @return the grid cell where the piece is drawn */
-    private Point cellOf(Piece piece) {
+    Point cellOf(Piece piece) {
         if (piece == animatedPiece && !piece.isInCastle()
                 && animatedProgress <= board.getFinishProgress(piece.getColor())) {
             return cellAtProgress(piece, animatedProgress);
@@ -412,7 +456,7 @@ public class BoardView extends JPanel implements GameListener {
     }
 
     /** @return the grid cell of the square at this progress of the piece's colour */
-    private Point cellAtProgress(Piece piece, int progress) {
+    Point cellAtProgress(Piece piece, int progress) {
         Square square = board.getSquareAtProgress(piece.getColor(), progress);
         if (square instanceof HomeSquare home) {
             return layout.homeCell(home.getColor(), home.getIndex());
@@ -421,7 +465,7 @@ public class BoardView extends JPanel implements GameListener {
     }
 
     /** @return the highlighted piece at this mouse position, or null */
-    private Piece highlightedPieceAt(int x, int y) {
+    Piece highlightedPieceAt(int x, int y) {
         for (Piece piece : highlighted) {
             Rectangle bounds = pieceBounds.get(piece);
             if (bounds != null && bounds.contains(x, y)) {

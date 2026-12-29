@@ -45,7 +45,9 @@ public class GameView extends ThemedPanel implements GameListener {
 
     private static final long serialVersionUID = 1L;
 
-    private final BoardView boardView = new BoardView();
+    private final Board3DView boardView = new Board3DView();
+    /** Switches between the 3D table and the flat board (bonus). */
+    private final JButton viewButton = new ThemedButton(" ", false, 13);
     private final JLabel difficultyLabel = new ThemedLabel(" ", ThemedLabel.Role.STRONG, 16, true,
             SwingConstants.LEFT);
     private final JLabel currentPlayerLabel = new JLabel(" ") {
@@ -76,8 +78,51 @@ public class GameView extends ThemedPanel implements GameListener {
         super(new BorderLayout(10, 0), Kind.SCREEN);
         setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         add(boardView, BorderLayout.CENTER);
-        add(createSidePanel(), BorderLayout.EAST);
+        sidePanel = createSidePanel();
+        add(sidePanel, BorderLayout.EAST);
+        // the 3D table fills the screen and draws its own controls; the flat board keeps the panel
+        boardView.hud.setSource(new Hud3D.Source() {
+            @Override
+            public String message() {
+                return messageLabel.getText();
+            }
+
+            @Override
+            public String time() {
+                return timerLabel.getText().replace("Time:", "").trim();
+            }
+
+            @Override
+            public boolean canRoll() {
+                return rollButton.isEnabled();
+            }
+
+            @Override
+            public boolean isComputer(Player player) {
+                return GameView.this.isComputer(player);
+            }
+
+            @Override
+            public void roll() {
+                rollButton.doClick();
+            }
+
+            @Override
+            public void backToMenu() {
+                menuButton.doClick();
+            }
+
+            @Override
+            public void flatBoard() {
+                boardView.setThreeD(false);
+            }
+        });
+        boardView.setCanRoll(rollButton::isEnabled);
+        boardView.setViewListener(this::showViewChoice);
+        showViewChoice();
     }
+
+    private JPanel sidePanel;
 
     private JPanel createSidePanel() {
         // The side panel is a card drawn by the theme (FR-UI-09).
@@ -129,10 +174,41 @@ public class GameView extends ThemedPanel implements GameListener {
         side.add(Box.createVerticalStrut(12));
         addLeft(side, new LegendPanel());
         side.add(Box.createVerticalGlue());
+        viewButton.setToolTipText("Show the board as a 3D table that turns to each player, or flat from above.");
+        viewButton.setPreferredSize(new Dimension(274, 36));
+        viewButton.setMaximumSize(new Dimension(274, 36));
+        viewButton.addActionListener(e -> {
+            boardView.setThreeD(!boardView.isThreeD());
+            showViewChoice();
+        });
+        showViewChoice();
+        addLeft(side, viewButton);
+        side.add(Box.createVerticalStrut(6));
         addLeft(side, new SoundToggles()); // music and sounds on or off (FR-UI-11, proposed)
         side.add(Box.createVerticalStrut(8));
         addLeft(side, menuButton);
         return side;
+    }
+
+    private void showViewChoice() {
+        viewButton.setText(boardView.isThreeD() ? "View: 3D table" : "View: flat board");
+        if (sidePanel != null) {
+            boolean full = boardView.isThreeD();
+            sidePanel.setVisible(!full);
+            setBorder(BorderFactory.createEmptyBorder(full ? 0 : 10, full ? 0 : 10, full ? 0 : 10, full ? 0 : 10));
+            revalidate();
+            repaint();
+        }
+    }
+
+    /** @return the board (for tests) */
+    Board3DView getBoardView() {
+        return boardView;
+    }
+
+    /** Presses the 3D / flat button (for tests). */
+    void pressViewButton() {
+        viewButton.doClick();
     }
 
     private static void addLeft(JPanel panel, JComponent component) {
@@ -333,6 +409,21 @@ public class GameView extends ThemedPanel implements GameListener {
         return "";
     }
 
+    /**
+     * Celebrates the winner over the 3D table (fireworks, the places), then runs
+     * {@code then}; on the flat board it runs at once.
+     *
+     * @param then what to do after the celebration (open the results screen)
+     */
+    /** @return how long the board takes to move this piece (milliseconds), for the sounds */
+    public int landingMillis(Model.MoveResult result) {
+        return boardView.landingMillis(result);
+    }
+
+    public void celebrateThen(Runnable then) {
+        boardView.celebrateWin(then);
+    }
+
     /** Observer: no more rolls once the game is over. */
     @Override
     public void gameOver(Game game) {
@@ -354,6 +445,7 @@ public class GameView extends ThemedPanel implements GameListener {
      */
     public void setComputerPlayers(Predicate<Player> check) {
         this.computerCheck = check == null ? player -> false : check;
+        boardView.setFollowedPlayers(player -> !computerCheck.test(player));   // the camera turns to people
     }
 
     private boolean isComputer(Player player) {

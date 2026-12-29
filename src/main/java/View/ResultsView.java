@@ -66,6 +66,18 @@ public class ResultsView extends ThemedPanel {
             SwingConstants.CENTER);
     private final JButton newGameButton = new ThemedButton("New Game", true, 17);
     private final JButton menuButton = new ThemedButton("Main Menu", false, 17);
+    /** Fireworks over the results for the winner (bonus), and when they started. */
+    private Fireworks fireworks;
+    private long fireworksStart;
+    private final javax.swing.Timer fireworksTimer = new javax.swing.Timer(16, e -> {
+        if (fireworks == null || fireworksSeconds() > fireworks.length()) {
+            ((javax.swing.Timer) e.getSource()).stop();
+            fireworks = null;
+        } else if (!isShowing()) {
+            ((javax.swing.Timer) e.getSource()).stop();     // nothing to draw off the screen
+        }
+        repaint();
+    });
 
     public ResultsView() {
         super(new BorderLayout(), Kind.SCREEN); // drawn by the theme in use (FR-UI-09)
@@ -133,8 +145,32 @@ public class ResultsView extends ThemedPanel {
         durationLabel.setText("Game time: " + summary.getDurationText());
         String saved = summary.getSavedText();
         savedLabel.setText(saved.isEmpty() ? " " : saved);
+        Color mine = theme.playerColor(winner.color());
+        fireworks = new Fireworks(4.5, 2.6, new Color[] {mine, mine.brighter(), GOLD, new Color(255, 250, 235)},
+                System.nanoTime());
+        fireworksStart = System.nanoTime();
+        fireworksTimer.restart();
         revalidate();
         repaint();
+    }
+
+    private double fireworksSeconds() {
+        return (System.nanoTime() - fireworksStart) / 1e9;
+    }
+
+    /** @return true while fireworks are going on over the results (tests) */
+    boolean hasFireworks() {
+        return fireworks != null;
+    }
+
+    /** Draws the screen, then the fireworks over it. */
+    @Override
+    public void paint(Graphics g) {
+        super.paint(g);
+        Fireworks f = fireworks;
+        if (f != null) {
+            f.paint((Graphics2D) g, getWidth(), getHeight(), fireworksSeconds());
+        }
     }
 
     /** One line: medal, place, a square in the player's colour, the name and pieces home. */

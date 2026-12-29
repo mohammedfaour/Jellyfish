@@ -87,9 +87,11 @@ class SoundManagerTest {
     @Test
     void everySoundFileComesWithTheGame() {
         for (Sound sound : Sound.values()) {
-            byte[] data = SoundManager.read(sound);
-            assertNotNull(data, sound.getFile());
-            assertEquals("RIFF", new String(data, 0, 4), sound.getFile() + " is a WAV file");
+            for (String file : sound.getFiles()) {
+                byte[] data = SoundManager.read(file);
+                assertNotNull(data, file);
+                assertEquals("RIFF", new String(data, 0, 4), file + " is a WAV file");
+            }
         }
     }
 
@@ -132,5 +134,13 @@ class SoundManagerTest {
         assertEquals("Music: Off", toggles.getMusicText());
         assertEquals("Sounds: Off", toggles.getSoundsText());
         assertFalse(sounds.isMusicOn());
+    }
+
+    @Test
+    void eachThemeHasItsOwnGameMusic() {
+        assertEquals(Music.GAME_WOOD, Music.forTheme("wood"));
+        assertEquals(Music.GAME_FOREST, Music.forTheme("forest"));
+        assertEquals(Music.GAME_BEACH, Music.forTheme("beach"));
+        assertEquals(Music.GAME_WOOD, Music.forTheme("unknown"), "an unknown theme gets the wooden house's music");
     }
 }

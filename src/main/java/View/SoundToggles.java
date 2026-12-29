@@ -27,7 +27,7 @@ public class SoundToggles extends JPanel {
         this.sounds = sounds;
         setOpaque(false);
         musicButton.setToolTipText("Turn the background music on or off.");
-        soundsButton.setToolTipText("Turn the sounds of the game (dice, answers, captures) on or off.");
+        soundsButton.setToolTipText("Turn the sounds of the game (moves, answers, captures) on or off.");
         musicButton.addActionListener(e -> {
             sounds.setMusicOn(!sounds.isMusicOn());
             showChoice();
