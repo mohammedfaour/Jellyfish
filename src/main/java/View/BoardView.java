@@ -137,6 +137,11 @@ public class BoardView extends JPanel implements GameListener {
         repaint();
     }
 
+    /** @return what the pieces of this colour look like */
+    PieceCharacter characterOf(PlayerColor color) {
+        return characters.getOrDefault(color, PieceCharacter.PAWN);
+    }
+
     /** Shows a new game: its board and all its pieces, nothing highlighted. */
     public void showGame(Game game) {
         stopAnimation();
@@ -427,7 +432,7 @@ public class BoardView extends JPanel implements GameListener {
                 int x = entry.getKey().x * cell + (i % columns) * size;
                 int y = entry.getKey().y * cell + top + (i / columns % columns) * size;
                 Piece piece = here.get(i);
-                CharacterArt.piece(g, theme, characters.getOrDefault(piece.getColor(), PieceCharacter.PAWN),
+                CharacterArt.piece(g, theme, characterOf(piece.getColor()),
                         piece.getColor(), new Rectangle(x, y, size, size), highlighted.contains(piece));
                 pieceBounds.put(piece, new Rectangle(x + offsetX, y + offsetY, size, size));
             }
