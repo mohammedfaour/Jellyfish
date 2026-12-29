@@ -5,6 +5,8 @@ import Model.AdminCredentials;
 import Model.Game;
 import Model.GameConfig;
 import Model.GameHistory;
+import Model.MistakeFile;
+import Model.MistakeRecorder;
 import Model.QuestionManager;
 import Model.QuestionRepository;
 import Model.QuestionSource;
@@ -17,15 +19,18 @@ import View.MainFrame;
 import View.MainMenuView;
 import View.QuestionManagerView;
 import View.ResultsView;
+import View.ReviewView;
 import View.SetupView;
 import View.ThemeManager;
 import View.ThemeView;
 import View.TutorialProgress;
 import View.TutorialView;
 import View.Music;
+import View.Sound;
 import View.SoundManager;
 import View.ThemedDialogs;
 
+import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
@@ -48,6 +53,8 @@ public class AppController {
     public static final String HISTORY = "HISTORY";
     /** Name of the Player Statistics screen inside {@link MainFrame}. */
     public static final String STATISTICS = "STATISTICS";
+    /** Name of the "Review Your Mistakes" screen inside {@link MainFrame} (bonus). */
+    public static final String REVIEW = "REVIEW";
     public static final String QUESTIONS = "QUESTIONS";
     /** Name of the administrator login screen inside {@link MainFrame}. */
     public static final String ADMIN_LOGIN = "ADMIN_LOGIN";
@@ -65,6 +72,9 @@ public class AppController {
     private final ResultsView resultsView = new ResultsView();
     private final HistoryView historyView = new HistoryView();
     private final StatisticsView statisticsView = new StatisticsView();
+    private final ReviewView reviewView = new ReviewView();
+    /** The questions answered wrong and not fixed yet (bonus, FR-Q-10 proposed). */
+    private final MistakeFile mistakes = new MistakeFile(MistakeFile.defaultFile());
     /** Finished games, saved next to the runnable JAR (FR-H-01); read by the history screen. */
     private final GameHistory history = new GameHistory(GameHistory.defaultFile());
     private final QuestionManagerView questionManagerView = new QuestionManagerView();
@@ -84,6 +94,7 @@ public class AppController {
     private ResultsController resultsController;
     private HistoryController historyController;
     private StatisticsController statisticsController;
+    private ReviewController reviewController;
     private QuestionManagerController questionManagerController;
     private ThemeController themeController;
     private TutorialController tutorialController;
@@ -96,6 +107,7 @@ public class AppController {
         frame.addScreen(RESULTS, resultsView);
         frame.addScreen(HISTORY, historyView);
         frame.addScreen(STATISTICS, statisticsView);
+        frame.addScreen(REVIEW, reviewView);
         frame.addScreen(QUESTIONS, questionManagerView);
         frame.addScreen(ADMIN_LOGIN, adminLoginView);
         frame.addScreen(THEME, themeView);
@@ -107,6 +119,7 @@ public class AppController {
                 this::showMenu, this::showResults);
         historyController = new HistoryController(historyView, history, this::showMenu);
         statisticsController = new StatisticsController(statisticsView, history, this::showMenu);
+        connectReview();
         questionManagerController = new QuestionManagerController(questionManagerView,
                 new QuestionManager(questions, adminAuth), this::leaveQuestionManager);
         adminLoginController = new AdminLoginController(adminLoginView, adminAuth,
@@ -166,6 +179,7 @@ public class AppController {
     /** Opens the winner screen when a game is over (FR-UI-05). */
     private void showResults(Game game, int seconds) {
         resultsController.showResults(game, seconds, gameController.getSavedGameId());
+        resultsView.setReviewVisible(reviewController.hasMistakes());
         frame.showScreen(RESULTS);
         // After the winner's fanfare, the quiet game-over music (FR-UI-11, proposed).
         Timer later = new Timer(RESULTS_MUSIC_DELAY_MS, e -> {
@@ -193,6 +207,27 @@ public class AppController {
     private void showStatistics() {
         statisticsController.open();
         frame.showScreen(STATISTICS);
+    }
+
+    /**
+     * "Review Your Mistakes" (bonus, FR-Q-10 proposed): wrong answers are saved during the
+     * game, and the review opens from the results and from the statistics screen.
+     */
+    private void connectReview() {
+        // Later, not at once: a window opened inside the game's message would block the board.
+        gameController.setMistakeRecorder(new MistakeRecorder(mistakes, e -> SwingUtilities.invokeLater(
+                () -> ThemedDialogs.inform(frame, "Review Mistakes",
+                        "Wrong answers could not be saved for the review.\n" + e.getMessage()))));
+        reviewController = new ReviewController(reviewView, mistakes,
+                right -> SoundManager.get().play(right ? Sound.CORRECT : Sound.WRONG));
+        resultsView.addReviewListener(e -> showReview(RESULTS));
+        statisticsView.addReviewListener(e -> showReview(STATISTICS));
+    }
+
+    /** @param from the screen that "Back" returns to */
+    private void showReview(String from) {
+        reviewController.open(() -> frame.showScreen(from));
+        frame.showScreen(REVIEW);
     }
 
     /**

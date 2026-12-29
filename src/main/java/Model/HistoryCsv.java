@@ -24,7 +24,7 @@ import java.util.regex.Pattern;
  *   <li>Values are trimmed when read: the template's own sample row has a space after
  *       its timestamp.</li>
  * </ul>
- * Only {@link GameHistory} uses this class, so it is package-private.
+ * Only {@link GameHistory} and {@link MistakeFile} use this class, so it is package-private.
  */
 final class HistoryCsv {
 
@@ -64,6 +64,11 @@ final class HistoryCsv {
             values.add(record.placeName(place).orElse("")); // FR-H-04: empty when unused
         }
         values.add(formatDuration(record.duration()));
+        return join(values);
+    }
+
+    /** @return the values as one CSV row, quoted where needed, without the line ending */
+    static String join(List<String> values) {
         StringBuilder row = new StringBuilder();
         for (int i = 0; i < values.size(); i++) {
             if (i > 0) {

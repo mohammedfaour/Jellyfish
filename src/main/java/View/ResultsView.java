@@ -52,6 +52,8 @@ public class ResultsView extends ThemedPanel {
     private static final Color TEXT = new Color(40, 40, 40);
     private static final int MEDAL_SIZE = 30;
 
+    /** Opens the wrong questions; hidden when there are none (bonus, FR-Q-10 proposed). */
+    private final JButton reviewButton = new ThemedButton("Review Mistakes", false, 17);
     private final JLabel trophy = new JLabel(new TrophyIcon(84));
     private final JLabel winnerLabel = new JLabel(" ", SwingConstants.CENTER);
     private final ThemedPanel card = new ThemedPanel(new BorderLayout(), Kind.CARD);
@@ -81,11 +83,12 @@ public class ResultsView extends ThemedPanel {
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.CENTER, 16, 0));
         buttons.setOpaque(false);
-        for (JButton button : new JButton[] {menuButton, newGameButton}) {
+        for (JButton button : new JButton[] {menuButton, reviewButton, newGameButton}) {
             button.setPreferredSize(new Dimension(190, 50));
             buttons.add(button);
         }
         add(buttons, BorderLayout.SOUTH);
+        setReviewVisible(false);
     }
 
     private JPanel createContent() {
@@ -183,6 +186,21 @@ public class ResultsView extends ThemedPanel {
             default:
                 return rank + "th";
         }
+    }
+
+    /** @param visible true if there are wrong questions to review */
+    public void setReviewVisible(boolean visible) {
+        reviewButton.setVisible(visible);
+    }
+
+    /** @return true if "Review Mistakes" is on the screen */
+    public boolean isReviewVisible() {
+        return reviewButton.isVisible();
+    }
+
+    /** @param listener called when "Review Mistakes" is pressed */
+    public void addReviewListener(ActionListener listener) {
+        reviewButton.addActionListener(listener);
     }
 
     /** @param listener called when "New Game" is pressed */

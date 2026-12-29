@@ -34,6 +34,17 @@ public interface GameListener {
     }
 
     /**
+     * Called when a player has answered a question, before its effect moves the piece
+     * (FR-Q-05), so a listener knows the answer even if the effect ends the game.
+     *
+     * @param game        the game in which the question was asked
+     * @param asked       the question, with the player who answered it
+     * @param chosenIndex the option the player chose, 0 to 3
+     */
+    default void questionAnswered(Game game, AskedQuestion asked, int chosenIndex) {
+    }
+
+    /**
      * Called after an answered question moved a piece forward or back, or left it where it
      * was (FR-Q-06..09). The board and side panel can show the result (FR-UI-04, QUAL-07).
      *

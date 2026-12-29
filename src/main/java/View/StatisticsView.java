@@ -71,6 +71,7 @@ public class StatisticsView extends ThemedPanel {
     private final JLabel badgesLabel = new ThemedLabel(" ", ThemedLabel.Role.STRONG, 15, true, SwingConstants.CENTER);
     private final JLabel warningLabel = new ThemedLabel(" ", ThemedLabel.Role.ERROR, 14, true, SwingConstants.CENTER);
     private final JButton menuButton = new ThemedButton("Back to Menu", false, 17);
+    private final JButton reviewButton = new ThemedButton("Review Mistakes", true, 17);
 
     /** The players in the table, and the same players in all the games (for the badges). */
     private transient Leaderboard shown = Leaderboard.of(List.of());
@@ -90,9 +91,12 @@ public class StatisticsView extends ThemedPanel {
         add(centre, BorderLayout.CENTER);
 
         menuButton.setPreferredSize(new Dimension(200, 46));
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
+        reviewButton.setPreferredSize(new Dimension(200, 46));
+        reviewButton.setToolTipText("Try the questions that were answered wrong again");
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.CENTER, 16, 0));
         buttons.setOpaque(false);
         buttons.add(menuButton);
+        buttons.add(reviewButton);
         add(buttons, BorderLayout.SOUTH);
 
         table.getSelectionModel().addListSelectionListener(e -> showBadgesOfSelected());
@@ -273,6 +277,11 @@ public class StatisticsView extends ThemedPanel {
         menuButton.addActionListener(listener);
     }
 
+    /** @param listener called when "Review Mistakes" is pressed (FR-Q-10, proposed) */
+    public void addReviewListener(ActionListener listener) {
+        reviewButton.addActionListener(listener);
+    }
+
     // ------------------------------------------------------------------ for the tests
 
     JTable getTable() {
@@ -305,6 +314,11 @@ public class StatisticsView extends ThemedPanel {
     /** @return the warning about rows that could not be read, or a blank text */
     public String getWarning() {
         return warningLabel.getText();
+    }
+
+    /** Presses "Review Mistakes". */
+    public void pressReview() {
+        reviewButton.doClick(0);
     }
 
     /** Presses "Back to Menu". */
