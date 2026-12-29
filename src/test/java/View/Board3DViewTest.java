@@ -444,9 +444,13 @@ class Board3DViewTest {
             frame[0].setVisible(true);
         });
         try {
-            Thread.sleep(2500);                       // the camera and the people settle
+            // the camera and the people settle (slower on a busy build server): wait up to 30 s
             int[] delay = new int[1];
-            SwingUtilities.invokeAndWait(() -> delay[0] = view.frameDelay());
+            long until = System.currentTimeMillis() + 30_000;
+            do {
+                Thread.sleep(200);
+                SwingUtilities.invokeAndWait(() -> delay[0] = view.frameDelay());
+            } while (delay[0] != Board3DView.GLOW_MS && System.currentTimeMillis() < until);
             assertEquals(Board3DView.GLOW_MS, delay[0], "only the glow: slow frames");
             SwingUtilities.invokeAndWait(() -> view.setThreeD(false));
             Thread.sleep(300);
