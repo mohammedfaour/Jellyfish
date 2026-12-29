@@ -78,9 +78,9 @@ public final class Warp {
                     double te = h / ez;
                     double uu = ((cam.px + (ex0 + ddx * x) * te) - minX) * su - 0.5;
                     double vv = ((cam.py + (ey0 + ddy * x) * te) - minY) * sv - 0.5;
-                    footY = Math.hypot(uu - tu, vv - tv);
+                    footY = Math.sqrt((uu - tu) * (uu - tu) + (vv - tv) * (vv - tv));
                 }
-                double foot = Math.max(Math.hypot(nextU - tu, nextV - tv), Math.min(footY, 1e6));
+                double foot = Math.max(Math.sqrt((nextU - tu) * (nextU - tu) + (nextV - tv) * (nextV - tv)), Math.min(footY, 1e6));
                 prevU = tu;
                 prevV = tv;
                 if (tu < -2 || tv < -2 || tu >= texW + 1 || tv >= texH + 1) {

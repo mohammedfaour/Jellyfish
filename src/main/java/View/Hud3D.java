@@ -70,6 +70,14 @@ final class Hud3D {
     private boolean statsOpen = true;
     private boolean statsChosen;
     private boolean settingsOpen;
+    /** Whether the camera follows the players, and how to change it. */
+    private java.util.function.BooleanSupplier cameraFollows = () -> true;
+    private Runnable toggleCamera = () -> { };
+
+    void setCamera(java.util.function.BooleanSupplier follows, Runnable toggle) {
+        cameraFollows = follows;
+        toggleCamera = toggle;
+    }
     private boolean helpOpen;
     private final List<Object[]> buttons = new ArrayList<>();   // {Rectangle, String action}
 
@@ -87,7 +95,7 @@ final class Hud3D {
     }
 
     void paint(Graphics2D g0, int w, int h, Game game, Theme theme, Stats stats, java.util.function.ToIntFunction<Player> home,
-               java.util.function.ToDoubleFunction<Player> progress, long now) {
+               java.util.function.ToDoubleFunction<Player> progress, java.util.function.ToIntFunction<Player> placeOf, long now) {
         if (source == null || game == null) {
             return;
         }
@@ -144,7 +152,15 @@ final class Hud3D {
                     glass(g, x - e, y - e, cw + 2 * e, ch + 2 * e, 18 * u + e, 0, new Color(col.getRed(), col.getGreen(), col.getBlue(), 28 + 18 * (3 - k)));
                 }
             }
-            glass(g, x, y, cw, ch, 18 * u, cur ? 0.58 : 0.42, cur ? col : null);
+            int place = placeOf.applyAsInt(p);
+            if (place > 0) {
+                // a finished player's card: a gold edge
+                for (int k = 2; k >= 1; k--) {
+                    int e = (int) (k * 2.5 * u);
+                    glass(g, x - e, y - e, cw + 2 * e, ch + 2 * e, 18 * u + e, 0, new Color(255, 200, 70, 40 + 30 * (2 - k)));
+                }
+            }
+            glass(g, x, y, cw, ch, 18 * u, cur ? 0.58 : 0.42, cur ? col : place > 0 ? new Color(255, 200, 70) : null);
             double ax = x + 32 * u, ay = y + ch / 2.0, ar = 20 * u;
             g.setColor(col);
             g.fill(new Ellipse2D.Double(ax - ar, ay - ar, 2 * ar, 2 * ar));
@@ -159,9 +175,16 @@ final class Hud3D {
             g.setFont(bold);
             g.drawString(fit(g, name, cw - 62 * u - 70 * u), tx, (int) (y + 27 * u));
             g.setFont(small);
-            g.setColor(cur ? brighter(col) : new Color(255, 255, 255, 150));
-            g.drawString(cur ? (source.isComputer(p) ? "Playing..." : "Your turn") : (source.isComputer(p) ? "Computer" : "Waiting"),
-                    tx, (int) (y + 47 * u));
+            if (place > 0) {
+                Celebration.trophy(g, tx + 7 * u, y + 42 * u, 14 * u);
+                g.setFont(theme.bodyFont(Font.BOLD, (float) (13.5 * u)));
+                g.setColor(new Color(255, 208, 80));
+                g.drawString(Celebration.ordinal(place) + " place", (int) (tx + 19 * u), (int) (y + 47 * u));
+            } else {
+                g.setColor(cur ? brighter(col) : new Color(255, 255, 255, 150));
+                g.drawString(cur ? (source.isComputer(p) ? "Playing..." : "Your turn") : (source.isComputer(p) ? "Computer" : "Waiting"),
+                        tx, (int) (y + 47 * u));
+            }
             int done = home.applyAsInt(p);
             for (int k = 0; k < 4; k++) {
                 double dx = x + cw - 62 * u + k * 13 * u, dy = y + 43 * u, r = 4.2 * u;
@@ -277,9 +300,11 @@ final class Hud3D {
         // ---- the settings menu and the help panel, over everything else
         if (settingsOpen) {
             String[] items = {"Music: " + (SoundManager.get().isMusicOn() ? "On" : "Off"),
-                "Sounds: " + (SoundManager.get().isSoundsOn() ? "On" : "Off"), "View: flat board", "Back to Menu"};
-            String[] actions = {"music", "sounds", "flat", "menu"};
-            int iw = (int) (210 * u), ih = (int) (44 * u);
+                "Sounds: " + (SoundManager.get().isSoundsOn() ? "On" : "Off"),
+                "Camera: " + (cameraFollows.getAsBoolean() ? "follows player" : "stays still"),
+                "View: flat board", "Back to Menu"};
+            String[] actions = {"music", "sounds", "camera", "flat", "menu"};
+            int iw = (int) (236 * u), ih = (int) (44 * u);
             int mx = w - m - iw, my = m + bs + (int) (10 * u);
             glass(g, mx, my, iw, ih * items.length + (int) (12 * u), 16 * u, 0.72, null);
             g.setFont(theme.bodyFont(Font.BOLD, (float) (15 * u)));
@@ -367,6 +392,9 @@ final class Hud3D {
                 case "sounds":
                     SoundManager.get().setSoundsOn(!SoundManager.get().isSoundsOn());
                     break;
+                case "camera":
+                    toggleCamera.run();
+                    break;
                 case "flat":
                     settingsOpen = false;
                     source.flatBoard();
@@ -406,6 +434,16 @@ final class Hud3D {
             }
         }
         return false;
+    }
+
+    /** @return the open and closed parts, to know when the controls must be drawn again */
+    String stateKey() {
+        return (statsOpen ? "S" : "s") + (statsChosen ? "C" : "c") + (settingsOpen ? "O" : "o") + (helpOpen ? "H" : "h");
+    }
+
+    /** @return the game screen behind the controls, or null */
+    Source source() {
+        return source;
     }
 
     boolean isStatsOpen() {

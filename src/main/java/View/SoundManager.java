@@ -34,7 +34,8 @@ public final class SoundManager {
 
     private final Path settingsFile;
     private final boolean canPlay;
-    private final Map<Sound, byte[]> files = new EnumMap<>(Sound.class);
+    private final Map<String, byte[]> files = new java.util.HashMap<>();
+    private final java.util.Random pick = new java.util.Random();
     private final BackgroundMusic music = new BackgroundMusic();
     private ExecutorService player;
     private boolean musicOn;
@@ -118,7 +119,9 @@ public final class SoundManager {
         if (!soundsOn || !canPlay) {
             return false;
         }
-        byte[] data = files.computeIfAbsent(sound, SoundManager::read);
+        java.util.List<String> names = sound.getFiles();
+        String name = names.get(names.size() == 1 ? 0 : pick.nextInt(names.size()));
+        byte[] data = files.computeIfAbsent(name, SoundManager::read);
         if (data == null) {
             return false;
         }

@@ -38,9 +38,17 @@ public final class People implements Shader.Sdf {
          * @param seatAngle the side of the table in degrees (0 = Red's side, 90 = Green's ...)
          */
         public Person(double seatAngle, double[] clothes, double[] skin, double[] hair, double lean) {
+            this(seatAngle, 0, clothes, skin, hair, lean);
+        }
+
+        /**
+         * @param seatAngle the side of the table in degrees
+         * @param along     how far to the side along that edge of the table (two people can share a side)
+         */
+        public Person(double seatAngle, double along, double[] clothes, double[] skin, double[] hair, double lean) {
             double t = Math.toRadians(seatAngle);
-            x = -Math.sin(t) * SEAT;
-            y = Math.cos(t) * SEAT;
+            x = -Math.sin(t) * SEAT + Math.cos(t) * along;
+            y = Math.cos(t) * SEAT + Math.sin(t) * along;
             lyX = Math.sin(t);
             lyY = -Math.cos(t);
             lxX = lyY;

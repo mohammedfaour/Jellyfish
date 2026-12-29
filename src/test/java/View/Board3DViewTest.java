@@ -126,6 +126,19 @@ class Board3DViewTest {
     }
 
     @Test
+    void whenTheCameraIsSetToStayStillItDoesNotTurn() throws Exception {
+        start(3);
+        SwingUtilities.invokeAndWait(() -> view.setCameraFollows(false));
+        SwingUtilities.invokeAndWait(() -> game.roll());          // 3: Red cannot move, Yellow's turn
+        runFor(2_000_000_000L, 4);
+        assertEquals(0.0, view.cameraTheta(), 1e-9, "no turn to Yellow");
+        assertTrue(Files.readString(folder.resolve("settings.properties")).contains("board3d.camera.follow=false"),
+                "the choice is remembered");
+        Board3DView again = new Board3DView(ThemeManager.get(), folder.resolve("settings.properties"));
+        assertFalse(again.isCameraFollowing());
+    }
+
+    @Test
     void aPieceHopsToItsNewSquare() throws Exception {
         start(6);
         SwingUtilities.invokeAndWait(() -> game.roll());
@@ -269,5 +282,103 @@ class Board3DViewTest {
         assertEquals(View.board3d.PieceScenes.TURBAN, Board3DView.hatFor("wood"));
         assertEquals(View.board3d.PieceScenes.KASA, Board3DView.hatFor("forest"));
         assertEquals(View.board3d.PieceScenes.SUN_HAT, Board3DView.hatFor("beach"));
+    }
+
+    /** Plays on (first legal move each time) until the test says stop. */
+    private void playUntil(java.util.function.BooleanSupplier stop) {
+        for (int step = 0; step < 100_000 && !stop.getAsBoolean() && !game.isOver(); step++) {
+            if (game.getPhase() == Game.Phase.WAITING_FOR_ROLL) {
+                game.roll();
+            } else if (game.getPhase() == Game.Phase.WAITING_FOR_ANSWER) {
+                game.answerQuestion(0);
+            } else if (game.getPhase() == Game.Phase.WAITING_FOR_SURPRISE_TARGET) {
+                game.chooseSurpriseTarget(game.getSurpriseTargets().get(0));
+            } else if (!game.getLegalMoves().isEmpty()) {
+                game.move(game.getLegalMoves().get(0));
+            } else {
+                break;
+            }
+        }
+    }
+
+    /** Lets the animation run on for up to this many seconds, or until the test says stop. */
+    private void runFor(double seconds, java.util.function.BooleanSupplier stop) throws Exception {
+        long[] now = {testClock};
+        for (double t = 0; t < seconds && !stop.getAsBoolean(); t += 0.05) {
+            now[0] += 50_000_000L;
+            SwingUtilities.invokeAndWait(() -> {
+                view.setClock(now[0]);
+                view.advance(now[0]);
+            });
+        }
+        testClock = now[0];
+    }
+
+    private long testClock = 2_000_000_000L;
+
+    /** A game of two or three players with a fair die, on the 3D table. */
+    private void startFair(String... names) throws Exception {
+        List<PlayerColor> colours = List.of(PlayerColor.RED, PlayerColor.GREEN, PlayerColor.YELLOW).subList(0, names.length);
+        GameConfig cfg = new GameConfig(Difficulty.EASY, List.of(names), colours);
+        game = new Game(cfg, new Model.RegularDie(new java.util.Random(7)), new java.util.Random(7));
+        SwingUtilities.invokeAndWait(() -> {
+            view = new Board3DView(ThemeManager.get(), folder.resolve("settings.properties"));
+            view.setSize(800, 600);
+            view.setClock(1_000_000_000L);
+            view.showGame(game);
+            game.addListener(view);
+        });
+        assertTrue(view.waitUntilReady(120_000));
+    }
+
+    @Test
+    void aPlayerWhoBringsAllPiecesHomeIsCelebratedAndGetsAPlace() throws Exception {
+        startFair("A", "B", "C");
+        SwingUtilities.invokeAndWait(() -> playUntil(() -> !game.getRanking().getFinishOrder().isEmpty()));
+        Model.Player first = game.getRanking().getFinishOrder().get(0);
+        runFor(300, () -> view.celebrationForTest() != null);
+
+        Celebration party = view.celebrationForTest();
+        assertNotNull(party, "fireworks for the player who finished");
+        assertFalse(party.isWin());
+        assertEquals(first.getName(), party.name());
+        assertEquals(1, party.place());
+        BufferedImage[] img = new BufferedImage[1];
+        SwingUtilities.invokeAndWait(() -> {
+            img[0] = view.picture(800, 600);
+            java.awt.Graphics2D g = img[0].createGraphics();
+            view.paintCelebration(g, 800, 600);     // draws without an error
+            g.dispose();
+        });
+        runFor(Celebration.PLAYER_SECONDS + 1, () -> false);
+        assertEquals(null, view.celebrationForTest(), "it ends by itself");
+    }
+
+    @Test
+    void theWinnerIsCelebratedBeforeTheResultsOpen() throws Exception {
+        startFair("A", "B");
+        SwingUtilities.invokeAndWait(() -> playUntil(() -> false));
+        assertTrue(game.isOver());
+        boolean[] opened = new boolean[1];
+        SwingUtilities.invokeAndWait(() -> view.celebrateWin(() -> opened[0] = true));
+        runFor(300, () -> view.celebrationForTest() != null);
+        assertNotNull(view.celebrationForTest());
+        assertTrue(view.celebrationForTest().isWin());
+        assertEquals(game.getRanking().getFirstPlace().getName(), view.celebrationForTest().name());
+        assertFalse(opened[0], "the results wait for the celebration");
+        runFor(Celebration.WIN_SECONDS + 1, () -> opened[0]);
+        assertTrue(opened[0], "then the results open");
+    }
+
+    @Test
+    void onTheFlatBoardTheResultsOpenAtOnce() throws Exception {
+        startFair("A", "B");
+        SwingUtilities.invokeAndWait(() -> {
+            view.setThreeD(false);
+            playUntil(() -> false);
+        });
+        boolean[] opened = new boolean[1];
+        SwingUtilities.invokeAndWait(() -> view.celebrateWin(() -> opened[0] = true));
+        assertTrue(opened[0]);
     }
 }

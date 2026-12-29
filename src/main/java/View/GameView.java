@@ -409,6 +409,21 @@ public class GameView extends ThemedPanel implements GameListener {
         return "";
     }
 
+    /**
+     * Celebrates the winner over the 3D table (fireworks, the places), then runs
+     * {@code then}; on the flat board it runs at once.
+     *
+     * @param then what to do after the celebration (open the results screen)
+     */
+    /** @return how long the board takes to move this piece (milliseconds), for the sounds */
+    public int landingMillis(Model.MoveResult result) {
+        return boardView.landingMillis(result);
+    }
+
+    public void celebrateThen(Runnable then) {
+        boardView.celebrateWin(then);
+    }
+
     /** Observer: no more rolls once the game is over. */
     @Override
     public void gameOver(Game game) {

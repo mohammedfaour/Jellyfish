@@ -12,6 +12,7 @@ import Model.RollResult;
 import View.board3d.Backdrop;
 import View.board3d.Bake;
 import View.board3d.People;
+import View.board3d.Scale;
 import View.board3d.PeopleLayer;
 import View.board3d.Camera3D;
 import View.board3d.DieThrow;
@@ -76,6 +77,13 @@ public class Board3DView extends BoardView {
 
     private static final long serialVersionUID = 1L;
     static final String SETTING = "board3d";
+    /** The setting: does the camera turn to each player, or stay where it is. */
+    static final String CAMERA_SETTING = "board3d.camera.follow";
+    /** True: the camera turns to the player whose turn it is; false: it stays (no turning at all). */
+    private boolean cameraFollows = true;
+    /** Measuring the speed with a test clock: draw the sharp background away from the screen as in the game. */
+    private static final boolean LIVE_FOR_TEST = Boolean.getBoolean("ludo.live");
+    private static final boolean PROFILE = Boolean.getBoolean("ludo.profile");
 
     private static final double ELEVATION = 30;
     private static final double FOCAL = 2.3;
@@ -85,8 +93,8 @@ public class Board3DView extends BoardView {
     private static final int TABLE_TEXTURE = 2048;
     private static final double SPRITE_SCALE = 700;
     private static final double EASY_CELL = 116.0 / 900.0;
-    private static final double TURN_SECONDS = 1.4;
-    private static final double HOP_SECONDS = 0.26;
+    private static final double TURN_SECONDS = 1.0;
+    private static final double HOP_SECONDS = 0.17;
     private static final int FOG = 0x030201;
 
     /** Linear colours of the pieces. */
@@ -104,6 +112,27 @@ public class Board3DView extends BoardView {
     private static final Map<Integer, MipTexture> TABLES = new ConcurrentHashMap<>();
     private static final Map<String, Sprite> SPRITES = new ConcurrentHashMap<>();
     private static final Map<Integer, Backdrop> BACKDROPS = new ConcurrentHashMap<>();
+    /**
+     * The heavy pictures made while the game goes on (pieces from a new side, the people,
+     * the sharp table after a turn) share out their work in this pool of their own, at low
+     * priority. The frames on the screen use Java's common pool, so they never wait behind
+     * that work: this is what stops the stutter while the camera turns or a piece hops.
+     */
+    private static final java.util.concurrent.ForkJoinPool BACKGROUND_POOL = new java.util.concurrent.ForkJoinPool(
+            Math.max(1, Runtime.getRuntime().availableProcessors() - 1), pool -> {
+                java.util.concurrent.ForkJoinWorkerThread t =
+                        java.util.concurrent.ForkJoinPool.defaultForkJoinWorkerThreadFactory.newThread(pool);
+                t.setDaemon(true);
+                t.setPriority(Thread.MIN_PRIORITY);
+                t.setName("3D table background " + t.getPoolIndex());
+                return t;
+            }, null, false);
+
+    /** Runs a job on its worker, with its parallel parts in {@link #BACKGROUND_POOL}. */
+    private static void inBackground(ExecutorService worker, Runnable job) {
+        worker.submit(() -> BACKGROUND_POOL.invoke(java.util.concurrent.ForkJoinTask.adapt(job)));
+    }
+
     private static final ExecutorService PEOPLE_WORKER = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "3D people");
         t.setDaemon(true);
@@ -166,14 +195,39 @@ public class Board3DView extends BoardView {
     private long turnStart = -1;
     private Camera3D camera;
     private BufferedImage background;
-    private double backgroundTheta = Double.NaN;
-    private double backgroundZoom = Double.NaN;
-    private boolean backgroundMoving;
+    private boolean cameraMoving;
+    private String backgroundKey;
+    private String fullKey;
+    private String pendingKey;
+    private BufferedImage fullImage;
+    private static final ExecutorService BG_WORKER = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "3D table picture");
+        t.setDaemon(true);
+        return t;
+    });
+
+    /** The background at half the pixels (fast), with the people if they are ready. */
+    private BufferedImage paintQuick(Camera3D camDev, Prepared p) {
+        int hw = Math.max(1, camDev.width / 2), hh = Math.max(1, camDev.height / 2);
+        quickImage = paintBackground(new Camera3D(camDev.theta, camDev.elevation, camDev.distance, camDev.focal, hw, hh),
+                p, true, null, quickImage);
+        return quickImage;
+    }
+
+    /** The quick picture, drawn into again each frame in motion; and the screen-sized copy of it. */
+    private BufferedImage quickImage;
+    private BufferedImage screenImage;
     /** When the camera moves closer to a piece that has just finished (nanoseconds), or -1. */
     private long zoomStart = -1;
 
     private final Map<Piece, Shown> shown = new IdentityHashMap<>();
     private final Map<PlayerColor, List<Piece>> finishOrder = new EnumMap<>(PlayerColor.class);
+    /** The celebration on the screen now (a player finished, or the game is over), or null. */
+    private Celebration celebration;
+    /** Players whose finish has been celebrated (or who had finished before this view saw the game). */
+    private final java.util.Set<Player> celebrated = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+    /** What to do after the game-over celebration (open the results), or null. */
+    private Runnable afterWin;
     private final List<Piece> lastHighlighted = new ArrayList<>();
     private DieThrow die;
     private DieThrow boostDie;
@@ -215,9 +269,12 @@ public class Board3DView extends BoardView {
         });
         Properties p = SettingsFile.load(settingsFile);
         use3D = Boolean.parseBoolean(p.getProperty(SETTING, "true").trim());
+        cameraFollows = Boolean.parseBoolean(p.getProperty(CAMERA_SETTING, "true").trim());
+        hud.setCamera(() -> cameraFollows, () -> setCameraFollows(!cameraFollows));
         themes.addListener(theme -> {
             prepared = null;     // the board's picture changes with the theme
             background = null;
+            fullKey = null;
         });
     }
 
@@ -254,6 +311,19 @@ public class Board3DView extends BoardView {
     }
 
     /** @param check the players the camera turns to (people, not computers) */
+    /** Turns the camera's following of the players on or off, and remembers the choice. */
+    void setCameraFollows(boolean on) {
+        cameraFollows = on;
+        SettingsFile.save(settingsFile, CAMERA_SETTING, Boolean.toString(on));
+        hudKey = null;
+        repaint();
+    }
+
+    /** @return true if the camera turns to the player whose turn it is */
+    boolean isCameraFollowing() {
+        return cameraFollows;
+    }
+
     public void setFollowedPlayers(Predicate<Player> check) {
         followed = check == null ? p -> true : check;
     }
@@ -271,6 +341,10 @@ public class Board3DView extends BoardView {
         peopleLayers.clear();
         peopleWanted.clear();
         finishOrder.clear();
+        celebration = null;
+        afterWin = null;
+        celebrated.clear();
+        celebrated.addAll(newGame.getRanking().getFinishOrder());
         captures.clear();
         questions.clear();
         die = null;
@@ -323,7 +397,7 @@ public class Board3DView extends BoardView {
         double[] start = {lx * c - ly * s, lx * s + ly * c, 0.42};
         double[] velocity = {vx * c - vy * s, vx * s + vy * c, 0.9};
         double[] spin = {random.nextGaussian() * 12, random.nextGaussian() * 12, random.nextGaussian() * 8};
-        DieThrow d = new DieThrow(start, velocity, spin, value, 2.2, random.nextLong() + n);
+        DieThrow d = new DieThrow(start, velocity, spin, value, 1.5, random.nextLong() + n);
         double ex = second ? 0.08 : 0.5, ey = second ? 1.32 : 1.27;
         d.endAt(ex * c - ey * s, ex * s + ey * c);
         return d;
@@ -341,6 +415,18 @@ public class Board3DView extends BoardView {
         if (!result.captured().isEmpty()) {
             captures.computeIfAbsent(result.piece().getColor(), c -> new int[2])[0] += result.captured().size();
         }
+    }
+
+    @Override
+    public int landingMillis(MoveResult result) {
+        if (!use3D) {
+            return super.landingMillis(result);
+        }
+        int n = MoveAnimation.frames(Math.max(0, result.fromProgress()), result.toProgress(),
+                MoveAnimation.MAX_FRAMES).size();
+        boolean fromCastle = result.fromProgress() == Piece.IN_CASTLE;
+        double secs = (fromCastle ? 0.36 : 0) + Math.max(0, n - 1) * HOP_SECONDS;
+        return (int) Math.round(secs * 1000);
     }
 
     @Override
@@ -372,7 +458,7 @@ public class Board3DView extends BoardView {
             Point cell = cellAtProgress(piece, frames.get(i));
             double[] w = centre(cell);
             double dist = Math.hypot(w[0] - last[0], w[1] - last[1]);
-            double secs = fromCastle && i == 0 ? 0.5 : HOP_SECONDS;
+            double secs = fromCastle && i == 0 ? 0.36 : HOP_SECONDS;
             s.path.add(new double[] {w[0], w[1], Math.min(0.22, 0.05 + 0.35 * dist), secs, 0});
             total += secs;
             last = w;
@@ -478,10 +564,15 @@ public class Board3DView extends BoardView {
                 busy = true;
             }
         }
+        boolean piecesMoving = busy;
+        celebrate(now, piecesMoving);
+        if (celebration != null) {
+            busy = true;
+        }
         // camera: turn to the player whose turn it is, once the pieces have stopped
         if (!busy && turnStart < 0) {
             Player current = game.getCurrentPlayer();
-            if (current != null && followed.test(current)) {
+            if (current != null && cameraFollows && followed.test(current)) {
                 double want = thetaFor(current.getColor());
                 if (angleDiff(want, theta) > 0.5) {
                     turnFrom = theta;
@@ -517,6 +608,97 @@ public class Board3DView extends BoardView {
             busy = true;     // the Roll button glows
         }
         return busy;
+    }
+
+    // ------------------------------------------------------------------ celebrations
+
+    /**
+     * Starts the celebration of a player who has just brought the last piece home, once the
+     * pieces have stopped, or the game-over celebration; ends the one on the screen when its
+     * time is up.
+     */
+    private void celebrate(long now, boolean piecesMoving) {
+        if (celebration != null && celebration.isOver(now)) {
+            boolean win = celebration.isWin();
+            celebration = null;
+            if (win) {
+                openResults();
+                return;
+            }
+        }
+        if (celebration != null || piecesMoving || game == null) {
+            return;
+        }
+        if (afterWin != null) {
+            celebrated.addAll(game.getRanking().getFinishOrder());
+            List<Celebration.Line> lines = new ArrayList<>();
+            for (Player p : places()) {
+                lines.add(new Celebration.Line(game.getRanking().getRank(p), p.getName(),
+                        currentTheme().playerColor(p.getColor())));
+            }
+            Player winner = game.getRanking().getFirstPlace();
+            celebration = Celebration.won(winner.getName(), currentTheme().playerColor(winner.getColor()), lines, now);
+            return;
+        }
+        for (Player p : game.getRanking().getFinishOrder()) {
+            if (celebrated.add(p)) {
+                celebration = Celebration.finished(p.getName(), currentTheme().playerColor(p.getColor()),
+                        game.getRanking().getRank(p), now);
+                SoundManager.get().play(Sound.WIN);
+                return;
+            }
+        }
+    }
+
+    /** @return every player, in the order of their places */
+    private List<Player> places() {
+        List<Player> all = new ArrayList<>(game.getPlayers());
+        all.sort(Comparator.comparingInt(p -> game.getRanking().isRanked(p) ? game.getRanking().getRank(p) : 99));
+        return all;
+    }
+
+    /**
+     * The game is over: celebrate the winner over the 3D table, then run {@code then}
+     * (which opens the results screen). Without the 3D table it runs at once.
+     */
+    void celebrateWin(Runnable then) {
+        boolean onScreen = isShowing() || fixedClock >= 0;      // tests use their own clock
+        if (!use3D || !onScreen || game == null || game.getRanking().getFirstPlace() == null) {
+            then.run();
+            return;
+        }
+        afterWin = then;
+        start();
+    }
+
+    private void openResults() {
+        Runnable then = afterWin;
+        afterWin = null;
+        celebration = null;
+        if (then != null) {
+            then.run();
+        }
+    }
+
+    /** @return the place shown on a player's card, or 0 while the finish is not celebrated yet */
+    private int shownPlace(Player p) {
+        if (game == null || !game.getRanking().isRanked(p)) {
+            return 0;
+        }
+        return celebrated.contains(p) ? game.getRanking().getRank(p) : 0;
+    }
+
+    /** Draws the celebration over the table and the controls. */
+    void paintCelebration(Graphics2D g, int w, int h) {
+        Celebration c = celebration;
+        if (c != null && use3D) {
+            c.paint(g, w, h, clock(), currentTheme());
+        }
+    }
+
+    /** @return the celebration on the screen (tests) */
+    Celebration celebrationForTest() {
+        return celebration;
     }
 
     private boolean isFinished(Piece piece) {
@@ -692,7 +874,7 @@ public class Board3DView extends BoardView {
         g.dispose();
         int[] pixels = picture.getRGB(0, 0, BOARD_PICTURE, BOARD_PICTURE, null, 0, BOARD_PICTURE);
         String lightKey = b.getDifficulty() + "/" + grid;
-        WORKER.submit(() -> {
+        inBackground(WORKER, () -> {
             try {
                 TableScene scene = new TableScene(grid, cellW, originW, tiles, castles, BoardLayout.CASTLE_SIZE,
                         new int[] {centre.x, centre.y}, slots.toArray(new double[0][]), themeIndex);
@@ -707,6 +889,11 @@ public class Board3DView extends BoardView {
                 }
                 Backdrop backdrop = BACKDROPS.computeIfAbsent(themeIndex, Backdrop::make);
                 Prepared p = new Prepared(forGame, themeId, scene, boardPixels, table, backdrop, themeIndex);
+                // a few frames of a turn drawn off the screen: Java gets its fast code ready now,
+                // not in the middle of the first camera turn
+                for (int i = 0; i < 8; i++) {
+                    paintBackground(new Camera3D(i * 11.0, ELEVATION, 3.4, FOCAL, 800, 450), p, true, null);
+                }
                 SwingUtilities.invokeLater(() -> {
                     preparing = false;
                     if (forGame == game) {
@@ -763,7 +950,7 @@ public class Board3DView extends BoardView {
     private void requestSprite(PlayerColor color, boolean fez, int bucket, int res) {
         int hat = hatFor(currentTheme().id());
         if (!SPRITES.containsKey(spriteKey(color, fez, bucket, res) + "#" + hat)) {
-            SPRITE_WORKER.submit(() -> {
+            inBackground(SPRITE_WORKER, () -> {
                 spriteNow(color, fez, bucket, res);
                 SwingUtilities.invokeLater(this::repaint);
             });
@@ -820,13 +1007,58 @@ public class Board3DView extends BoardView {
         Graphics2D g = (Graphics2D) graphics.create();
         renderFrame(g, getWidth(), getHeight(), p);
         paintHud(g, getWidth(), getHeight());
+        paintCelebration(g, getWidth(), getHeight());
         g.dispose();
     }
 
     /** Draws the controls over the table. */
     void paintHud(Graphics2D g, int w, int h) {
-        hud.paint(g, w, h, game, currentTheme(), new Hud3D.Stats(captures, questions),
-                player -> player.getFinishedPieceCount(board), this::progressOf, clock());
+        if (!hud.hasSource() || game == null) {
+            return;
+        }
+        // the controls change a few times a second at most: draw them into a picture only then
+        double ds = Math.max(1, Math.abs(g.getTransform().getScaleX()));
+        String key = hudKey(w, h, ds);
+        if (hudImage == null || !key.equals(hudKey)) {
+            int dw = (int) Math.round(w * ds), dh = (int) Math.round(h * ds);
+            if (hudImage == null || hudImage.getWidth() != dw || hudImage.getHeight() != dh) {
+                hudImage = new BufferedImage(Math.max(1, dw), Math.max(1, dh), BufferedImage.TYPE_INT_ARGB);
+            }
+            Graphics2D hg = hudImage.createGraphics();
+            hg.setComposite(AlphaComposite.Clear);
+            hg.fillRect(0, 0, hudImage.getWidth(), hudImage.getHeight());
+            hg.setComposite(AlphaComposite.SrcOver);
+            hg.scale(ds, ds);
+            hud.paint(hg, w, h, game, currentTheme(), new Hud3D.Stats(captures, questions),
+                    player -> player.getFinishedPieceCount(board), this::progressOf, this::shownPlace, clock());
+            hg.dispose();
+            hudKey = key;
+        }
+        Graphics2D d = (Graphics2D) g.create();
+        d.scale(1 / ds, 1 / ds);
+        d.drawImage(hudImage, 0, 0, null);
+        d.dispose();
+    }
+
+    private BufferedImage hudImage;
+    private String hudKey;
+
+    private String hudKey(int w, int h, double ds) {
+        Hud3D.Source src = hud.source();
+        StringBuilder k = new StringBuilder();
+        k.append(w).append('x').append(h).append('@').append(ds).append(hud.stateKey())
+                .append(src.message()).append('|').append(src.time()).append('|').append(src.canRoll());
+        if (src.canRoll()) {
+            k.append(Math.round((Math.sin(clock() / 1e9 * 3.2) + 1) * 4));   // the glow of Roll, in steps
+        }
+        k.append(game.getCurrentPlayer() == null ? "" : game.getCurrentPlayer().getColor());
+        for (Player p : game.getPlayers()) {
+            k.append(p.getFinishedPieceCount(board)).append(Math.round(progressOf(p) * 100)).append('#').append(shownPlace(p));
+            int[] c = captures.get(p.getColor()), q = questions.get(p.getColor());
+            k.append(c == null ? "-" : c[0] + "." + c[1]).append(q == null ? "-" : q[0] + "." + q[1]);
+        }
+        k.append(cameraFollows).append(SoundManager.get().isMusicOn()).append(SoundManager.get().isSoundsOn()).append(currentTheme().id());
+        return k.toString();
     }
 
     /** @return how far the player's pieces are on their way home together, 0 to 1 */
@@ -844,6 +1076,18 @@ public class Board3DView extends BoardView {
     boolean overlayClick(int x, int y) {
         if (!use3D || !isReady()) {
             return false;
+        }
+        Celebration c = celebration;
+        if (c != null) {
+            if (c.isWin()) {
+                if (c.onResults(x, y)) {
+                    openResults();      // "See results"
+                }
+            } else {
+                celebration = null;     // a click ends a player's celebration early
+                repaint();
+            }
+            return true;
         }
         boolean took = hud.click(x, y);
         if (took) {
@@ -879,18 +1123,68 @@ public class Board3DView extends BoardView {
         Camera3D cam = cameraFor(zoom, width, height);
         Camera3D camDev = cameraFor(zoom, dw, dh);
         boolean moving = turnStart >= 0 || zoom > 0;
-        if (background == null || background.getWidth() != dw || background.getHeight() != dh
-                || backgroundTheta != theta || backgroundZoom != zoom || backgroundMoving != moving) {
-            background = paintBackground(camDev, p, moving);
-            backgroundTheta = theta;
-            backgroundZoom = zoom;
-            backgroundMoving = moving;
+        BufferedImage settled = null;
+        if (!moving) {
+            BufferedImage ready = peopleLayer(camDev, p);
+            if (ready != null && (clock() - arrivedAt) / 1e9 >= 0.6) {
+                settled = ready;      // faded in: drawn into the background once
+            }
+        }
+        cameraMoving = moving;
+        String want = dw + "x" + dh + "/" + theta + "/" + zoom + "/" + System.identityHashCode(settled) + "/" + p.hashCode();
+        if (moving) {
+            // in motion: a quick picture at half the pixels every frame (the motion hides it)
+            background = paintQuick(camDev, p);
+            backgroundKey = null;
+        } else if (!want.equals(fullKey)) {
+            if (fixedClock >= 0 && !LIVE_FOR_TEST) {
+                fullImage = paintBackground(camDev, p, false, settled);     // tests and films: at once
+                fullKey = want;
+                background = fullImage;
+            } else {
+                // at rest: the sharp picture is drawn away from the screen's thread, so nothing
+                // stops; until it is ready the quick picture stands in
+                if (!want.equals(pendingKey)) {
+                    pendingKey = want;
+                    BufferedImage people = settled;
+                    inBackground(BG_WORKER, () -> {
+                        long tb = System.nanoTime();
+                        BufferedImage full = paintBackground(camDev, p, false, people);
+                        if (PROFILE) {
+                            System.err.printf("background %.1f ms%n", (System.nanoTime() - tb) / 1e6);
+                        }
+                        SwingUtilities.invokeLater(() -> {
+                            if (want.equals(pendingKey)) {
+                                fullImage = full;
+                                fullKey = want;
+                                repaint();
+                            }
+                        });
+                    });
+                }
+                if (!want.equals(backgroundKey)) {
+                    background = paintQuick(camDev, p);
+                    backgroundKey = want;
+                }
+            }
+        } else {
+            background = fullImage;
         }
         Graphics2D bg = (Graphics2D) g.create();
         bg.scale(1 / sx, 1 / sy);
-        bg.drawImage(background, 0, 0, null);
-        // the people at the table, once the camera rests on a side (they fade in)
-        if (turnStart < 0) {
+        if (background.getWidth() == dw && background.getHeight() == dh) {
+            bg.drawImage(background, 0, 0, null);
+        } else {
+            // made bigger in the pixels (fast, on every core), then copied 1:1
+            if (screenImage == null || screenImage.getWidth() != dw || screenImage.getHeight() != dh) {
+                screenImage = new BufferedImage(dw, dh, BufferedImage.TYPE_INT_RGB);
+            }
+            Scale.up(((DataBufferInt) background.getRaster().getDataBuffer()).getData(), background.getWidth(),
+                    background.getHeight(), ((DataBufferInt) screenImage.getRaster().getDataBuffer()).getData(), dw, dh, false);
+            bg.drawImage(screenImage, 0, 0, null);
+        }
+        // the people at the table while they fade in (then they are part of the background)
+        if (turnStart < 0 && settled == null) {
             BufferedImage people = peopleLayer(camDev, p);
             if (people != null) {
                 // get the other sides ready too, so the people are there when the camera turns
@@ -984,10 +1278,7 @@ public class Board3DView extends BoardView {
             withFez = null;
         }
         Sprite use = withFez != null ? withFez : body;
-        AffineTransform at = new AffineTransform();
-        at.translate(base[0] - use.anchorX * sx, base[1] - use.anchorY * sy);
-        at.scale(sx, sy);
-        g.drawImage(use.image, at, null);
+        drawSprite(g, use, base[0], base[1], sx, sy);
         Rectangle r = new Rectangle((int) (base[0] - use.anchorX * sx), (int) (base[1] - use.anchorY * sy),
                 (int) (use.image.getWidth() * sx), (int) (use.image.getHeight() * sy));
         pieceBounds.put(piece, r);
@@ -998,10 +1289,7 @@ public class Board3DView extends BoardView {
                 double drop = (1 - bounceOut(fezT / 0.55)) * 140;
                 Graphics2D gg = (Graphics2D) g.create();
                 gg.clip(new Rectangle(r.x - 20, -10000, r.width + 40, (int) (r.y + r.height * 0.34) + 10000));
-                AffineTransform ft = new AffineTransform();
-                ft.translate(base[0] - fez.anchorX * sx, base[1] - fez.anchorY * sy - drop);
-                ft.scale(sx, sy);
-                gg.drawImage(fez.image, ft, null);
+                drawSprite(gg, fez, base[0], base[1] - drop, sx, sy);
                 gg.dispose();
             }
         }
@@ -1016,6 +1304,64 @@ public class Board3DView extends BoardView {
                 sparkle(g, base[0], r.y + r.height * 0.15, fezT - 0.55, r.width);
             }
         }
+    }
+
+    /** Pictures of pieces already shrunk to the size they are drawn at (by sprite and size step). */
+    private final Map<String, BufferedImage> shrunk = new java.util.LinkedHashMap<String, BufferedImage>(64, 0.75f, true) {
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, BufferedImage> eldest) {
+            return size() > 160;
+        }
+    };
+
+    /**
+     * Draws a sprite with its base at (x, y). Shrinking a big picture every frame is slow, so
+     * it is shrunk once (in good quality) to its size on the screen, in steps of 3%, and then
+     * copied pixel for pixel in the screen's real pixels.
+     */
+    private void drawSprite(Graphics2D g, Sprite sp, double x, double y, double scaleX, double scaleY) {
+        double ds = deviceScale;
+        double s = Math.sqrt(scaleX * scaleY);
+        if (cameraMoving) {
+            Graphics2D d = (Graphics2D) g.create();
+            d.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            AffineTransform at = new AffineTransform();
+            at.translate(x - sp.anchorX * scaleX, y - sp.anchorY * scaleY);
+            at.scale(scaleX, scaleY);
+            d.drawImage(sp.image, at, null);
+            d.dispose();
+            return;
+        }
+        int step = (int) Math.round(Math.log(s * ds) / Math.log(1.03));
+        double qs = Math.pow(1.03, step);
+        String key = System.identityHashCode(sp) + ":" + step;
+        BufferedImage img = shrunk.get(key);
+        if (img == null) {
+            int w = Math.max(1, (int) Math.round(sp.image.getWidth() * qs)), h = Math.max(1, (int) Math.round(sp.image.getHeight() * qs));
+            long ts = System.nanoTime();
+            img = qs < 1 ? SharpPicture.shrink(sp.image, w, h) : sp.image;
+            if (PROFILE) {
+                System.err.printf("shrink %.1f ms%n", (System.nanoTime() - ts) / 1e6);
+            }
+            shrunk.put(key, img);
+        }
+        double fx = scaleX / s, fy = scaleY / s;       // squash and stretch while hopping
+        double px = x * ds - sp.anchorX * qs * fx, py = y * ds - sp.anchorY * qs * fy;
+        double k = img == sp.image ? qs : 1;
+        Graphics2D d = (Graphics2D) g.create();
+        d.scale(1 / ds, 1 / ds);
+        if (Math.abs(fx - 1) < 0.005 && Math.abs(fy - 1) < 0.005 && k == 1) {
+            d.drawImage(img, (int) Math.round(px), (int) Math.round(py), null);
+        } else {
+            d.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            AffineTransform at = new AffineTransform();
+            at.translate(px, py);
+            at.scale(fx * k, fy * k);
+            d.drawImage(img, at, null);
+        }
+        d.dispose();
     }
 
     private Camera3D cameraFor(double zoom, int w, int h) {
@@ -1052,14 +1398,22 @@ public class Board3DView extends BoardView {
         cam.project(pos[0], pos[1], pos[2], scr);
         double ppu = Math.min(1400, cam.scaleAt(scr[2]) * deviceScale * 1.1);
         boolean gold = d == boostDie;
+        if (!d.stopped(time) || cameraMoving) {
+            drawFastDie(g, cam, pos, rot, d.faces, gold);
+            return;
+        }
         Object key = java.util.Arrays.asList(System.identityHashCode(d), step, (int) ppu, theta);
         Sprite sp = d == die && key.equals(lastDieKey) ? lastDie : null;
         if (sp == null) {
+            long tdie = System.nanoTime();
             sp = Sprite.render(new PieceScenes.Die(rot, d.faces, gold), cam, ppu,
                     PieceScenes.DIE_HALF * 1.8, -PieceScenes.DIE_HALF * 1.8, PieceScenes.DIE_HALF * 1.8);
             if (d == die) {
                 lastDie = sp;
                 lastDieKey = key;
+            }
+            if (PROFILE) {
+                System.err.printf("die %.1f ms%n", (System.nanoTime() - tdie) / 1e6);
             }
         }
         double scale = cam.scaleAt(scr[2]) / sp.pixelsPerUnit;
@@ -1081,6 +1435,174 @@ public class Board3DView extends BoardView {
         double in = Math.min(1, t / 0.7), out = Math.max(0, Math.min(1, (t - 2.3) / 0.9));
         double a = in * in * (3 - 2 * in), b = out * out * (3 - 2 * out);
         return a * (1 - b);
+    }
+
+    /**
+     * A die drawn from its six faces as shapes (fast enough for every frame while it rolls):
+     * rounded faces lit by the lamp, and round pips. When it stops, the ray-marched die is drawn.
+     */
+    private static void drawFastDie(Graphics2D g0, Camera3D cam, double[] pos, double[] rot, int[] faces, boolean gold) {
+        Graphics2D g = (Graphics2D) g0.create();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        double h = PieceScenes.DIE_HALF;
+        double[] toCam = cam.towardsCamera();
+        double[] lamp = {-0.35, 0.45, 0.82};
+        double ll = Math.sqrt(lamp[0] * lamp[0] + lamp[1] * lamp[1] + lamp[2] * lamp[2]);
+        List<Object[]> visible = new ArrayList<>();
+        double[] scr = new double[3];
+        for (int f = 0; f < 6; f++) {
+            int axis = f / 2;
+            double sg = f % 2 == 1 ? -1 : 1;
+            double nx = rot[axis] * sg, ny = rot[3 + axis] * sg, nz = rot[6 + axis] * sg;
+            if (nx * toCam[0] + ny * toCam[1] + nz * toCam[2] <= 0.02) {
+                continue;
+            }
+            int ua = (axis + 1) % 3, va = (axis + 2) % 3;
+            double[] n = {nx, ny, nz}, u = {rot[ua], rot[3 + ua], rot[6 + ua]}, v = {rot[va], rot[3 + va], rot[6 + va]};
+            double[] c = {pos[0] + n[0] * h, pos[1] + n[1] * h, pos[2] + n[2] * h};
+            cam.project(c[0], c[1], c[2], scr);
+            visible.add(new Object[] {scr[2], f, n, u, v, c});
+        }
+        visible.sort(Comparator.comparingDouble((Object[] o) -> -(double) o[0]));
+        // the body first: the outline of the whole cube, with round corners, so nothing of the
+        // table shows between the faces (the rounded edges of a real die)
+        // the visible faces of a cube together are exactly its outline: filled whole (square
+        // corners) they leave no gap, whatever the turn and whatever the outline code finds
+        java.awt.geom.Area body = new java.awt.geom.Area();
+        for (Object[] o : visible) {
+            double[] c = (double[]) o[5], u = (double[]) o[3], v = (double[]) o[4];
+            Path2D.Double quad = new Path2D.Double();
+            double[][] cs = {{1, 1}, {-1, 1}, {-1, -1}, {1, -1}};
+            for (int i = 0; i < 4; i++) {
+                double[] q = pt(cam, c, u, v, h * cs[i][0] * 0.985, h * cs[i][1] * 0.985);
+                if (i == 0) {
+                    quad.moveTo(q[0], q[1]);
+                } else {
+                    quad.lineTo(q[0], q[1]);
+                }
+            }
+            quad.closePath();
+            body.add(new java.awt.geom.Area(quad));
+        }
+        java.awt.Shape outline = dieOutline(cam, pos, rot, h * 0.94);
+        if (outline != null) {
+            body.add(new java.awt.geom.Area(outline));
+        }
+        if (!body.isEmpty()) {
+            double shadeSum = 0;
+            for (Object[] o : visible) {
+                double[] n = (double[]) o[2];
+                shadeSum += 0.55 + 0.45 * Math.max(0, (n[0] * lamp[0] + n[1] * lamp[1] + n[2] * lamp[2]) / ll);
+            }
+            double edge = (visible.isEmpty() ? 0.7 : shadeSum / visible.size()) * 0.86;
+            Color bodyColour = gold ? new Color(clamp(245 * edge), clamp(185 * edge), clamp(80 * edge))
+                    : new Color(clamp(238 * edge), clamp(232 * edge), clamp(218 * edge));
+            java.awt.geom.Rectangle2D bb = body.getBounds2D();
+            float round = (float) Math.max(1.5, Math.min(bb.getWidth(), bb.getHeight()) * 0.09);
+            g.setColor(bodyColour);
+            g.fill(body);
+            g.setStroke(new BasicStroke(round, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.draw(body);
+        }
+        double[][] pips = {{}, {0, 0}, {-1, -1, 1, 1}, {-1, -1, 0, 0, 1, 1}, {-1, -1, 1, -1, -1, 1, 1, 1},
+            {-1, -1, 1, -1, 0, 0, -1, 1, 1, 1}, {-1, -1, 1, -1, -1, 0, 1, 0, -1, 1, 1, 1}};
+        for (Object[] o : visible) {
+            int f = (int) o[1];
+            double[] n = (double[]) o[2], u = (double[]) o[3], v = (double[]) o[4], c = (double[]) o[5];
+            double lit = Math.max(0, (n[0] * lamp[0] + n[1] * lamp[1] + n[2] * lamp[2]) / ll);
+            double shade = 0.55 + 0.45 * lit;
+            // a rounded square: corners pulled in along the edges
+            Path2D.Double face = new Path2D.Double();
+            double[][] corners = {{1, 1}, {-1, 1}, {-1, -1}, {1, -1}};
+            double r = 0.9, k = 0.24;
+            for (int i = 0; i < 4; i++) {
+                double[] a = corners[i], b = corners[(i + 1) % 4];
+                double[] p1 = pt(cam, c, u, v, h * r * (a[0] + (b[0] - a[0]) * k), h * r * (a[1] + (b[1] - a[1]) * k));
+                double[] p2 = pt(cam, c, u, v, h * r * (b[0] + (a[0] - b[0]) * k), h * r * (b[1] + (a[1] - b[1]) * k));
+                double[] cb = pt(cam, c, u, v, h * r * b[0], h * r * b[1]);
+                double[] nb = corners[(i + 2) % 4];
+                double[] p3 = pt(cam, c, u, v, h * r * (b[0] + (nb[0] - b[0]) * k), h * r * (b[1] + (nb[1] - b[1]) * k));
+                if (i == 0) {
+                    face.moveTo(p1[0], p1[1]);
+                } else {
+                    face.lineTo(p1[0], p1[1]);
+                }
+                face.lineTo(p2[0], p2[1]);
+                face.quadTo(cb[0], cb[1], p3[0], p3[1]);
+            }
+            face.closePath();
+            Color base = gold ? new Color(clamp(245 * shade), clamp(185 * shade), clamp(80 * shade))
+                    : new Color(clamp(238 * shade), clamp(232 * shade), clamp(218 * shade));
+            g.setColor(base);
+            g.fill(face);
+            g.setColor(new Color(0, 0, 0, 45));
+            g.setStroke(new BasicStroke(1f));
+            g.draw(face);
+            double[] list = pips[faces[f]];
+            g.setColor(gold ? new Color(70, 25, 10) : new Color(25, 20, 18));
+            for (int i = 0; i < list.length; i += 2) {
+                double pu = list[i] * h * 0.46, pv = list[i + 1] * h * 0.46;
+                double[] centre = pt(cam, c, u, v, pu, pv);
+                double[] ax = pt(cam, c, u, v, pu + h * 0.14, pv);
+                double[] ay = pt(cam, c, u, v, pu, pv + h * 0.14);
+                AffineTransform t = new AffineTransform(ax[0] - centre[0], ax[1] - centre[1], ay[0] - centre[0], ay[1] - centre[1],
+                        centre[0], centre[1]);
+                g.fill(t.createTransformedShape(new java.awt.geom.Ellipse2D.Double(-1, -1, 2, 2)));
+            }
+        }
+        g.dispose();
+    }
+
+    /** @return the outline on the screen of a cube of this half size (the hull of its 8 corners) */
+    private static java.awt.Shape dieOutline(Camera3D cam, double[] pos, double[] rot, double half) {
+        List<double[]> pts = new ArrayList<>();
+        double[] p = new double[3];
+        for (int i = 0; i < 8; i++) {
+            double a = (i & 1) == 0 ? -half : half, b = (i & 2) == 0 ? -half : half, c = (i & 4) == 0 ? -half : half;
+            cam.project(pos[0] + rot[0] * a + rot[1] * b + rot[2] * c, pos[1] + rot[3] * a + rot[4] * b + rot[5] * c,
+                    pos[2] + rot[6] * a + rot[7] * b + rot[8] * c, p);
+            if (p[2] <= 0) {
+                return null;
+            }
+            pts.add(new double[] {p[0], p[1]});
+        }
+        pts.sort((x, y) -> x[0] != y[0] ? Double.compare(x[0], y[0]) : Double.compare(x[1], y[1]));
+        double[][] hull = new double[17][];
+        int k = 0;
+        int n = pts.size();
+        for (int i = 0; i < n; i++) {                 // lower hull (monotone chain)
+            while (k >= 2 && cross(hull[k - 2], hull[k - 1], pts.get(i)) <= 0) {
+                k--;
+            }
+            hull[k++] = pts.get(i);
+        }
+        for (int i = n - 2, t = k + 1; i >= 0; i--) {  // upper hull
+            while (k >= t && cross(hull[k - 2], hull[k - 1], pts.get(i)) <= 0) {
+                k--;
+            }
+            hull[k++] = pts.get(i);
+        }
+        k--;                                          // the last point is the first again
+        Path2D.Double out = new Path2D.Double();
+        for (int i = 0; i < k; i++) {
+            if (i == 0) {
+                out.moveTo(hull[i][0], hull[i][1]);
+            } else {
+                out.lineTo(hull[i][0], hull[i][1]);
+            }
+        }
+        out.closePath();
+        return out;
+    }
+
+    private static double cross(double[] o, double[] a, double[] b) {
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    }
+
+    private static double[] pt(Camera3D cam, double[] c, double[] u, double[] v, double a, double b) {
+        double[] p = new double[3];
+        cam.project(c[0] + u[0] * a + v[0] * b, c[1] + u[1] * a + v[1] * b, c[2] + u[2] * a + v[2] * b, p);
+        return p;
     }
 
     private static double bounceOut(double t) {
@@ -1208,24 +1730,38 @@ public class Board3DView extends BoardView {
      * screen's real pixels. While the camera moves the table is drawn at half size (the motion
      * hides it); when it stops, everything is drawn again at full size.
      */
-    private BufferedImage paintBackground(Camera3D cam, Prepared p, boolean moving) {
+    private BufferedImage paintBackground(Camera3D cam, Prepared p, boolean moving, BufferedImage people) {
+        return paintBackground(cam, p, moving, people, null);
+    }
+
+    /**
+     * @param reuse a picture of the right size to draw into again (the screen's thread only,
+     *              so a frame in motion makes no new pictures for the memory cleaner), or null
+     */
+    private BufferedImage paintBackground(Camera3D cam, Prepared p, boolean moving, BufferedImage people,
+                                          BufferedImage reuse) {
         int w = cam.width, h = cam.height;
-        BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+        BufferedImage img = reuse != null && reuse.getWidth() == w && reuse.getHeight() == h
+                ? reuse : new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
         int[] px = ((DataBufferInt) img.getRaster().getDataBuffer()).getData();
+        if (moving) {
+            // in motion the room and the table are both out of focus: drawn together at half
+            // these pixels and made bigger once
+            int hw = Math.max(1, w / 2), hh = Math.max(1, h / 2);
+            int[] small = new int[hw * hh];
+            Camera3D low = new Camera3D(cam.theta, cam.elevation, cam.distance, cam.focal, hw, hh);
+            paintRoomPixels(small, low, p, 1);
+            Warp.plane(small, low, TableScene.TABLE_Z, p.table, -Bake.TABLE_HALF, -Bake.TABLE_HALF,
+                    2 * Bake.TABLE_HALF, true, FOG, true);
+            Scale.up(small, hw, hh, px, w, h, false);
+        } else {
+            paintRoomPixels(px, cam, p, 2);
+        }
         Graphics2D g = img.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
-        paintRoom(g, cam, p, moving ? 3 : 2);
-        if (moving) {
-            int hw = Math.max(1, w / 2), hh = Math.max(1, h / 2);
-            BufferedImage half = new BufferedImage(hw, hh, BufferedImage.TYPE_INT_ARGB);
-            int[] hp = ((DataBufferInt) half.getRaster().getDataBuffer()).getData();
-            Camera3D small = new Camera3D(cam.theta, cam.elevation, cam.distance, cam.focal, hw, hh);
-            Warp.plane(hp, small, TableScene.TABLE_Z, p.table, -Bake.TABLE_HALF, -Bake.TABLE_HALF,
-                    2 * Bake.TABLE_HALF, true, FOG | 0xff000000);
-            g.drawImage(half, 0, 0, w, h, null);
-        } else {
+        if (!moving) {
             Warp.plane(px, cam, TableScene.TABLE_Z, p.table, -Bake.TABLE_HALF, -Bake.TABLE_HALF,
                     2 * Bake.TABLE_HALF, true, FOG);
         }
@@ -1235,8 +1771,34 @@ public class Board3DView extends BoardView {
                 new int[] {150, 88, 46}, new int[] {70, 38, 18});
         g.dispose();
         Warp.plane(px, cam, 0, p.board, -1, -1, 2, false, FOG, moving);
+        if (people != null) {
+            Graphics2D pg = img.createGraphics();
+            pg.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            pg.drawImage(people, 0, 0, w, h, null);
+            pg.dispose();
+        }
         applyVignette(px, w, h);   // a soft dark edge, like a camera lens
         return img;
+    }
+
+    /** The room around the table, straight into the pixels (out of focus: fewer pixels, smoothed up). */
+    private void paintRoomPixels(int[] px, Camera3D cam, Prepared p, int step) {
+        int w = cam.width, h = cam.height;
+        if (p.backdrop == null) {
+            java.util.Arrays.fill(px, 0, w * h, 0xff0b0705);
+            return;
+        }
+        double bright = p.themeIndex == Backdrop.BEACH ? 1.0 : 0.9;
+        if (step == 1) {
+            java.util.Arrays.fill(px, 0, w * h, 0xff0b0705);
+            p.backdrop.draw(px, cam, bright);
+            return;
+        }
+        int sw = Math.max(1, w / step), sh = Math.max(1, h / step);
+        int[] small = new int[sw * sh];
+        java.util.Arrays.fill(small, 0xff0b0705);
+        p.backdrop.draw(small, new Camera3D(cam.theta, cam.elevation, cam.distance, cam.focal, sw, sh), bright);
+        Scale.up(small, sw, sh, px, w, h, false);
     }
 
     /** The room around the table (behind and below it). */
@@ -1265,21 +1827,38 @@ public class Board3DView extends BoardView {
         return themeIndex == Backdrop.FOREST ? People.KIMONO : themeIndex == Backdrop.BEACH ? People.SHIRT : People.KURTA;
     }
 
-    /** The people sitting at the table for a camera on this side: every other player in the game. */
+    /**
+     * The people sitting at the table for a camera on this side: every other player in the
+     * game. The places opposite the camera are filled first, so a game of two or three does
+     * not leave the far side of the table empty: one other player sits opposite, two share
+     * the far side, three sit on the three other sides.
+     */
     private List<People.Person> peopleFor(double seat) {
         List<People.Person> out = new ArrayList<>();
         double[][] skins = {{0.45, 0.27, 0.17}, {0.58, 0.38, 0.26}, {0.32, 0.18, 0.11}, {0.52, 0.33, 0.21}};
         double[][] hairs = {{0.03, 0.02, 0.015}, {0.05, 0.03, 0.02}, {0.02, 0.015, 0.012}, {0.08, 0.05, 0.03}};
-        int i = 0;
+        List<Player> others = new ArrayList<>();
         for (Player player : game.getPlayers()) {
-            double angle = thetaFor(player.getColor());
-            int k = player.getColor().ordinal();
-            if (angleDiff(angle, seat) < 1) {
-                continue;          // the camera sits there
+            if (angleDiff(thetaFor(player.getColor()), seat) >= 1) {
+                others.add(player);
             }
+        }
+        // in the order they sit round the table from the camera's left
+        others.sort(Comparator.comparingDouble(p -> ((thetaFor(p.getColor()) - seat) % 360 + 360) % 360));
+        double[][] places;     // {side relative to the camera, offset along that side}
+        if (others.size() == 1) {
+            places = new double[][] {{180, 0}};
+        } else if (others.size() == 2) {
+            places = new double[][] {{180, 1.25}, {180, -1.25}};
+        } else {
+            places = new double[][] {{90, 0}, {180, 0}, {270, 0}};
+        }
+        for (int i = 0; i < others.size() && i < places.length; i++) {
+            Player player = others.get(i);
+            int k = player.getColor().ordinal();
             double[] c = PIECE_COLOURS.get(player.getColor());
             double[] clothes = {c[0] * 0.6 + 0.01, c[1] * 0.6 + 0.01, c[2] * 0.6 + 0.01};
-            out.add(new People.Person(angle, clothes, skins[k], hairs[k], 0.1 + 0.05 * (i++ % 3)));
+            out.add(new People.Person(seat + places[i][0], places[i][1], clothes, skins[k], hairs[k], 0.1 + 0.05 * (i % 3)));
         }
         return out;
     }
@@ -1298,7 +1877,7 @@ public class Board3DView extends BoardView {
             Camera3D small = new Camera3D(seat, camDev.elevation, camDev.distance, camDev.focal, hw, hh);
             List<People.Person> list = peopleFor(seat);
             int style = styleFor(p.themeIndex);
-            PEOPLE_WORKER.submit(() -> {
+            inBackground(PEOPLE_WORKER, () -> {
                 double[][] seats = new double[list.size()][];
                 int k = 0;
                 for (People.Person person : list) {
@@ -1319,26 +1898,22 @@ public class Board3DView extends BoardView {
         return layer;
     }
 
-    private int[] vignette;
-    private int vignetteW, vignetteH;
+    private final Map<Long, int[]> vignettes = new ConcurrentHashMap<>();
 
     /** Darkens the edges a little (multiplies every pixel by a factor worked out once per size). */
     private void applyVignette(int[] px, int w, int h) {
-        if (vignette == null || vignetteW != w || vignetteH != h) {
-            int[] v = new int[w * h];
+        int[] v = vignettes.computeIfAbsent(((long) w << 32) | h, key -> {
+            int[] f = new int[w * h];
             double r = Math.hypot(w, h) * 0.62;
             for (int y = 0; y < h; y++) {
                 for (int x = 0; x < w; x++) {
                     double d = Math.hypot(x - w / 2.0, y - h * 0.52) / r;
                     double dark = d < 0.55 ? d / 0.55 * 0.08 : 0.08 + (d - 0.55) / 0.45 * 0.39;
-                    v[y * w + x] = (int) Math.round(256 * (1 - Math.min(0.47, dark)));
+                    f[y * w + x] = (int) Math.round(256 * (1 - Math.min(0.47, dark)));
                 }
             }
-            vignette = v;
-            vignetteW = w;
-            vignetteH = h;
-        }
-        int[] v = vignette;
+            return f;
+        });
         java.util.stream.IntStream.range(0, h).parallel().forEach(y -> {
             for (int i = y * w, end = i + w; i < end; i++) {
                 int c = px[i], k = v[i];
@@ -1471,7 +2046,7 @@ public class Board3DView extends BoardView {
 
     /** @return the size of the last drawn background in real screen pixels (tests) */
     java.awt.Dimension backgroundSize() {
-        return background == null ? null : new java.awt.Dimension(background.getWidth(), background.getHeight());
+        return fullImage == null ? null : new java.awt.Dimension(fullImage.getWidth(), fullImage.getHeight());
     }
 
     /** @return true once the people for the current side are drawn (tests and pictures) */

@@ -12,7 +12,7 @@ import java.util.Random;
 public final class DieThrow {
 
     public static final int FPS = 60;
-    private static final double GRAVITY = -34.0;
+    private static final double GRAVITY = -46.0;
 
     /** Where the die is and how it is turned (3 x 3 by rows), at each step. */
     public final List<double[]> positions = new ArrayList<>();
@@ -54,12 +54,12 @@ public final class DieThrow {
                     }
                 } else {
                     v[2] = 0;
-                    v[0] *= 0.90;
-                    v[1] *= 0.90;
+                    v[0] *= 0.86;
+                    v[1] *= 0.86;
                     for (int i = 0; i < 3; i++) {
                         w[i] *= 0.86;
                     }
-                    settle = Math.min(1, settle + dt * 3.2);
+                    settle = Math.min(1, settle + dt * 5.0);
                 }
             }
             double speed = Math.sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]);

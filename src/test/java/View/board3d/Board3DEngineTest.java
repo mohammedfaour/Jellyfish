@@ -160,4 +160,40 @@ class Board3DEngineTest {
         new PieceScenes.Piece(0.5, 0.03, 0.02, PieceScenes.NO_HAT).map(0, 0, 0.175, hit);
         assertTrue(hit.d > 0, "no hat before the piece finishes");
     }
+
+    @Test
+    void theFastAngleIsAsGoodAsJavasToFarLessThanAPixel() {
+        java.util.Random r = new java.util.Random(3);
+        double worst = 0;
+        for (int i = 0; i < 200_000; i++) {
+            double x = r.nextGaussian(), y = r.nextGaussian();
+            worst = Math.max(worst, Math.abs(Backdrop.atan2(y, x) - Math.atan2(y, x)));
+        }
+        // one pixel of the 4096-pixel panorama is 2 pi / 4096 = 0.0015 radians
+        org.junit.jupiter.api.Assertions.assertTrue(worst < 0.0001, "worst " + worst);
+    }
+
+    @Test
+    void makingAPictureBiggerKeepsItsColoursAndItsOrder() {
+        int[] src = {0xff000000, 0xff808080, 0xffffffff, 0xff404040};   // 2 x 2
+        int[] dst = new int[8 * 8];
+        Scale.up(src, 2, 2, dst, 8, 8, false);
+        org.junit.jupiter.api.Assertions.assertEquals(0xff000000, dst[0], "the corner keeps its colour");
+        org.junit.jupiter.api.Assertions.assertEquals(0xff808080, dst[7], "the other corner too");
+        for (int x = 1; x < 8; x++) {
+            org.junit.jupiter.api.Assertions.assertTrue((dst[x] & 255) >= (dst[x - 1] & 255), "smooth from dark to light");
+        }
+        int[] one = new int[16];
+        java.util.Arrays.fill(one, 0xff336699);
+        int[] big = new int[40 * 30];
+        Scale.up(one, 4, 4, big, 40, 30, false);
+        for (int c : big) {
+            org.junit.jupiter.api.Assertions.assertEquals(0xff336699, c, "one colour stays one colour");
+        }
+        int[] glass = {0x00000000, 0x00000000, 0x00000000, 0x00000000};
+        int[] under = new int[4 * 4];
+        java.util.Arrays.fill(under, 0xff112233);
+        Scale.up(glass, 2, 2, under, 4, 4, true);
+        org.junit.jupiter.api.Assertions.assertEquals(0xff112233, under[5], "see-through leaves what is under it");
+    }
 }

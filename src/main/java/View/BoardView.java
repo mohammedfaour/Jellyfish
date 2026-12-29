@@ -195,6 +195,15 @@ public class BoardView extends JPanel implements GameListener {
         setHighlighted(game.getLegalMoves());
     }
 
+    /** @return how long the board takes to move this piece to its new square (milliseconds) */
+    public int landingMillis(MoveResult result) {
+        if (result.fromProgress() < 0 && result.toProgress() < 0) {
+            return 0;
+        }
+        return MoveAnimation.frames(result.fromProgress(), result.toProgress(), MoveAnimation.MAX_FRAMES).size()
+                * MoveAnimation.FRAME_MS;
+    }
+
     /**
      * Observer: the pieces know their new places. The piece that moved walks there square
      * by square (bonus); everything else is drawn in its new place at once.

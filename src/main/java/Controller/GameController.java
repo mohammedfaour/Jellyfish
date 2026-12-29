@@ -72,7 +72,7 @@ public class GameController implements GameListener {
     private final GameOverHandler gameOverHandler;
     private final Timer timer = new Timer(1000, e -> tick());
     /** Observes the game and plays its sounds (FR-UI-11, proposed). */
-    private final SoundEffects soundEffects = new SoundEffects(SoundManager.get());
+    private final SoundEffects soundEffects;
 
     private Game game;
     private HistoryRecorder recorder;
@@ -101,6 +101,8 @@ public class GameController implements GameListener {
         this.questionSource = questionSource;
         this.gameOverHandler = gameOverHandler;
         computerTimer.setRepeats(false);
+        // the end-of-move sounds wait for the piece to land on the board
+        this.soundEffects = new SoundEffects(SoundManager.get(), view::landingMillis);
         view.addRollListener(e -> rollDice());
         view.setPieceClickListener(this::movePiece);
         view.addMenuListener(e -> {
@@ -288,7 +290,9 @@ public class GameController implements GameListener {
     @Override
     public void gameOver(Game finished) {
         timer.stop();
-        gameOverHandler.gameOver(finished, seconds);
+        int time = seconds;
+        // on the 3D table the winner is celebrated first (bonus); the results open after it
+        view.celebrateThen(() -> gameOverHandler.gameOver(finished, time));
     }
 
     /**

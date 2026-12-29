@@ -14,5 +14,20 @@ music-results.wav
   Source:  https://opengameart.org/content/party-and-gameover-loop
   Changes: made mono, 22,050 Hz, and its loudness levelled.
 
-dice.wav, move.wav, capture.wav, correct.wav, wrong.wav, surprise.wav, win.wav
+music-wood.wav, music-forest.wav, music-beach.wav
+  The music of a game in each theme (the wooden house, the forest, the beach).
+  Made for this game by group Jellyfish with an AI music generator, from our own prompts.
+  Changes: made mono, 22,050 Hz, loudness levelled, and the end blended into the start
+           (2.5 s) so it repeats without a jump.
+
+move.wav, correct.wav, wrong.wav, surprise.wav, win.wav
   Made for this game by group Jellyfish (synthesized from sound waves).
+
+dice-1.wav ... dice-4.wav, six.wav, capture.wav, piece-home.wav, game-start.wav, turn.wav
+  From the free sound packs of Kenney (www.kenney.nl): "Casino Audio" (die-throw-1..4),
+  "Impact Sounds" (impactWood_heavy_002, impactPunch_medium_001),
+  "Music Jingles" (jingles_PIZZI16, jingles_PIZZI10, jingles_PIZZI09, jingles_STEEL02)
+  and "Interface Sounds" (glass_001, bong_001).
+  Licence: CC0 (public domain) - http://creativecommons.org/publicdomain/zero/1.0/
+  Changes: made mono, 22,050 Hz, silence cut and loudness levelled; capture.wav mixes
+           a wooden knock with a short falling tune, piece-home.wav a tune with a chime.

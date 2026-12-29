@@ -337,7 +337,7 @@ public final class Backdrop {
                 }
                 double t = (-b + Math.sqrt(disc)) / (2 * a);
                 double hx = cam.px + dx * t, hy = cam.py + dy * t, hz = cam.pz + dz * t;
-                double col = (Math.atan2(hy, hx) + Math.PI) / (2 * Math.PI) * W;
+                double col = (atan2(hy, hx) + Math.PI) / (2 * Math.PI) * W;
                 double row = rowOf(BOTTOM + (hz - SEEN_BOTTOM) * (TOP - BOTTOM) / (SEEN_TOP - SEEN_BOTTOM));
                 int c0 = sample(col, row);
                 int r = (int) (((c0 >> 16) & 255) * brightness), g = (int) (((c0 >> 8) & 255) * brightness),
@@ -345,6 +345,26 @@ public final class Backdrop {
                 dst[y * w + x] = 0xff000000 | (Math.min(255, r) << 16) | (Math.min(255, g) << 8) | Math.min(255, bl);
             }
         });
+    }
+
+    /** atan2 to about 1/100000 of a radian (far less than a pixel), much faster than Math.atan2. */
+    static double atan2(double y, double x) {
+        double ax = Math.abs(x), ay = Math.abs(y);
+        if (ax == 0 && ay == 0) {
+            return 0;
+        }
+        boolean swap = ay > ax;
+        double z = swap ? ax / ay : ay / ax;
+        double z2 = z * z;
+        double a = z * (0.99997726 + z2 * (-0.33262347 + z2 * (0.19354346 + z2 * (-0.11643287
+                + z2 * (0.05265332 + z2 * -0.01172120)))));
+        if (swap) {
+            a = Math.PI / 2 - a;
+        }
+        if (x < 0) {
+            a = Math.PI - a;
+        }
+        return y < 0 ? -a : a;
     }
 
     private int sample(double u, double v) {
