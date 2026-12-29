@@ -283,4 +283,30 @@ class QuestionTriggerTest {
         }
         assertTrue(questionsAsked > 0, "the simulated games asked questions");
     }
+
+    @Test
+    void listenersHearTheAnswerBeforeItsEffect() {
+        Game game = gameAfterMovingOntoAQuestionSquare();
+        AskedQuestion waiting = game.getAskedQuestion();
+        int before = waiting.piece().getProgress();
+        int wrong = (waiting.question().getCorrectIndex() + 1) % Question.OPTION_COUNT;
+        List<String> heard = new java.util.ArrayList<>();
+        game.addListener(new GameListener() {
+            @Override
+            public void questionAnswered(Game changed, AskedQuestion asked, int chosenIndex) {
+                assertSame(waiting, asked);
+                assertEquals(before, asked.piece().getProgress(), "the piece did not move yet");
+                heard.add("answer " + chosenIndex);
+            }
+
+            @Override
+            public void questionEffectApplied(Game changed, QuestionEffectResult result) {
+                heard.add("effect");
+            }
+        });
+
+        game.answerQuestion(wrong);
+
+        assertEquals(List.of("answer " + wrong, "effect"), heard);
+    }
 }

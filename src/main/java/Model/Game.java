@@ -546,6 +546,9 @@ public class Game {
         boolean correct = asked.question().isCorrect(chosenIndex);
         askedQuestion = null;
         phase = Phase.WAITING_FOR_ROLL;
+        for (GameListener listener : List.copyOf(listeners)) {
+            listener.questionAnswered(this, asked, chosenIndex);
+        }
         QuestionEffectResult effect = applyEffect(asked.piece(), asked.level(), correct);
         return new QuestionAnswer(asked, chosenIndex, correct, effect);
     }
