@@ -66,15 +66,12 @@ public final class TokenShop {
         names.clear();
         earned.clear();
         for (GameRecord game : games) {
-            List<String> inThisGame = new ArrayList<>();
-            for (int i = 0; i < game.placeNames().size(); i++) {
-                String name = game.placeNames().get(i).trim();
-                // a row written by hand may name a player twice: only the better place counts
-                if (!Leaderboard.isComputerName(name) && !inThisGame.contains(key(name))) {
-                    inThisGame.add(key(name));
+            List<Integer> tokens = TokenRules.forGame(game.difficulty(), game.placeNames());
+            for (int i = 0; i < tokens.size(); i++) {
+                if (tokens.get(i) > 0) {
+                    String name = game.placeNames().get(i).trim();
                     names.putIfAbsent(key(name), name);
-                    earned.merge(key(name),
-                            TokenRules.earned(game.difficulty(), i + 1, game.placeNames().size()), Integer::sum);
+                    earned.merge(key(name), tokens.get(i), Integer::sum);
                 }
             }
         }

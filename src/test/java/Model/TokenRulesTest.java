@@ -4,6 +4,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -29,6 +31,17 @@ class TokenRulesTest {
                 assertTrue(TokenRules.earned(level, place - 1, 4) > TokenRules.earned(level, place, 4));
             }
         }
+    }
+
+    @Test
+    void theComputerGetsNothingButCountsAsAPlayerBehind() {
+        assertEquals(List.of(100, 0, 20),
+                TokenRules.forGame(Difficulty.MEDIUM, List.of("Dana", "Computer 2", "Omar")));
+    }
+
+    @Test
+    void aNameThatIsTwiceInAGameGetsTheBetterPlaceOnly() {
+        assertEquals(List.of(30, 0), TokenRules.forGame(Difficulty.EASY, List.of("Dana", " dana")));
     }
 
     @Test
