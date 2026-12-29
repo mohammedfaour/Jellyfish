@@ -39,7 +39,7 @@ class BadgePanel extends JPanel {
 
     BadgePanel() {
         setOpaque(false);
-        setPreferredSize(new Dimension(300, 180));
+        setPreferredSize(new Dimension(270, 180));
         ToolTipManager.sharedInstance().registerComponent(this);
     }
 

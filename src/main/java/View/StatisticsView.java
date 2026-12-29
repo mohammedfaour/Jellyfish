@@ -40,7 +40,7 @@ public class StatisticsView extends ThemedPanel {
     private static final long serialVersionUID = 1L;
 
     /** Column titles of the table. */
-    static final String[] COLUMNS = {"#", "Player", "Games", "Wins", "Win rate", "Average place",
+    static final String[] COLUMNS = {"#", "Player", "Games", "Wins", "Win rate", "Avg. place",
         "Fastest win", "Best streak"};
     /** Shown for a player who has not won yet. */
     static final String NONE = "-";
@@ -116,6 +116,7 @@ public class StatisticsView extends ThemedPanel {
         // Both sides are equally wide, so the title is in the middle of the screen.
         left.setPreferredSize(new Dimension(220, 46));
         gamesLabel.setPreferredSize(new Dimension(220, 46));
+        gamesLabel.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 6)); // the last letter needs a little room
 
         JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
@@ -136,10 +137,11 @@ public class StatisticsView extends ThemedPanel {
         table.getTableHeader().setReorderingAllowed(false);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.setFillsViewportHeight(true);
+        table.setToolTipText("Choose a player to see their badges");
         DefaultTableCellRenderer centred = new DefaultTableCellRenderer();
         centred.setHorizontalAlignment(SwingConstants.CENTER);
         table.setDefaultRenderer(Object.class, centred);
-        int[] widths = {26, 120, 52, 44, 66, 98, 86, 86};
+        int[] widths = {26, 122, 60, 50, 74, 82, 92, 92};
         for (int i = 0; i < widths.length; i++) {
             table.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
         }
