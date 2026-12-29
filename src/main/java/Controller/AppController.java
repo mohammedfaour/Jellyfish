@@ -12,6 +12,7 @@ import Model.QuestionStorageException;
 import View.AdminLoginView;
 import View.GameView;
 import View.HistoryView;
+import View.StatisticsView;
 import View.MainFrame;
 import View.MainMenuView;
 import View.QuestionManagerView;
@@ -45,6 +46,8 @@ public class AppController {
     public static final String RESULTS = "RESULTS";
     /** Name of the Game History screen inside {@link MainFrame}. */
     public static final String HISTORY = "HISTORY";
+    /** Name of the Player Statistics screen inside {@link MainFrame}. */
+    public static final String STATISTICS = "STATISTICS";
     public static final String QUESTIONS = "QUESTIONS";
     /** Name of the administrator login screen inside {@link MainFrame}. */
     public static final String ADMIN_LOGIN = "ADMIN_LOGIN";
@@ -61,6 +64,7 @@ public class AppController {
     private final GameView gameView = new GameView();
     private final ResultsView resultsView = new ResultsView();
     private final HistoryView historyView = new HistoryView();
+    private final StatisticsView statisticsView = new StatisticsView();
     /** Finished games, saved next to the runnable JAR (FR-H-01); read by the history screen. */
     private final GameHistory history = new GameHistory(GameHistory.defaultFile());
     private final QuestionManagerView questionManagerView = new QuestionManagerView();
@@ -79,6 +83,7 @@ public class AppController {
     private GameController gameController;
     private ResultsController resultsController;
     private HistoryController historyController;
+    private StatisticsController statisticsController;
     private QuestionManagerController questionManagerController;
     private ThemeController themeController;
     private TutorialController tutorialController;
@@ -90,6 +95,7 @@ public class AppController {
         frame.addScreen(GAME, gameView);
         frame.addScreen(RESULTS, resultsView);
         frame.addScreen(HISTORY, historyView);
+        frame.addScreen(STATISTICS, statisticsView);
         frame.addScreen(QUESTIONS, questionManagerView);
         frame.addScreen(ADMIN_LOGIN, adminLoginView);
         frame.addScreen(THEME, themeView);
@@ -100,6 +106,7 @@ public class AppController {
         gameController = new GameController(gameView, history, new QuestionSource(questions),
                 this::showMenu, this::showResults);
         historyController = new HistoryController(historyView, history, this::showMenu);
+        statisticsController = new StatisticsController(statisticsView, history, this::showMenu);
         questionManagerController = new QuestionManagerController(questionManagerView,
                 new QuestionManager(questions, adminAuth), this::leaveQuestionManager);
         adminLoginController = new AdminLoginController(adminLoginView, adminAuth,
@@ -112,6 +119,7 @@ public class AppController {
         menuView.addNewGameListener(e -> showThemes());
         menuView.addTutorialListener(e -> showTutorial());
         menuView.addHistoryListener(e -> showHistory());
+        menuView.addStatisticsListener(e -> showStatistics());
         menuView.addQuestionsListener(e -> showQuestionManager());
         menuView.addExitListener(e -> confirmExit());
 
@@ -179,6 +187,12 @@ public class AppController {
     private void showHistory() {
         historyController.refresh(); // read the file again: a game may have just been saved
         frame.showScreen(HISTORY);
+    }
+
+    /** Opens the Player Statistics screen, counted again from the saved games. */
+    private void showStatistics() {
+        statisticsController.open();
+        frame.showScreen(STATISTICS);
     }
 
     /**

@@ -1,8 +1,10 @@
 package View;
 
+import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
-import java.awt.GridLayout;
+import java.awt.Insets;
 import java.awt.event.ActionListener;
 
 import javax.swing.BorderFactory;
@@ -10,8 +12,8 @@ import javax.swing.JButton;
 import javax.swing.SwingConstants;
 
 /**
- * Main menu screen (FR-UI-01): New Game, How to Play (bonus), Game History, Question Manager
- * and Exit.
+ * Main menu screen (FR-UI-01): New Game, How to Play (bonus), Game History, Player
+ * Statistics (bonus), Question Manager and Exit.
  * The menu is a card in the middle of the screen, drawn by the theme in use (FR-UI-09).
  * <p>
  * The view only displays the buttons. What each button does is decided by the
@@ -24,13 +26,15 @@ public class MainMenuView extends ThemedPanel {
     private final JButton newGameButton = createButton("New Game", true);
     private final JButton tutorialButton = createButton("How to Play", false);
     private final JButton historyButton = createButton("Game History", false);
+    private final JButton statisticsButton = createButton("Player Statistics", false);
     private final JButton questionsButton = createButton("Question Manager", false);
     private final JButton exitButton = createButton("Exit", false);
 
     public MainMenuView() {
         super(new GridBagLayout(), Kind.SCREEN); // GridBagLayout keeps the card centred
 
-        ThemedPanel card = new ThemedPanel(new GridLayout(0, 1, 0, 12), Kind.CARD);
+        // One column in which every row keeps its own height, so all the buttons fit the window.
+        ThemedPanel card = new ThemedPanel(new GridBagLayout(), Kind.CARD);
 
         ThemedLabel title = new ThemedLabel("Jellyfish Ludo", ThemedLabel.Role.TITLE, 40, true,
                 SwingConstants.CENTER);
@@ -38,23 +42,33 @@ public class MainMenuView extends ThemedPanel {
                 ThemedLabel.Role.BODY, 16, true, SwingConstants.CENTER);
         subtitle.setBorder(BorderFactory.createEmptyBorder(0, 0, 10, 0));
 
-        card.add(title);
-        card.add(subtitle);
+        addRow(card, title);
+        addRow(card, subtitle);
         newGameButton.setToolTipText("Choose a theme, the players and the level, then play.");
         tutorialButton.setToolTipText("A short picture guide to the rules of the game.");
         historyButton.setToolTipText("See the results of the finished games.");
+        statisticsButton.setToolTipText("The podium, the wins and the badges of every player.");
         questionsButton.setToolTipText("Add, edit and delete questions (the administrator password is needed).");
         exitButton.setToolTipText("Close the game.");
-        card.add(newGameButton);
-        card.add(tutorialButton);
-        card.add(historyButton);
-        card.add(questionsButton);
-        card.add(exitButton);
-        card.add(new SoundToggles()); // music and sounds on or off (FR-UI-11, proposed)
+        addRow(card, newGameButton);
+        addRow(card, tutorialButton);
+        addRow(card, historyButton);
+        addRow(card, statisticsButton);
+        addRow(card, questionsButton);
+        addRow(card, exitButton);
+        addRow(card, new SoundToggles()); // music and sounds on or off (FR-UI-11, proposed)
         // The music's licence (CC-BY 3.0) asks for its author to be named.
-        card.add(new ThemedLabel("Music: \"Pleasant Creek\" by Matthew Pablo (CC-BY 3.0)",
+        addRow(card, new ThemedLabel("Music: \"Pleasant Creek\" by Matthew Pablo (CC-BY 3.0)",
                 ThemedLabel.Role.BODY, 12, true, SwingConstants.CENTER));
         add(card);
+    }
+
+    private static void addRow(ThemedPanel card, Component row) {
+        GridBagConstraints place = new GridBagConstraints();
+        place.gridx = 0;
+        place.fill = GridBagConstraints.HORIZONTAL;
+        place.insets = new Insets(5, 0, 5, 0);
+        card.add(row, place);
     }
 
     private static JButton createButton(String text, boolean primary) {
@@ -76,6 +90,11 @@ public class MainMenuView extends ThemedPanel {
     /** @param listener called when "Game History" is pressed */
     public void addHistoryListener(ActionListener listener) {
         historyButton.addActionListener(listener);
+    }
+
+    /** @param listener called when "Player Statistics" is pressed */
+    public void addStatisticsListener(ActionListener listener) {
+        statisticsButton.addActionListener(listener);
     }
 
     /** @param listener called when "Question Manager" is pressed */
