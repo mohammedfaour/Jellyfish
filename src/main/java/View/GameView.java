@@ -556,6 +556,22 @@ public class GameView extends ThemedPanel implements GameListener {
         return rollButton.isEnabled();
     }
 
+    /**
+     * A What-if game from the Time Travel screen goes on in the middle of a turn (bonus,
+     * FR-TT-03 proposed): shows the dice of the roll the player chooses for, and a message.
+     *
+     * @param game    the What-if game, already watched
+     * @param message what happens now
+     */
+    public void showWhatIf(Game game, String message) {
+        Model.DiceRoll roll = game.getLastDiceRoll();
+        if (roll != null) {
+            diceLabel.setValue(roll.regular());
+            multiplierLabel.setValue(roll.hasMultiplier() ? roll.multiplier() : 0);
+        }
+        showMessage(message);
+    }
+
     /** Shows a short message under the dice, e.g. what the player should do now. */
     private void showMessage(String message) {
         // HTML lets a long message wrap onto a second line; escape names like "<Bob>".
