@@ -36,6 +36,9 @@ public class SoundToggles extends JPanel {
             sounds.setSoundsOn(!sounds.isSoundsOn());
             showChoice();
         });
+        // the mouse presses them without giving them the keyboard: Space rolls the dice (FR-UI-13)
+        musicButton.setRequestFocusEnabled(false);
+        soundsButton.setRequestFocusEnabled(false);
         add(musicButton);
         add(soundsButton);
         setPreferredSize(new Dimension(274, 40));
