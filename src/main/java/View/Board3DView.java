@@ -6,6 +6,7 @@ import Model.Game;
 import Model.HomeSquare;
 import Model.MoveResult;
 import Model.Piece;
+import Model.PieceCharacter;
 import Model.Player;
 import Model.PlayerColor;
 import Model.RollResult;
@@ -15,6 +16,7 @@ import View.board3d.People;
 import View.board3d.Scale;
 import View.board3d.PeopleLayer;
 import View.board3d.Camera3D;
+import View.board3d.CharacterScenes;
 import View.board3d.DieThrow;
 import View.board3d.MipTexture;
 import View.board3d.PieceScenes;
@@ -63,6 +65,7 @@ import java.util.function.Predicate;
  * side of the player whose turn it is. The camera turns smoothly to the next player, pieces
  * hop from square to square, dice are thrown and roll onto the table, captured pieces fly
  * back to their castle, and a piece that reaches home gets a tarboosh and its place number.
+ * The characters of the token shop stand on this table too; at home they get a gold star.
  * <p>
  * It draws the same game as {@link BoardView} (the same pieces, highlights, clicks and
  * explanations under the mouse) - only the picture is different. The player can switch
@@ -924,6 +927,10 @@ public class Board3DView extends BoardView {
         g.dispose();
         int[] pixels = picture.getRGB(0, 0, BOARD_PICTURE, BOARD_PICTURE, null, 0, BOARD_PICTURE);
         String lightKey = b.getDifficulty() + "/" + grid;
+        Map<PlayerColor, PieceCharacter> looks = new EnumMap<>(PlayerColor.class);
+        for (PlayerColor color : PlayerColor.values()) {
+            looks.put(color, characterOf(color));
+        }
         inBackground(WORKER, () -> {
             try {
                 TableScene scene = new TableScene(grid, cellW, originW, tiles, castles, BoardLayout.CASTLE_SIZE,
@@ -935,7 +942,7 @@ public class Board3DView extends BoardView {
                         key -> new MipTexture(Bake.table(scene, TABLE_TEXTURE), TABLE_TEXTURE, TABLE_TEXTURE));
                 int res = spriteResolution;
                 for (PlayerColor color : PlayerColor.values()) {
-                    spriteNow(color, false, bucket(theta), res);
+                    spriteNow(color, looks.get(color), false, bucket(theta), res);
                 }
                 Backdrop backdrop = BACKDROPS.computeIfAbsent(themeIndex, Backdrop::make);
                 Prepared p = new Prepared(forGame, themeId, scene, boardPixels, table, backdrop, themeIndex);
@@ -970,17 +977,33 @@ public class Board3DView extends BoardView {
      */
     private volatile int spriteResolution = 700;
 
-    private static String spriteKey(PlayerColor color, boolean fez, int bucket, int res) {
-        return color + (fez ? "+fez" : "") + "@" + bucket + "/" + res;
+    /** Whose picture it is: the colour, the character of the token shop, and the tarboosh. */
+    private static String spriteName(PlayerColor color, PieceCharacter character, boolean fez) {
+        return color + (character == PieceCharacter.PAWN ? "" : "=" + character) + (fez ? "+fez" : "");
     }
 
-    private Sprite spriteNow(PlayerColor color, boolean fez, int bucket, int res) {
+    private static String spriteKey(PlayerColor color, PieceCharacter character, boolean fez, int bucket, int res) {
+        return spriteName(color, character, fez) + "@" + bucket + "/" + res;
+    }
+
+    /** With {@code fez}: a pawn with its hat on, but only the star that goes on a character. */
+    private Sprite spriteNow(PlayerColor color, PieceCharacter character, boolean fez, int bucket, int res) {
         int hat = hatFor(currentTheme().id());
-        return SPRITES.computeIfAbsent(spriteKey(color, fez, bucket, res) + "#" + hat, key -> {
+        return SPRITES.computeIfAbsent(spriteKey(color, character, fez, bucket, res) + "#" + hat, key -> {
             double[] c = PIECE_COLOURS.get(color);
             Camera3D look = new Camera3D(bucket * 22.5, ELEVATION + 4, 3.4, FOCAL, 100, 100);
-            Sprite sp = Sprite.render(new PieceScenes.Piece(c[0], c[1], c[2], fez ? hat : PieceScenes.NO_HAT), look,
-                    res, 0.065, 0, 0.23);
+            Sprite sp;
+            if (character == PieceCharacter.PAWN) {
+                sp = Sprite.render(new PieceScenes.Piece(c[0], c[1], c[2], fez ? hat : PieceScenes.NO_HAT), look,
+                        res, 0.065, 0, 0.23);
+            } else if (fez) {
+                double middle = CharacterScenes.starHeight(character);
+                double reach = CharacterScenes.STAR_REACH;
+                sp = Sprite.render(CharacterScenes.star(character, look.theta), look, res, reach,
+                        middle - reach, middle + reach);
+            } else {
+                sp = Sprite.render(CharacterScenes.of(character, c, look.theta), look, res, 0.065, 0, 0.23);
+            }
             sp.hatted = fez;
             return sp;
         });
@@ -999,9 +1022,10 @@ public class Board3DView extends BoardView {
 
     private void requestSprite(PlayerColor color, boolean fez, int bucket, int res) {
         int hat = hatFor(currentTheme().id());
-        if (!SPRITES.containsKey(spriteKey(color, fez, bucket, res) + "#" + hat)) {
+        PieceCharacter character = characterOf(color);
+        if (!SPRITES.containsKey(spriteKey(color, character, fez, bucket, res) + "#" + hat)) {
             inBackground(SPRITE_WORKER, () -> {
-                spriteNow(color, fez, bucket, res);
+                spriteNow(color, character, fez, bucket, res);
                 SwingUtilities.invokeLater(this::repaint);
             });
         }
@@ -1011,14 +1035,14 @@ public class Board3DView extends BoardView {
     private Sprite sprite(PlayerColor color, boolean fez, int bucket) {
         int hat = hatFor(currentTheme().id());
         int res = spriteResolution;
-        Sprite s = SPRITES.get(spriteKey(color, fez, bucket, res) + "#" + hat);
+        Sprite s = SPRITES.get(spriteKey(color, characterOf(color), fez, bucket, res) + "#" + hat);
         if (s != null) {
             return s;
         }
         requestSprite(color, fez, bucket, res);
         Sprite best = null;
         int bestScore = Integer.MAX_VALUE;
-        String prefix = color + (fez ? "+fez" : "") + "@";
+        String prefix = spriteName(color, characterOf(color), fez) + "@";
         for (Map.Entry<String, Sprite> e : SPRITES.entrySet()) {
             String k = e.getKey();
             if (!k.startsWith(prefix) || !k.endsWith("#" + hat) || (!fez && k.contains("+fez"))) {
@@ -1312,6 +1336,7 @@ public class Board3DView extends BoardView {
     private void drawPiece(Graphics2D g, Camera3D cam, Piece piece, double k, long now) {
         Shown s = shownFor(piece);
         boolean finished = isFinished(piece) && s.fezStart >= 0;
+        boolean hatFits = characterOf(piece.getColor()) == PieceCharacter.PAWN;
         int b = bucket(theta);
         Sprite body = sprite(piece.getColor(), false, b);
         if (body == null) {
@@ -1323,7 +1348,7 @@ public class Board3DView extends BoardView {
         double scale = cam.scaleAt(base[2]) * k * share / body.pixelsPerUnit;
         double sx = scale / Math.sqrt(s.squash), sy = scale * s.squash;
         double fezT = finished ? (now - s.fezStart) / 1e9 : -1;
-        Sprite withFez = finished && fezT >= 0.55 ? sprite(piece.getColor(), true, b) : null;
+        Sprite withFez = finished && hatFits && fezT >= 0.55 ? sprite(piece.getColor(), true, b) : null;
         if (withFez != null && !withFez.hatted) {
             withFez = null;
         }
@@ -1332,7 +1357,16 @@ public class Board3DView extends BoardView {
         Rectangle r = new Rectangle((int) (base[0] - use.anchorX * sx), (int) (base[1] - use.anchorY * sy),
                 (int) (use.image.getWidth() * sx), (int) (use.image.getHeight() * sy));
         pieceBounds.put(piece, r);
-        if (finished && fezT < 0.55 && fezT >= 0) {
+        if (finished && !hatFits) {
+            // a character keeps its own head: a gold star falls onto it and stays
+            Sprite star = sprite(piece.getColor(), true, b);
+            if (star != null && star.hatted) {
+                double drop = fezT < 0.55 ? (1 - bounceOut(fezT / 0.55)) * 140 : 0;
+                double fit = body.pixelsPerUnit / star.pixelsPerUnit;   // the two pictures can differ in sharpness
+                drawSprite(g, star, base[0], base[1] - drop, sx * fit, sy * fit);
+            }
+        }
+        if (finished && hatFits && fezT < 0.55 && fezT >= 0) {
             // the tarboosh falls onto the head and bounces
             Sprite fez = sprite(piece.getColor(), true, b);
             if (fez != null && fez.hatted) {
@@ -2102,6 +2136,19 @@ public class Board3DView extends BoardView {
     /** @return true once the people for the current side are drawn (tests and pictures) */
     boolean peopleReady() {
         return !peopleLayers.isEmpty();
+    }
+
+    /** @return true once every piece has its picture for this side and sharpness (tests and pictures) */
+    boolean piecesReady() {
+        for (Piece piece : pieces) {
+            for (boolean fez : new boolean[] {false, isFinished(piece)}) {
+                if (!SPRITES.containsKey(spriteKey(piece.getColor(), characterOf(piece.getColor()), fez, bucket(theta),
+                        spriteResolution) + "#" + hatFor(currentTheme().id()))) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     /** @return what the table is drawn from now (tests and pictures) */

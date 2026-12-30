@@ -17,7 +17,8 @@
  *       {@link View.board3d.Camera3D}, many times a second, from any side.</li>
  *   <li>{@link View.board3d.Sprite} draws each piece once per colour and viewing angle, and a die
  *       every frame while it rolls; {@link View.board3d.DieThrow} works out how a thrown die
- *       flies, bounces and stops on the rolled number.</li>
+ *       flies, bounces and stops on the rolled number. {@link View.board3d.CharacterScenes} has the
+ *       pieces that look like the characters of the token shop.</li>
  * </ul>
  * The place around the table: {@link View.board3d.Backdrop} paints each theme's surroundings on a
  * cylinder (an Indian wooden room, a Japanese garden, a beach); {@link View.board3d.People} and
