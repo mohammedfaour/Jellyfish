@@ -11,9 +11,12 @@ public final class DieLook {
     /** The cream die that the table always had. */
     public static final DieLook CLASSIC = new DieLook(new ToyPaint(0.86, 0.82, 0.74).shiny(0.22, 0.05),
             new ToyPaint(0.015, 0.012, 0.01).shiny(0.5, 0.03), new Color(238, 232, 218), new Color(25, 20, 18));
-    /** The Boost and UltraBoost die: gold metal in every design, so the two dice are never mixed up. */
-    public static final DieLook GOLD = new DieLook(new ToyPaint(0.95, 0.66, 0.22).shiny(0.28, 0.04),
-            new ToyPaint(0.12, 0.03, 0.02).shiny(0.5, 0.03), new Color(245, 185, 80), new Color(70, 25, 10)).metal();
+    /**
+     * The Boost and UltraBoost die: gold in every design, so the two dice are never mixed
+     * up. It is golden paint and not metal, because metal only mirrors the dark room.
+     */
+    public static final DieLook GOLD = new DieLook(new ToyPaint(0.8, 0.37, 0.06).shiny(0.16, 0.08),
+            new ToyPaint(0.045, 0.014, 0.006).shiny(0.5, 0.03), new Color(245, 185, 80), new Color(70, 25, 10));
     public static final DieLook NIGHT = new DieLook(new ToyPaint(0.016, 0.017, 0.026).shiny(0.2, 0.05),
             new ToyPaint(0.9, 0.9, 0.88).shiny(0.5, 0.03), new Color(34, 34, 40), new Color(240, 240, 236));
     public static final DieLook RUBY = new DieLook(new ToyPaint(0.55, 0.012, 0.035).shiny(0.14, 0.06),
@@ -29,18 +32,12 @@ public final class DieLook {
     private final Color rolling;
     private final Color rollingPips;
     private ToyPaint veins;
-    private boolean metal;
 
     private DieLook(ToyPaint body, ToyPaint pips, Color rolling, Color rollingPips) {
         this.body = body;
         this.pips = pips;
         this.rolling = rolling;
         this.rollingPips = rollingPips;
-    }
-
-    private DieLook metal() {
-        metal = true;
-        return this;
     }
 
     private DieLook veined(ToyPaint colour) {
@@ -73,7 +70,6 @@ public final class DieLook {
     void coatBody(Shader.Surface s, double x, double y, double z) {
         ToyPaint paint = veins == null ? body : body.mixedWith(veins, vein(x, y, z));
         paint.coat(s);
-        s.metal = metal;
     }
 
     void coatPip(Shader.Surface s) {

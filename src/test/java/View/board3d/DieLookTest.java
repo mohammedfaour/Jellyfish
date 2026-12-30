@@ -3,6 +3,7 @@ package View.board3d;
 import org.junit.jupiter.api.Test;
 
 import java.awt.Color;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -40,6 +41,39 @@ class DieLookTest {
         for (DieLook look : DESIGNS) {
             assertTrue(contrast(look.rolling(), look.rollingPips()) >= 4.5,
                     DESIGNS.indexOf(look) + ": " + contrast(look.rolling(), look.rollingPips()));
+        }
+    }
+
+    /**
+     * Regression: the Boost die was gold while it rolled and dark brown after it stopped, with
+     * dark red pips on it.
+     */
+    @Test
+    void aDieKeepsItsColourWhenItStops() {
+        List<DieLook> all = new ArrayList<>(DESIGNS);
+        all.add(DieLook.GOLD);
+        Camera3D camera = Camera3D.fitting(0, 30, 2.3, 986, 635);
+        double h = PieceScenes.DIE_HALF;
+        double[] right = camera.right(), up = camera.up();
+        for (DieLook look : all) {
+            Sprite die = Sprite.render(new PieceScenes.Die(STRAIGHT, FACES, look), camera, 600, h * 1.8, -h * 1.8, h * 1.8);
+            List<List<Integer>> seen = List.of(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
+            for (double x = -0.8; x <= 0.8; x += 0.05) {
+                for (double y = 0.3; y <= 0.8; y += 0.05) {     // the top, beside its one pip
+                    int rgb = die.image.getRGB(
+                            (int) Math.round(die.anchorX + h * (x * right[0] + y * right[1] + right[2]) * 600),
+                            (int) Math.round(die.anchorY - h * (x * up[0] + y * up[1] + up[2]) * 600));
+                    for (int i = 0; i < 3; i++) {
+                        seen.get(i).add(rgb >> (16 - 8 * i) & 255);
+                    }
+                }
+            }
+            int[] rolling = {look.rolling().getRed(), look.rolling().getGreen(), look.rolling().getBlue()};
+            for (int i = 0; i < 3; i++) {
+                seen.get(i).sort(null);
+                int stopped = seen.get(i).get(seen.get(i).size() / 2);
+                assertEquals(rolling[i], stopped, 24, "look " + all.indexOf(look) + ", colour " + i);
+            }
         }
     }
 
