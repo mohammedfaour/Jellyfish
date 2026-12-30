@@ -14,6 +14,7 @@ import javax.swing.SwingUtilities;
 import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
@@ -65,20 +66,41 @@ class Board3DDiceTest {
                 Math.max(Math.abs(a.getGreen() - b.getGreen()), Math.abs(a.getBlue() - b.getBlue())));
     }
 
+    /**
+     * The colour of the top of the die that stopped here. A throw can turn the die any way, so one
+     * place may be a pip or its edge; the middle value of the whole top is always the body.
+     */
+    private Color topOfTheDie(BufferedImage picture, double[] rest) {
+        List<List<Integer>> seen = List.of(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
+        double radius = PieceScenes.DIE_HALF * 0.8;
+        double[] place = new double[3];
+        for (double x = -radius; x <= radius; x += radius / 12) {
+            for (double y = -radius; y <= radius; y += radius / 12) {
+                if (x * x + y * y > radius * radius) {
+                    continue;
+                }
+                view.cameraForTest(WIDTH, HEIGHT).project(rest[0] + x, rest[1] + y,
+                        rest[2] + PieceScenes.DIE_HALF, place);
+                int rgb = picture.getRGB((int) Math.round(place[0]), (int) Math.round(place[1]));
+                for (int i = 0; i < 3; i++) {
+                    seen.get(i).add(rgb >> (16 - 8 * i) & 255);
+                }
+            }
+        }
+        seen.forEach(values -> values.sort(null));
+        int middle = seen.get(0).size() / 2;
+        return new Color(seen.get(0).get(middle), seen.get(1).get(middle), seen.get(2).get(middle));
+    }
+
     @Test
     void theStoppedDieHasTheColourOfItsDesign() throws Exception {
         SwingUtilities.invokeAndWait(() -> game.roll());
         double[] rest = view.dieRestingPlace();
-        double[] top = new double[3];
         for (DiceDesign design : DiceDesign.values()) {
             chosen = design;            // also a design chosen while the die lies there
-            BufferedImage picture = at(4);
-            // the middle of a 6 has no pip
-            view.cameraForTest(WIDTH, HEIGHT).project(rest[0], rest[1], rest[2] + PieceScenes.DIE_HALF, top);
-            Color seen = new Color(picture.getRGB((int) top[0], (int) top[1]));
+            Color seen = topOfTheDie(at(4), rest);
 
-            int limit = design == DiceDesign.MARBLE ? 100 : 30;     // a vein may run through the middle
-            assertTrue(difference(seen, design.look().rolling()) <= limit, design + " is " + seen);
+            assertTrue(difference(seen, design.look().rolling()) <= 45, design + " is " + seen);
         }
     }
 
