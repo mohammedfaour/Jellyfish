@@ -714,6 +714,20 @@ public class Board3DView extends BoardView {
         start();
     }
 
+    @Override
+    boolean endCelebration() {
+        if (!use3D || !isReady() || celebration == null) {
+            return false;
+        }
+        if (celebration.isWin()) {
+            openResults();          // like "See results"
+        } else {
+            celebration = null;
+            repaint();
+        }
+        return true;
+    }
+
     private void openResults() {
         Runnable then = afterWin;
         afterWin = null;
@@ -1089,6 +1103,7 @@ public class Board3DView extends BoardView {
         }
         Graphics2D g = (Graphics2D) graphics.create();
         renderFrame(g, getWidth(), getHeight(), p);
+        paintNumbers(g);
         paintHud(g, getWidth(), getHeight());
         paintCelebration(g, getWidth(), getHeight());
         g.dispose();

@@ -72,6 +72,8 @@ public class BoardView extends JPanel implements GameListener {
     /** Explains the cell under the mouse (FR-UI-10, proposed). */
     transient BoardHints hints;
     private transient Consumer<Piece> pieceClickListener = piece -> { };
+    /** Whether the pieces that may move show the number of their key (bonus, FR-UI-13). */
+    private boolean numbersShown;
     /** Where each piece was drawn last time, so a click can be matched to a piece. */
     final transient Map<Piece, Rectangle> pieceBounds = new HashMap<>();
 
@@ -308,6 +310,57 @@ public class BoardView extends JPanel implements GameListener {
         g.translate((getWidth() - boardSize) / 2, (getHeight() - boardSize) / 2);
         paintBoard(g, cell, true);
         g.dispose();
+        paintNumbers(graphics);
+    }
+
+    /** @param shown true to write on every piece that may move which key moves it */
+    void setNumbersShown(boolean shown) {
+        if (numbersShown != shown) {
+            numbersShown = shown;
+            repaint();
+        }
+    }
+
+    /** @return true if the pieces that may move show the number of their key (for tests) */
+    boolean areNumbersShown() {
+        return numbersShown;
+    }
+
+    /** Writes the numbers of the keys on the pieces that may move, where they were just drawn. */
+    void paintNumbers(Graphics graphics) {
+        if (!numbersShown) {
+            return;
+        }
+        Graphics2D g = (Graphics2D) graphics.create();
+        for (Piece piece : highlighted) {
+            Rectangle bounds = pieceBounds.get(piece);
+            if (bounds != null) {
+                KeyBadge.paint(g, currentTheme(), piece.getNumber() + 1, bounds);
+            }
+        }
+        g.dispose();
+    }
+
+    /**
+     * A key ends the celebration of a player on the 3D table, like a click on it.
+     *
+     * @return true if there was one: the key must not also roll or move
+     */
+    boolean endCelebration() {
+        return false;
+    }
+
+    /**
+     * @param number the number of a piece, 1 to 4
+     * @return the piece with this number if it may move now, or null
+     */
+    Piece highlightedPiece(int number) {
+        for (Piece piece : highlighted) {
+            if (piece.getNumber() + 1 == number) {
+                return piece;
+            }
+        }
+        return null;
     }
 
     /**
