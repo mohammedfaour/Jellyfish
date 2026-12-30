@@ -7,6 +7,8 @@ import Model.Game;
 import Model.GameConfig;
 import Model.GameHistory;
 import Model.GameListener;
+import Model.MoveAdvice;
+import Model.MoveAdvisor;
 import Model.HistoryRecorder;
 import Model.Piece;
 import Model.Player;
@@ -67,6 +69,8 @@ public class GameController implements GameListener {
     }
 
     private final GameView view;
+    /** Gives the hints (Smart Move Advisor, bonus, Exercise 7). */
+    private final MoveAdvisor advisor = new MoveAdvisor();
     private final GameHistory history;
     private final QuestionSource questionSource;
     private final GameOverHandler gameOverHandler;
@@ -107,6 +111,7 @@ public class GameController implements GameListener {
         this.soundEffects = new SoundEffects(SoundManager.get(), view::landingMillis);
         view.addRollListener(e -> rollDice());
         view.setPieceClickListener(this::movePiece);
+        view.addHintListener(e -> showHint());
         view.addMenuListener(e -> {
             computerTimer.stop(); // the computer waits while the question is open
             if (ThemedDialogs.confirm(view, "Back to Menu",
@@ -177,6 +182,19 @@ public class GameController implements GameListener {
             game.roll();
             scheduleComputerTurn();
         }
+    }
+
+    /**
+     * Smart Move Advisor (bonus, Exercise 7): a person who must choose a piece gets the move the
+     * smart computer would play and why. The Model only reads the game; nothing moves.
+     */
+    private void showHint() {
+        if (game == null || game.getPhase() != Game.Phase.WAITING_FOR_MOVE || isComputerTurn()) {
+            return;
+        }
+        Game current = game;
+        advisor.advise(current).ifPresent((MoveAdvice advice) -> view.showHint(advice.piece(),
+                MoveAdvisor.describe(current, advice), MoveAdvisor.details(current, advice)));
     }
 
     private void movePiece(Piece piece) {

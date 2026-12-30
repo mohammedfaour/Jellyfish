@@ -189,7 +189,7 @@ class PlayingWithKeysTest {
     void theMouseGivesTheKeyboardToNoButtonOfTheGameScreen() {
         List<JButton> buttons = new ArrayList<>();
         collect(view.getSidePanel(), buttons);
-        assertEquals(5, buttons.size(), "Roll Dice, Music, Sounds, View, Back to Menu");
+        assertEquals(6, buttons.size(), "Roll Dice, Hint, Music, Sounds, View, Back to Menu");
         for (JButton button : buttons) {
             assertFalse(button.isRequestFocusEnabled(), button.getText());
             assertTrue(button.isFocusable(), button.getText() + " is still reached with Tab");

@@ -33,8 +33,17 @@ final class GameKeys {
      * @param move   what 1 to 4 do; it gets the number on the key
      */
     static void install(JComponent screen, Runnable roll, IntConsumer move) {
+        install(screen, roll, move, () -> { });
+    }
+
+    /**
+     * As {@link #install(JComponent, Runnable, IntConsumer)}, and H asks for a hint (Smart Move
+     * Advisor, bonus, Exercise 7).
+     */
+    static void install(JComponent screen, Runnable roll, IntConsumer move, Runnable hint) {
         GameKeys keys = new GameKeys();
         keys.bind(screen, KeyEvent.VK_SPACE, roll);
+        keys.bind(screen, KeyEvent.VK_H, hint);
         for (int i = 1; i <= PIECES; i++) {
             int number = i;
             keys.bind(screen, KeyEvent.VK_0 + i, () -> move.accept(number));

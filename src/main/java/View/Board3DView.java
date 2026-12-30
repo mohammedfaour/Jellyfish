@@ -1339,6 +1339,11 @@ public class Board3DView extends BoardView {
                 ring(g, cam, s.x, s.y, 0.07 * k, new Color(255, 205, 80, (int) (200 * pulse)), 3.0, false);
                 ring(g, cam, s.x, s.y, 0.082 * k, new Color(255, 220, 120, (int) (70 * pulse)), 6.0, false);
             }
+            if (piece == advised) {
+                // the Smart Move Advisor's hint (bonus, Exercise 7): a blue ring outside the gold one
+                ring(g, cam, s.x, s.y, 0.1 * k, new Color(255, 255, 255, 210), 6.0, false);
+                ring(g, cam, s.x, s.y, 0.1 * k, ADVICE, 3.5, false);
+            }
             cam.project(s.x, s.y, 0, scr);
             things.add(new Object[] {scr[2], piece});
         }

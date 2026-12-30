@@ -52,7 +52,8 @@ public class TutorialView extends ThemedPanel {
                     + "6s in a row lose the turn.",
                     "2-roll.jpg"),
             new Slide("Move a piece",
-                    "The pieces that may move get a gold ring: click one, or press its number (1 to 4). Pieces move "
+                    "The pieces that may move get a gold ring: click one, or press its number (1 to 4). Not sure? "
+                    + "Hint (or H) shows a good move and why. Pieces move "
                     + "around the board, then turn at your arrow into your own coloured home path. "
                     + "To finish, the roll must bring the piece exactly to the centre.",
                     "3-move.jpg"),

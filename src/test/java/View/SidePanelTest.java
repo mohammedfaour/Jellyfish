@@ -89,7 +89,7 @@ class SidePanelTest {
             JPanel panel = panel(Difficulty.MEDIUM, room);
             List<JButton> buttons = find(JButton.class, panel).stream().filter(b -> !b.getText().isEmpty()).toList();
 
-            assertEquals(5, buttons.size(), "Roll Dice, Music, Sounds, View, Back to Menu");
+            assertEquals(6, buttons.size(), "Roll Dice, Hint, Music, Sounds, View, Back to Menu");
             Rectangle inside = new Rectangle(0, 0, panel.getWidth(), panel.getHeight());
             for (JButton button : buttons) {
                 Rectangle place = place(button, panel);
