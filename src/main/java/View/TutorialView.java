@@ -47,12 +47,12 @@ public class TutorialView extends ThemedPanel {
                     + "answer questions about Software Engineering.",
                     "1-goal.jpg"),
             new Slide("Roll the dice",
-                    "When it is your turn, click Roll Dice. You need a 6 to bring a piece out of "
+                    "When it is your turn, click Roll Dice or press Space. You need a 6 to bring a piece out of "
                     + "your castle onto your Start square (#). After a 6 you roll again, but three "
                     + "6s in a row lose the turn.",
                     "2-roll.jpg"),
             new Slide("Move a piece",
-                    "The pieces that may move get a gold ring: click one to move it. Pieces move "
+                    "The pieces that may move get a gold ring: click one, or press its number (1 to 4). Pieces move "
                     + "around the board, then turn at your arrow into your own coloured home path. "
                     + "To finish, the roll must bring the piece exactly to the centre.",
                     "3-move.jpg"),
@@ -73,8 +73,8 @@ public class TutorialView extends ThemedPanel {
                     "6-dice.jpg"),
             new Slide("Make it yours",
                     "Choose a theme for every game, play against the computer (easy or smart), and "
-                    + "rest the mouse on anything on the board to see what it does. You can open "
-                    + "How to Play again from the main menu at any time.",
+                    + "rest the mouse on anything on the board to see what it does. F11 fills the "
+                    + "screen. You can open How to Play again from the main menu at any time.",
                     "7-yours.jpg"));
 
     private final JLabel stepLabel = new ThemedLabel(" ", ThemedLabel.Role.BODY, 14, true,
