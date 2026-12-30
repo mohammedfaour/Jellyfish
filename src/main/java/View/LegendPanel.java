@@ -3,15 +3,15 @@ package View;
 import Model.PlayerColor;
 import Model.QuestionLevel;
 
-import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.Scrollable;
+import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.GridLayout;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.util.function.Consumer;
@@ -20,14 +20,16 @@ import java.util.function.Consumer;
  * Explains the board symbols to the players (FR-UI-07): what each special square
  * looks like and what it does.
  */
-public class LegendPanel extends JPanel {
+public class LegendPanel extends JPanel implements Scrollable {
 
     private static final long serialVersionUID = 1L;
+    /** A row is as high as the room allows, between these two; with less room the legend scrolls. */
+    private static final int LOWEST_ROW = 18;
+    private static final int HIGHEST_ROW = 28;
 
     public LegendPanel() {
-        setLayout(new GridLayout(0, 1, 0, 4));
+        super(null);
         setOpaque(false);
-        setBorder(BorderFactory.createEmptyBorder(4, 0, 0, 0));
         add(new ThemedLabel("Legend", ThemedLabel.Role.STRONG, 14, true, javax.swing.SwingConstants.LEFT));
 
         // Red is used as the example colour; every colour has the same squares.
@@ -47,9 +49,53 @@ public class LegendPanel extends JPanel {
         add(entry(null, "Double Block - can't be passed"));
     }
 
+    /** The rows share the height that there is. */
+    @Override
+    public void doLayout() {
+        int row = Math.max(LOWEST_ROW, Math.min(HIGHEST_ROW, getHeight() / getComponentCount()));
+        for (int i = 0; i < getComponentCount(); i++) {
+            getComponent(i).setBounds(0, i * row, getWidth(), row);
+        }
+    }
+
+    @Override
+    public Dimension getPreferredSize() {
+        int width = 0;
+        for (Component row : getComponents()) {
+            width = Math.max(width, row.getPreferredSize().width);
+        }
+        return new Dimension(width, LOWEST_ROW * getComponentCount());
+    }
+
+    @Override
+    public Dimension getPreferredScrollableViewportSize() {
+        return getPreferredSize();
+    }
+
+    @Override
+    public int getScrollableUnitIncrement(Rectangle visible, int orientation, int direction) {
+        return LOWEST_ROW;
+    }
+
+    @Override
+    public int getScrollableBlockIncrement(Rectangle visible, int orientation, int direction) {
+        return visible.height;
+    }
+
+    @Override
+    public boolean getScrollableTracksViewportWidth() {
+        return true;
+    }
+
+    /** With enough room the legend fills it; only with less does it scroll. */
+    @Override
+    public boolean getScrollableTracksViewportHeight() {
+        return getParent() != null && getParent().getHeight() >= getPreferredSize().height;
+    }
+
     /** @param square the square to draw, or null for the Double Block mark */
     private static JPanel entry(SquareInfo square, String text) {
-        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        JPanel row = new JPanel(new BorderLayout(8, 0));
         row.setOpaque(false);
 
         SampleSquare sample = new SampleSquare(square);
@@ -60,8 +106,8 @@ public class LegendPanel extends JPanel {
         JLabel label = new ThemedLabel(text, ThemedLabel.Role.BODY, 13, true, javax.swing.SwingConstants.LEFT);
 
         label.setToolTipText(explanation);
-        row.add(sample);
-        row.add(label);
+        row.add(sample, BorderLayout.WEST);
+        row.add(label, BorderLayout.CENTER);
         return row;
     }
 
@@ -100,7 +146,8 @@ public class LegendPanel extends JPanel {
             Graphics2D g = (Graphics2D) graphics.create();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             Theme theme = ThemeManager.get().current();
-            Rectangle bounds = new Rectangle(0, 0, getWidth() - 1, getHeight() - 1);
+            int side = Math.min(getWidth(), getHeight() - 1) - 1;       // always a square, also in a low row
+            Rectangle bounds = new Rectangle((getWidth() - side) / 2, (getHeight() - side) / 2, side, side);
             if (square == null) {
                 theme.paintSquare(g, new SquareInfo(SquareKind.REGULAR, null, null, ""), bounds);
                 theme.paintDoubleBlock(g, bounds);
