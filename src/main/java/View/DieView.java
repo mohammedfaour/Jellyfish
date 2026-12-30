@@ -5,6 +5,7 @@ import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
+import java.util.function.Supplier;
 
 /** One die on the game screen, drawn by the theme in use (FR-UI-09). */
 public class DieView extends JComponent {
@@ -12,6 +13,8 @@ public class DieView extends JComponent {
     private static final long serialVersionUID = 1L;
 
     private final boolean multiplier;
+    /** The design of the regular die (bonus, FR-UI-12 proposed). */
+    private transient Supplier<DiceDesign> dice = () -> DiceChoice.get().current();
     private int value;
     /** The face drawn now: the value, or a random face while the die rolls (bonus). */
     private int shownFace;
@@ -27,6 +30,11 @@ public class DieView extends JComponent {
         setPreferredSize(size);
         setMinimumSize(size);
         setMaximumSize(size);
+    }
+
+    /** @param dice gives the design to draw the regular die in; else it is the chosen one (tests) */
+    void setDice(Supplier<DiceDesign> dice) {
+        this.dice = dice;
     }
 
     /** @param value the value to show, or 0 to show that nothing was rolled yet */
@@ -82,7 +90,13 @@ public class DieView extends JComponent {
     @Override
     protected void paintComponent(Graphics graphics) {
         Graphics2D g = (Graphics2D) graphics.create();
-        ThemeManager.get().current().paintDie(g, new Rectangle(0, 0, getWidth(), getHeight()), shownFace, multiplier);
+        Theme theme = ThemeManager.get().current();
+        Rectangle place = new Rectangle(0, 0, getWidth(), getHeight());
+        if (multiplier) {
+            theme.paintDie(g, place, shownFace, true);
+        } else {
+            dice.get().paint(g, place, shownFace, theme);
+        }
         g.dispose();
     }
 }
