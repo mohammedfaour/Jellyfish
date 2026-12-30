@@ -1,12 +1,15 @@
 package View;
 
+import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
+import javax.swing.KeyStroke;
 import java.awt.CardLayout;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.GraphicsEnvironment;
 import java.awt.Rectangle;
+import java.awt.event.KeyEvent;
 
 /**
  * The single application window. Every screen of the game (main menu, game setup,
@@ -24,6 +27,10 @@ public class MainFrame extends JFrame {
     private final JPanel root = new JPanel(cards);
     /** The name of the screen on display, or null before the first one. */
     private String shown;
+    private boolean fullScreen;
+    /** Where the window was before the full screen, and whether it was maximized. */
+    private Rectangle windowBounds;
+    private int windowState;
 
     public MainFrame() {
         super("Ludo - Jellyfish");
@@ -33,6 +40,44 @@ public class MainFrame extends JFrame {
         setContentPane(root);
         // A new theme changes fonts and colours on every screen: lay them out again (FR-UI-09).
         ThemeManager.get().addListener(theme -> refresh());
+        // F11 counts when it is let go, so holding it down does not switch again and again.
+        onKey(KeyStroke.getKeyStroke(KeyEvent.VK_F11, 0, true), () -> setFullScreen(!fullScreen));
+        onKey(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), () -> setFullScreen(false));
+    }
+
+    private void onKey(KeyStroke key, Runnable action) {
+        getRootPane().registerKeyboardAction(e -> action.run(), key, JComponent.WHEN_IN_FOCUSED_WINDOW);
+    }
+
+    /**
+     * Shows the game on the whole screen, without the title bar and the taskbar, or in its window
+     * again (bonus, FR-UI-13 proposed). The keys are F11 for both, and Escape to go back.
+     */
+    void setFullScreen(boolean on) {
+        if (on == fullScreen) {
+            return;
+        }
+        boolean visible = isVisible();
+        if (on) {
+            windowState = getExtendedState();
+            windowBounds = windowState == NORMAL ? getBounds()
+                    : startBounds(GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds());
+        }
+        Rectangle screen = getGraphicsConfiguration().getBounds();
+        fullScreen = on;
+        dispose();          // Swing changes the title bar only while the window is closed
+        setUndecorated(on);
+        setExtendedState(NORMAL);
+        setBounds(on ? screen : windowBounds);
+        if (!on) {
+            setExtendedState(windowState);
+        }
+        setVisible(visible);
+    }
+
+    /** @return true while the game covers the whole screen */
+    boolean isFullScreen() {
+        return fullScreen;
     }
 
     /**
