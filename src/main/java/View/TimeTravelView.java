@@ -50,6 +50,8 @@ public class TimeTravelView extends ThemedPanel {
 
     private static final long serialVersionUID = 1L;
     private static final int SIDE_WIDTH = 330;
+    /** The width of the wrapped texts on the side card, inside its frame. */
+    private static final int TEXT_WIDTH = 205;
 
     private final BoardView board = new BoardView();
     private final TimelineBar bar = new TimelineBar();
@@ -298,7 +300,7 @@ public class TimeTravelView extends ThemedPanel {
 
     private static String html(String text) {
         String safe = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
-        return "<html><body style='width: " + (SIDE_WIDTH - 70) + "px'>" + safe + "</body></html>";
+        return "<html><body style='width: " + TEXT_WIDTH + "px'>" + safe + "</body></html>";
     }
 
     // ---- listeners, for the controller -------------------------------------------------
@@ -430,7 +432,7 @@ public class TimeTravelView extends ThemedPanel {
             }
             int y = 2 * lineHeight;   // the last row has one moment and the dot of a choice
             g.fillOval(150 + 1, y + 7, 5, 5);
-            g.drawString("A choice (What if?)", 150 + 10, y + 15);
+            g.drawString("A choice", 150 + 10, y + 15);
             g.dispose();
         }
     }
