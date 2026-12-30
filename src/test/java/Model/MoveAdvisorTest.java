@@ -36,7 +36,10 @@ class MoveAdvisorTest {
         return advisor.advise(game).orElseThrow(() -> new AssertionError("no hint in phase " + game.getPhase()));
     }
 
-    /** Finds a route square for a red piece that stands still, with a green piece {@code behind} squares behind it. */
+    /**
+     * Finds a route square for a red piece that stands still, with a green piece {@code behind}
+     * squares behind it on green's own path (not one that turns off at green's Arrow first).
+     */
     private static int redBesideGreen(Game game, int behindBy, int avoid) {
         return redBesideGreen(game, behindBy, avoid, 1, 1);
     }
@@ -48,7 +51,9 @@ class MoveAdvisorTest {
             Square at = board.getSquareAtProgress(PlayerColor.RED, p);
             int from = behind(board, at.getIndex(), behindBy);
             int g = from < 0 ? -1 : greenProgressAt(board, from);
-            if (Math.abs(p - avoid) > 14 && open(board, at) && g >= 0) {
+            if (Math.abs(p - avoid) > 14 && open(board, at) && g >= 0
+                    && g + behindBy <= board.getFinishProgress(PlayerColor.GREEN)
+                    && board.getSquareAtProgress(PlayerColor.GREEN, g + behindBy) == at) {
                 red(game, redNumber).moveTo(p);
                 green(game, greenNumber).moveTo(g);
                 return p;
@@ -65,6 +70,8 @@ class MoveAdvisorTest {
         MoveAdvice advice = hint(game);
         assertSame(green(game, 0), advice.evaluation().reason(MoveEvaluation.Kind.ESCAPE).orElseThrow().other());
         assertEquals("Hint: move piece 1 - it escapes Omar.", MoveAdvisor.describe(game, advice));
+        assertTrue(MoveAdvisor.details(game, advice).contains("Gets away from Omar's piece: +120"),
+                MoveAdvisor.details(game, advice).toString());
     }
 
     @Test
@@ -327,6 +334,10 @@ class MoveAdvisorTest {
         assertThrows(IllegalArgumentException.class, () -> new MoveAdvice(advice.player(), null, List.of(), 1));
         assertThrows(IllegalArgumentException.class, () -> new MoveAdvice(advice.player(), advice.evaluation(), List.of(), 0));
         assertThrows(IllegalArgumentException.class, () -> new MoveAdvice.Warning(red(game, 0), null));
+        assertThrows(IllegalArgumentException.class,
+                () -> new MoveAdvice(advice.player(), advice.evaluation(), List.of(), 1, null, Optional.empty()));
+        assertThrows(IllegalArgumentException.class,
+                () -> new MoveAdvice(advice.player(), advice.evaluation(), List.of(), 1, Optional.empty(), null));
         assertThrows(IllegalArgumentException.class, () -> new MoveEvaluation(null, 0, List.of()));
         assertThrows(IllegalArgumentException.class, () -> new MoveEvaluation.Reason(null, 0, null));
     }

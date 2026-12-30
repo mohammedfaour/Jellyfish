@@ -10,6 +10,12 @@ import java.util.Random;
  * to move. It recommends the move the {@link SmartComputer} would play, says why, and warns
  * about the player's other pieces that are in danger.
  * <p>
+ * Its dangers are real ones ({@link CaptureThreats}): an opponent piece can capture the
+ * piece with one possible roll of the level's dice, by the game's movement and capture rules.
+ * The smart computer's DANGER and ESCAPE points are only an estimate by distance; where no
+ * real threat stands behind them the details call them an estimate, and the message line
+ * does not mention them. The points themselves are never changed.
+ * <p>
  * It only reads the game: it never moves a piece and never changes the game. A hint exists
  * only while the current player must choose a piece ({@link Game.Phase#WAITING_FOR_MOVE});
  * the rules of the game, the dice and the level are the same as for the move itself.
@@ -34,19 +40,20 @@ public final class MoveAdvisor {
         }
         Piece best = rules.choosePiece(game);
         MoveEvaluation evaluation = rules.evaluate(game, best).orElseThrow();
-        Piece captured = evaluation.reason(MoveEvaluation.Kind.CAPTURE).map(MoveEvaluation.Reason::other)
-                .orElse(null);
+        // Real threats, on a copy of the position after the recommended move (a block it
+        // breaks, a piece it captures), not the smart computer's estimate by distance.
+        CaptureThreats after = CaptureThreats.afterMove(game, best);
         Player player = game.getCurrentPlayer();
         List<MoveAdvice.Warning> warnings = new ArrayList<>();
         for (Piece piece : player.getPieces()) {
-            if (piece == best) {
-                continue;   // its own danger is part of the reasons of the move
+            if (piece != best) {   // the recommended piece's danger is the landing threat
+                after.threatTo(piece).ifPresent(threat -> warnings.add(new MoveAdvice.Warning(piece, threat)));
             }
-            rules.threatTo(game, piece)
-                    .filter(threat -> threat != captured)   // the recommended move captures it
-                    .ifPresent(threat -> warnings.add(new MoveAdvice.Warning(piece, threat)));
         }
-        return Optional.of(new MoveAdvice(player, evaluation, warnings, legal.size()));
+        Optional<Piece> escaped = evaluation.has(MoveEvaluation.Kind.ESCAPE)
+                ? CaptureThreats.now(game).threatTo(best) : Optional.empty();
+        return Optional.of(new MoveAdvice(player, evaluation, warnings, legal.size(),
+                after.threatTo(best), escaped));
     }
 
     /**
@@ -67,17 +74,20 @@ public final class MoveAdvisor {
         if (move.has(MoveEvaluation.Kind.LEAVE_CASTLE)) {
             why.add("comes out of the castle");
         }
-        move.reason(MoveEvaluation.Kind.ESCAPE).ifPresent(r -> why.add("escapes " + owner(game, r.other())));
+        advice.currentThreat().ifPresent(threat -> why.add("escapes " + owner(game, threat)));
         if (move.has(MoveEvaluation.Kind.SAFE)) {
             why.add("lands on a safe square");
         }
         if (why.isEmpty()) {
-            why.add(advice.choices() == 1 ? "is the only piece that can move" : "gets furthest ahead");
+            why.add(advice.choices() == 1 ? "is the only piece that can move"
+                    : move.reason(MoveEvaluation.Kind.ESCAPE)   // an estimate only: no danger is claimed
+                            .map(r -> "moves away from " + owner(game, r.other()) + "'s piece")
+                            .orElse("gets furthest ahead"));
         }
         // The message line has room for three lines: one more sentence at most, the danger of
         // this move or else a warning about another piece. Everything is in details().
-        String more = move.reason(MoveEvaluation.Kind.DANGER)
-                .map(r -> owner(game, r.other()) + " could reach it there.").orElse(warning(game, advice.warnings()));
+        String more = advice.landingThreat()
+                .map(threat -> owner(game, threat) + " could reach it there.").orElse(warning(game, advice.warnings()));
         int reasons = more.isEmpty() ? 2 : 1;
         StringBuilder text = new StringBuilder("Hint: move piece ").append(number(advice.piece()))
                 .append(" - it ").append(join(why.subList(0, Math.min(reasons, why.size())))).append('.');
@@ -124,13 +134,25 @@ public final class MoveAdvisor {
                 case CAPTURE -> "Captures " + owner(game, reason.other()) + "'s piece";
                 case LEAVE_CASTLE -> "Comes out of the castle";
                 case SAFE -> "Ends on a safe square";
-                case ESCAPE -> "Gets away from " + owner(game, reason.other()) + "'s piece";
-                case DANGER -> owner(game, reason.other()) + "'s piece could capture it there";
+                // The points of ESCAPE and DANGER are an estimate by distance: say so unless a
+                // real capture stands behind them.
+                case ESCAPE -> advice.currentThreat()
+                        .map(threat -> "Gets away from " + owner(game, threat) + "'s piece")
+                        .orElse("Estimate: moves away from " + owner(game, reason.other())
+                                + "'s piece, which could not capture it");
+                case DANGER -> advice.landingThreat()
+                        .map(threat -> owner(game, threat) + "'s piece could capture it there")
+                        .orElse("Estimate: ends near " + owner(game, reason.other())
+                                + "'s piece, which cannot capture it there");
             };
             lines.add(what + ": " + (reason.points() >= 0 ? "+" : "") + reason.points());
         }
         lines.add("Total: " + move.total() + " points, the best of " + advice.choices()
                 + (advice.choices() == 1 ? " move" : " moves"));
+        if (!move.has(MoveEvaluation.Kind.DANGER)) {   // a real threat the estimate did not see
+            advice.landingThreat().ifPresent(threat -> lines.add("Careful: piece " + number(advice.piece())
+                    + " can be captured there by " + owner(game, threat) + "'s piece"));
+        }
         for (MoveAdvice.Warning warning : advice.warnings()) {
             lines.add("Careful: piece " + number(warning.piece()) + " can be captured by "
                     + owner(game, warning.threat()) + "'s piece");

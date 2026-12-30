@@ -17,6 +17,10 @@ import java.util.Random;
  *   <li>leave a square where an opponent could capture the piece: {@value #ESCAPE} points;</li>
  *   <li>end where an opponent could capture the piece on its next roll:
  *       {@value #DANGER} points (a penalty);</li>
+ *   <li>(for ESCAPE and DANGER the danger is an <i>estimate by distance</i>: an opponent
+ *       piece on the ring stands at most {@link #reach} squares behind. Blocks, the exact
+ *       values of the dice and Arrow squares are not checked; the Smart Move Advisor checks
+ *       the real rules before it warns, see {@code CaptureThreats});</li>
  *   <li>a little for every step of progress, so among equal moves the piece that is
  *       further ahead moves.</li>
  * </ol>
@@ -124,14 +128,15 @@ public class SmartComputer implements ComputerStrategy {
     }
 
     /**
-     * Where the piece stands now: an opponent piece that could capture it with its next roll.
+     * Where the piece stands now: an opponent piece close enough behind it to capture it with
+     * its next roll, by the estimate by distance of {@link #threatOf} (the ESCAPE points).
      * A piece in its castle, on its home path or on a protected square is never in danger.
      *
      * @param game  the game
      * @param piece any piece of the game
      * @return the first such opponent piece, or empty
      */
-    public Optional<Piece> threatTo(Game game, Piece piece) {
+    private Optional<Piece> threatTo(Game game, Piece piece) {
         Board board = game.getBoard();
         Square now = piece.getSquare(board);
         if (now != null && !now.isProtected() && isRouteSquare(board, now)) {
@@ -190,8 +195,11 @@ public class SmartComputer implements ComputerStrategy {
     }
 
     /**
-     * @return the first opponent piece on the route that stands close enough behind the
-     *         square to reach it with one roll, or null
+     * An estimate by distance (the DANGER and ESCAPE points): Double Blocks, the exact values
+     * of the dice and Arrow squares are not checked.
+     *
+     * @return the first opponent piece on the route that stands at most {@link #reach}
+     *         squares behind the square along the ring, or null
      */
     private static Piece threatOf(Game game, PlayerColor own, Square square) {
         Board board = game.getBoard();
