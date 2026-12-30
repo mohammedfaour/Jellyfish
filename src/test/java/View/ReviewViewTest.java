@@ -45,6 +45,19 @@ class ReviewViewTest {
         assertEquals("0 of 1 fixed", view.getProgress());
     }
 
+    /** The letters press the same answers as the mouse; the old wrong answer stays closed. */
+    @Test
+    void theLettersPressTheAnswersOfTheReview() {
+        List<Integer> pressed = new java.util.ArrayList<>();
+        ReviewView screen = new ReviewView();
+        screen.setAnswerListener(pressed::add);
+        screen.getAnswer(1).setEnabled(false);
+        for (int key = java.awt.event.KeyEvent.VK_A; key <= java.awt.event.KeyEvent.VK_E; key++) {
+            Keyboard.type((javax.swing.JComponent) screen.getAnswer(0).getParent(), key);
+        }
+        assertEquals(List.of(0, 2, 3), pressed);
+    }
+
     @Test
     void aRightTryShowsTheAnswerAndWhy() {
         review.choose(2);
