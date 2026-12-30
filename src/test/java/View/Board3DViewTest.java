@@ -165,6 +165,23 @@ class Board3DViewTest {
         assertEquals(piece, view.highlightedPieceAt((int) r.getCenterX(), (int) r.getCenterY()));
     }
 
+    /** The number of the key stands at the head of its piece (bonus, FR-UI-13 proposed). */
+    @Test
+    void everyPieceThatMayMoveHasItsNumberBesideItsHead() throws Exception {
+        start(6);
+        SwingUtilities.invokeAndWait(() -> game.roll());
+        SwingUtilities.invokeAndWait(() -> view.setNumbersShown(true));
+        SwingUtilities.invokeAndWait(() -> view.picture(1000, 640));
+        assertEquals(4, game.getLegalMoves().size());
+        for (Piece piece : game.getLegalMoves()) {
+            java.awt.geom.Ellipse2D number = view.numberPlace(piece);
+            java.awt.Rectangle drawn = view.pieceBounds.get(piece);
+            assertNotNull(number);
+            assertTrue(drawn.contains(number.getX(), number.getCenterY()), number.getBounds() + " and " + drawn);
+            assertTrue(number.getCenterY() < drawn.getCenterY(), "at the head, not at the foot");
+        }
+    }
+
     @Test
     void theChoiceOfTheFlatBoardIsKept() throws Exception {
         start();

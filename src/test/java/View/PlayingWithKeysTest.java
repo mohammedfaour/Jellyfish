@@ -151,7 +151,7 @@ class PlayingWithKeysTest {
         int[] withNumbers = picture();
         assertFalse(java.util.Arrays.equals(withoutNumbers, withNumbers));
         for (Piece piece : game.getLegalMoves()) {
-            Rectangle badge = KeyBadge.place(view.getBoardView().pieceBounds.get(piece)).getBounds();
+            Rectangle badge = KeyBadge.onCorner(view.getBoardView().pieceBounds.get(piece)).getBounds();
             int middle = badge.y + badge.height / 2;
             int changed = 0;
             for (int x = badge.x; x < badge.x + badge.width; x++) {

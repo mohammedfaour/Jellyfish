@@ -714,6 +714,19 @@ public class Board3DView extends BoardView {
         start();
     }
 
+    /** What the pictures of the pieces really cover, and where each piece was seen last time. */
+    private final Map<Sprite, Rectangle> solidParts = new java.util.WeakHashMap<>();
+    private final Map<Piece, java.awt.geom.Rectangle2D> seenBounds = new java.util.HashMap<>();
+
+    @Override
+    java.awt.geom.Ellipse2D.Double numberPlace(Piece piece) {
+        if (!use3D || !isReady()) {
+            return super.numberPlace(piece);
+        }
+        java.awt.geom.Rectangle2D seen = seenBounds.get(piece);
+        return seen == null ? null : KeyBadge.besideHead(seen);
+    }
+
     @Override
     boolean endCelebration() {
         if (!use3D || !isReady() || celebration == null) {
@@ -1381,6 +1394,11 @@ public class Board3DView extends BoardView {
         Rectangle r = new Rectangle((int) (base[0] - use.anchorX * sx), (int) (base[1] - use.anchorY * sy),
                 (int) (use.image.getWidth() * sx), (int) (use.image.getHeight() * sy));
         pieceBounds.put(piece, r);
+        if (areNumbersShown()) {
+            Rectangle solid = solidParts.computeIfAbsent(use, sprite -> KeyBadge.solidPart(sprite.image));
+            seenBounds.put(piece, new java.awt.geom.Rectangle2D.Double(base[0] + (solid.x - use.anchorX) * sx,
+                    base[1] + (solid.y - use.anchorY) * sy, solid.width * sx, solid.height * sy));
+        }
         if (finished && !hatFits) {
             // a character keeps its own head: a gold star falls onto it and stays
             Sprite star = sprite(piece.getColor(), true, b);

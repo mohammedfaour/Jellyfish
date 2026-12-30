@@ -29,6 +29,7 @@ import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.geom.Ellipse2D;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -331,14 +332,23 @@ public class BoardView extends JPanel implements GameListener {
         if (!numbersShown) {
             return;
         }
-        Graphics2D g = (Graphics2D) graphics.create();
+        Map<Piece, Ellipse2D.Double> places = new LinkedHashMap<>();
         for (Piece piece : highlighted) {
-            Rectangle bounds = pieceBounds.get(piece);
-            if (bounds != null) {
-                KeyBadge.paint(g, currentTheme(), piece.getNumber() + 1, bounds);
+            Ellipse2D.Double place = numberPlace(piece);
+            if (place != null) {
+                places.put(piece, place);
             }
         }
+        KeyBadge.keepApart(List.copyOf(places.values()));
+        Graphics2D g = (Graphics2D) graphics.create();
+        places.forEach((piece, place) -> KeyBadge.paint(g, currentTheme(), piece.getNumber() + 1, place));
         g.dispose();
+    }
+
+    /** @return where the number of this piece belongs, or null if the piece was not drawn yet */
+    Ellipse2D.Double numberPlace(Piece piece) {
+        Rectangle bounds = pieceBounds.get(piece);
+        return bounds == null ? null : KeyBadge.onCorner(bounds);
     }
 
     /**
