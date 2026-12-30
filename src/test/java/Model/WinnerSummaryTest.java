@@ -333,4 +333,44 @@ class WinnerSummaryTest {
         assertTrue(recorder.getSavedRecord().isEmpty());
         assertEquals("", WinnerSummary.of(game, 0, OptionalInt.empty()).getSavedText());
     }
+
+    // UT-W-22 (bonus, What-if, FR-TT-03 proposed)
+    @Test
+    void aWhatIfGameIsNeverSavedAndSaysWhoWonTheRealGame() {
+        RecordedGame real = GameTapeTest.playWholeGame(Difficulty.EASY, 2, 12);
+        Timeline timeline = Timeline.of(real).orElseThrow();
+        RecordedGame whatIf = timeline.branch(timeline.nextDecision(0).orElseThrow());
+        GameTapeTest.playUntilOver(whatIf, new java.util.Random(99));
+        // even if a number is given, a What-if game is not shown as saved
+        WinnerSummary summary = WinnerSummary.of(whatIf, 30, OptionalInt.of(5));
+        assertTrue(summary.getSavedGameId().isEmpty());
+        assertTrue(summary.getWhatIf().isPresent());
+        String winner = whatIf.getWinner().getName();
+        String expected = winner.equals(real.getWinner().getName())
+                ? "What-if game, not saved: " + winner + " won the real game too."
+                : "What-if game, not saved: in the real game " + real.getWinner().getName()
+                        + " won - this time " + winner + " wins!";
+        assertEquals(expected, summary.getWhatIfText());
+        assertEquals(expected, summary.getSavedText());
+    }
+
+    // UT-W-23 (bonus, What-if, FR-TT-03 proposed)
+    @Test
+    void theWhatIfTextComparesTheWinnerWithTheRealWinner() {
+        List<Place> places = List.of(
+                new Place(1, "Dana", PlayerColor.RED, 4, Medal.GOLD),
+                new Place(2, "Omar", PlayerColor.BLUE, 1, Medal.NONE));
+        WinnerSummary sameWinner = new WinnerSummary(places, Difficulty.EASY, 10, OptionalInt.empty(),
+                new RecordedGame.WhatIf(40, "Dana", PlayerColor.RED));
+        WinnerSummary otherWinner = new WinnerSummary(places, Difficulty.EASY, 10, OptionalInt.empty(),
+                new RecordedGame.WhatIf(40, "Omar", PlayerColor.BLUE));
+        WinnerSummary realGame = new WinnerSummary(places, Difficulty.EASY, 10, OptionalInt.of(3));
+        assertEquals("What-if game, not saved: Dana won the real game too.", sameWinner.getWhatIfText());
+        assertEquals("What-if game, not saved: in the real game Omar won - this time Dana wins!",
+                otherWinner.getWhatIfText());
+        assertEquals("", realGame.getWhatIfText());
+        assertEquals("Saved to Game History (game #3)", realGame.getSavedText());
+        assertThrows(IllegalArgumentException.class, () -> new WinnerSummary(places, Difficulty.EASY, 10,
+                OptionalInt.of(3), new RecordedGame.WhatIf(40, "Dana", PlayerColor.RED)));
+    }
 }

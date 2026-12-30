@@ -3,6 +3,7 @@ package Model;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.OptionalInt;
 
 /**
@@ -14,6 +15,9 @@ import java.util.OptionalInt;
  * (FR-M-12) and the one player who did not finish last (FR-M-13). The screen only shows these
  * values; the rules for medals and for writing the game time are here, so they can be tested
  * without a window.
+ * <p>
+ * After a What-if game from the Time Travel screen (bonus, FR-TT-03 proposed) the summary
+ * also compares the result with the real game ({@link #getWhatIfText()}).
  */
 public final class WinnerSummary {
 
@@ -53,6 +57,8 @@ public final class WinnerSummary {
     private final Difficulty difficulty;
     private final int seconds;
     private final OptionalInt savedGameId;
+    /** Where the game came from if it was a What-if game; null for a real game. */
+    private final RecordedGame.WhatIf whatIf;
 
     /**
      * @param places      one place per player, first place first, ranks 1, 2, 3...
@@ -62,6 +68,16 @@ public final class WinnerSummary {
      */
     public WinnerSummary(List<Place> places, Difficulty difficulty, int seconds,
                          OptionalInt savedGameId) {
+        this(places, difficulty, seconds, savedGameId, null);
+    }
+
+    /**
+     * @param whatIf where the game came from if it was a What-if game (it is never saved),
+     *               or {@code null} for a real game
+     * @see #WinnerSummary(List, Difficulty, int, OptionalInt)
+     */
+    public WinnerSummary(List<Place> places, Difficulty difficulty, int seconds,
+                         OptionalInt savedGameId, RecordedGame.WhatIf whatIf) {
         if (places == null || places.size() < GameConfig.MIN_PLAYERS) {
             throw new IllegalArgumentException("a finished game has at least 2 places");
         }
@@ -82,7 +98,11 @@ public final class WinnerSummary {
         this.places = List.copyOf(places);
         this.difficulty = difficulty;
         this.seconds = seconds;
+        if (whatIf != null && savedGameId.isPresent()) {
+            throw new IllegalArgumentException("a What-if game is never saved");
+        }
         this.savedGameId = savedGameId;
+        this.whatIf = whatIf;
     }
 
     /**
@@ -108,7 +128,10 @@ public final class WinnerSummary {
                     player.getFinishedPieceCount(game.getBoard()),
                     medalFor(standing.rank(), standings.size())));
         }
-        return new WinnerSummary(places, game.getConfig().getDifficulty(), seconds, savedGameId);
+        RecordedGame.WhatIf origin = game instanceof RecordedGame recorded
+                ? recorded.getWhatIf().orElse(null) : null;
+        return new WinnerSummary(places, game.getConfig().getDifficulty(), seconds,
+                origin == null ? savedGameId : OptionalInt.empty(), origin);
     }
 
     /**
@@ -189,10 +212,39 @@ public final class WinnerSummary {
         return savedGameId;
     }
 
-    /** @return "Saved to Game History (game #7)", or an empty text if the game was not saved */
+    /**
+     * @return "Saved to Game History (game #7)", the What-if text for a What-if game, or an
+     *         empty text if the game was not saved
+     */
     public String getSavedText() {
+        if (whatIf != null) {
+            return getWhatIfText();
+        }
         return savedGameId.isPresent()
                 ? "Saved to Game History (game #" + savedGameId.getAsInt() + ")"
                 : "";
+    }
+
+    /** @return where the game came from if it was a What-if game; empty for a real game */
+    public Optional<RecordedGame.WhatIf> getWhatIf() {
+        return Optional.ofNullable(whatIf);
+    }
+
+    /**
+     * @return for a What-if game, how its result compares with the real game, for example
+     *         "What-if game, not saved: in the real game Omar won - this time Dana wins!";
+     *         an empty text for a real game
+     */
+    public String getWhatIfText() {
+        if (whatIf == null) {
+            return "";
+        }
+        String start = "What-if game, not saved: ";
+        Place winner = getWinner();
+        if (winner.name().equals(whatIf.realWinnerName()) && winner.color() == whatIf.realWinnerColor()) {
+            return start + winner.name() + " won the real game too.";
+        }
+        return start + "in the real game " + whatIf.realWinnerName() + " won - this time "
+                + winner.name() + " wins!";
     }
 }
