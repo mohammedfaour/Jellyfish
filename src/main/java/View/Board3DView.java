@@ -17,6 +17,7 @@ import View.board3d.Scale;
 import View.board3d.PeopleLayer;
 import View.board3d.Camera3D;
 import View.board3d.CharacterScenes;
+import View.board3d.DieLook;
 import View.board3d.DieThrow;
 import View.board3d.MipTexture;
 import View.board3d.PieceScenes;
@@ -1490,7 +1491,7 @@ public class Board3DView extends BoardView {
         Sprite sp = d == die && key.equals(lastDieKey) ? lastDie : null;
         if (sp == null) {
             long tdie = System.nanoTime();
-            sp = Sprite.render(new PieceScenes.Die(rot, d.faces, gold), cam, ppu,
+            sp = Sprite.render(new PieceScenes.Die(rot, d.faces, gold ? DieLook.GOLD : DieLook.CLASSIC), cam, ppu,
                     PieceScenes.DIE_HALF * 1.8, -PieceScenes.DIE_HALF * 1.8, PieceScenes.DIE_HALF * 1.8);
             if (d == die) {
                 lastDie = sp;
