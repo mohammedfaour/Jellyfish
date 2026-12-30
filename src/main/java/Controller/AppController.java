@@ -12,6 +12,8 @@ import Model.QuestionManager;
 import Model.QuestionRepository;
 import Model.QuestionSource;
 import Model.QuestionStorageException;
+import Model.Piece;
+import Model.RecordedGame;
 import Model.TokenShop;
 import View.AdminLoginView;
 import View.GameView;
@@ -29,6 +31,7 @@ import View.ThemeManager;
 import View.ThemeView;
 import View.TutorialProgress;
 import View.TutorialView;
+import View.TimeTravelView;
 import View.Music;
 import View.Sound;
 import View.SoundManager;
@@ -68,6 +71,8 @@ public class AppController {
     public static final String THEME = "THEME";
     /** Name of the "How to play" screen inside {@link MainFrame} (bonus). */
     public static final String TUTORIAL = "TUTORIAL";
+    /** The screen that shows a finished game again (bonus, FR-TT-02 proposed). */
+    public static final String TIME_TRAVEL = "TIME_TRAVEL";
     /** Time for the winner's fanfare before the game-over music starts, in milliseconds. */
     static final int RESULTS_MUSIC_DELAY_MS = 3000;
 
@@ -90,6 +95,7 @@ public class AppController {
     private final AdminLoginView adminLoginView = new AdminLoginView();
     private final ThemeView themeView = new ThemeView();
     private final TutorialView tutorialView = new TutorialView();
+    private final TimeTravelView timeTravelView = new TimeTravelView();
     /**
      * The administrator login (FR-A-01..05): the password file and the record that a password
      * was set, both next to the JAR and apart from the shared questions database (FR-A-13).
@@ -106,6 +112,9 @@ public class AppController {
     private QuestionManagerController questionManagerController;
     private ThemeController themeController;
     private TutorialController tutorialController;
+    private TimeTravelController timeTravelController;
+    /** The game shown on the results screen, for Time Travel (bonus). */
+    private Game lastFinished;
 
     /** Builds the window, wires the menu buttons and shows the main menu. */
     public void start() {
@@ -121,6 +130,7 @@ public class AppController {
         frame.addScreen(ADMIN_LOGIN, adminLoginView);
         frame.addScreen(THEME, themeView);
         frame.addScreen(TUTORIAL, tutorialView);
+        frame.addScreen(TIME_TRAVEL, timeTravelView);
 
         new SetupController(setupView, this::showMenu, this::showGame);
         resultsController = new ResultsController(resultsView, this::showThemes, this::showMenu);
@@ -138,6 +148,9 @@ public class AppController {
                 this::showSetup);
 
         tutorialController = new TutorialController(tutorialView, TutorialProgress.forGame());
+        timeTravelController = new TimeTravelController(timeTravelView,
+                () -> frame.showScreen(RESULTS), this::startWhatIf);
+        resultsView.addTimeTravelListener(e -> showTimeTravel());
 
         menuView.addNewGameListener(e -> showThemes());
         menuView.addTutorialListener(e -> showTutorial());
@@ -203,7 +216,9 @@ public class AppController {
 
     /** Opens the winner screen when a game is over (FR-UI-05). */
     private void showResults(Game game, int seconds) {
+        lastFinished = game;
         resultsController.showResults(game, seconds, gameController.getSavedGameId());
+        resultsView.setTimeTravelVisible(game instanceof RecordedGame);
         resultsView.setReviewVisible(reviewController.hasMistakes());
         shopController.showEarned(resultsView, game, gameController.getSavedGameId().isPresent());
         frame.showScreen(RESULTS);
@@ -218,6 +233,42 @@ public class AppController {
     }
 
     /** New Game starts with the "Choose a theme" screen; Next opens the setup (FR-UI-09). */
+    /**
+     * Opens the Time Travel screen for the game on the results screen (bonus, FR-TT-02
+     * proposed). If its replay does not match the real game, the players are told and stay
+     * on the results screen.
+     */
+    private void showTimeTravel() {
+        if (lastFinished instanceof RecordedGame recorded
+                && timeTravelController.open(recorded, shopController.charactersFor(recorded.getConfig()))) {
+            frame.showScreen(TIME_TRAVEL);
+        } else {
+            ThemedDialogs.inform(frame, "Time Travel",
+                    "This game cannot be watched again, because it could not be rebuilt exactly.");
+        }
+    }
+
+    /**
+     * Goes on with a What-if game from the Time Travel screen (bonus, FR-TT-03 proposed). The
+     * game screen is shown first, so the question or Surprise window opens over the board.
+     *
+     * @param whatIf the game, at the step where the choice is made again
+     * @param piece  the piece to move at once, or null if a window asks again
+     */
+    private void startWhatIf(RecordedGame whatIf, Piece piece) {
+        gameView.setCharacters(shopController.charactersFor(whatIf.getConfig()));
+        frame.showScreen(GAME);
+        SoundManager.get().playMusic(Music.forTheme(ThemeManager.get().current().id()));
+        SwingUtilities.invokeLater(() -> {
+            try {
+                gameController.continueWhatIf(whatIf, piece);
+            } catch (IllegalArgumentException e) {
+                frame.showScreen(TIME_TRAVEL);
+                ThemedDialogs.inform(frame, "What if?", "This choice cannot be tried again.\n" + e.getMessage());
+            }
+        });
+    }
+
     private void showThemes() {
         SoundManager.get().playMusic(Music.GAME);
         themeController.open();
