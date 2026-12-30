@@ -66,7 +66,8 @@ public final class QuestionDialog extends JDialog {
     private int chosenIndex = -1;
     private boolean submitted;
 
-    private QuestionDialog(Window owner, String playerName, QuestionLevel level, String question,
+    /** Package-private for tests; the game uses {@link #ask}. */
+    QuestionDialog(Window owner, String playerName, QuestionLevel level, String question,
                            List<String> options, int correctIndex, String explanation) {
         super(owner, "Question", ModalityType.APPLICATION_MODAL);
         this.options = new ArrayList<>(options);
@@ -94,6 +95,8 @@ public final class QuestionDialog extends JDialog {
             }
         });
         getRootPane().setDefaultButton(actionButton);
+        ChoiceKeys.letters(getRootPane(), optionButtons);       // A to D choose, Enter submits (bonus)
+        actionButton.setToolTipText("With the keyboard: A to D choose an answer, Enter presses this button.");
         pack();
         setMinimumSize(new Dimension(560, getHeight()));
         setLocationRelativeTo(owner);
