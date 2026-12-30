@@ -38,18 +38,49 @@ class MoveAdvisorTest {
 
     /** Finds a route square for a red piece that stands still, with a green piece {@code behind} squares behind it. */
     private static int redBesideGreen(Game game, int behindBy, int avoid) {
+        return redBesideGreen(game, behindBy, avoid, 1, 1);
+    }
+
+    /** As above, for red piece {@code redNumber} and green piece {@code greenNumber}. */
+    private static int redBesideGreen(Game game, int behindBy, int avoid, int redNumber, int greenNumber) {
         Board board = game.getBoard();
         for (int p = 1; p <= board.getStepsToArrow(PlayerColor.RED); p++) {
             Square at = board.getSquareAtProgress(PlayerColor.RED, p);
             int from = behind(board, at.getIndex(), behindBy);
             int g = from < 0 ? -1 : greenProgressAt(board, from);
             if (Math.abs(p - avoid) > 14 && open(board, at) && g >= 0) {
-                red(game, 1).moveTo(p);
-                green(game, 1).moveTo(g);
+                red(game, redNumber).moveTo(p);
+                green(game, greenNumber).moveTo(g);
                 return p;
             }
         }
         throw new AssertionError("no square found " + behindBy + " in front of a green piece");
+    }
+
+    @Test
+    @DisplayName("MA-14 Leaving a threatened square is explained as an escape")
+    void anEscapeIsExplained() {
+        Game game = easy(5);
+        place(game, 5, 7);            // green 2 behind the start, out of reach of the landing
+        MoveAdvice advice = hint(game);
+        assertSame(green(game, 0), advice.evaluation().reason(MoveEvaluation.Kind.ESCAPE).orElseThrow().other());
+        assertEquals("Hint: move piece 1 - it escapes Omar.", MoveAdvisor.describe(game, advice));
+    }
+
+    @Test
+    @DisplayName("MA-15 Two pieces in danger are named together in one warning")
+    void twoPiecesInDangerAreNamedTogether() {
+        Game game = easy(6);
+        int first = redBesideGreen(game, 3, -100, 1, 1);
+        redBesideGreen(game, 2, first, 2, 2);      // another square, another green piece
+        game.roll();
+        MoveAdvice advice = hint(game);
+        assertTrue(advice.evaluation().has(MoveEvaluation.Kind.LEAVE_CASTLE), "a safe move out of the castle");
+        assertEquals(2, advice.warnings().size(), advice.warnings().toString());
+        String text = MoveAdvisor.describe(game, advice);
+        int a = advice.warnings().get(0).piece().getNumber() + 1;
+        int b = advice.warnings().get(1).piece().getNumber() + 1;
+        assertTrue(text.endsWith(" Careful: pieces " + a + " and " + b + " are in danger."), text);
     }
 
     @Test
@@ -258,6 +289,9 @@ class MoveAdvisorTest {
         out.roll();
         String text = MoveAdvisor.describe(out, hint(out));
         assertEquals("Hint: move piece 1 - it comes out of the castle and lands on a safe square.", text);
+        assertEquals(List.of("Comes out of the castle: +300", "Ends on a safe square: +150",
+                "Total: 450 points, the best of 4 moves"), MoveAdvisor.details(out, hint(out)),
+                "no line for the 0 steps of a piece on its Start square");
     }
 
     @Test

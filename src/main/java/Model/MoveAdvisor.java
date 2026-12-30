@@ -115,6 +115,9 @@ public final class MoveAdvisor {
         List<String> lines = new ArrayList<>();
         MoveEvaluation move = advice.evaluation();
         for (MoveEvaluation.Reason reason : move.reasons()) {
+            if (reason.kind() == MoveEvaluation.Kind.PROGRESS && reason.points() == 0) {
+                continue;   // a piece that comes out of its castle stands on its Start square: no steps yet
+            }
             String what = switch (reason.kind()) {
                 case PROGRESS -> "Progress: " + move.target() + " steps from Start";
                 case FINISH -> "Reaches home";
