@@ -37,6 +37,8 @@ public class ThemeView extends ThemedPanel {
     private final JButton nextButton = new ThemedButton("Next", true, 16);
     private final JButton backButton = new ThemedButton("Back to Menu", false, 16);
     private ButtonGroup group = new ButtonGroup();
+    /** The dice to choose from, under the themes (bonus, FR-UI-12 proposed). */
+    private final DicePicker dicePicker = new DicePicker();
 
     public ThemeView() {
         super(new GridBagLayout(), Kind.SCREEN); // keeps the content centred in the window
@@ -48,7 +50,7 @@ public class ThemeView extends ThemedPanel {
         header.setOpaque(false);
         JLabel title = new ThemedLabel("Choose a theme", ThemedLabel.Role.TITLE, 32, false,
                 SwingConstants.CENTER);
-        JLabel subtitle = new ThemedLabel("Pick the look of the board for this game, then press Next.",
+        JLabel subtitle = new ThemedLabel("Pick the board and the dice for this game, then press Next.",
                 ThemedLabel.Role.BODY, 16, false, SwingConstants.CENTER);
         header.add(title);
         header.add(subtitle);
@@ -63,7 +65,11 @@ public class ThemeView extends ThemedPanel {
         }
 
         content.add(header, BorderLayout.NORTH);
-        content.add(cards, BorderLayout.CENTER);
+        JPanel choices = new JPanel(new BorderLayout(0, 14));
+        choices.setOpaque(false);
+        choices.add(cards, BorderLayout.CENTER);
+        choices.add(dicePicker, BorderLayout.SOUTH);
+        content.add(choices, BorderLayout.CENTER);
         content.add(buttons, BorderLayout.SOUTH);
         add(content);
     }
@@ -83,7 +89,13 @@ public class ThemeView extends ThemedPanel {
             group.add(card);
             cards.add(card);
             cardById.put(theme.id(), card);
+            card.addItemListener(e -> {
+                if (card.isSelected()) {
+                    dicePicker.setTheme(theme); // the classic dice are the ones of this theme
+                }
+            });
         }
+        dicePicker.setTheme(ThemeManager.get().current());
         nextButton.setEnabled(false);
         cards.revalidate();
         cards.repaint();
@@ -119,7 +131,7 @@ public class ThemeView extends ThemedPanel {
     }
 
     /** A thick gold frame around the chosen card, a thin grey one around the others. */
-    private static void markChosen(JToggleButton card) {
+    static void markChosen(JToggleButton card) {
         boolean chosen = card.isSelected();
         card.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(chosen ? CHOSEN : NOT_CHOSEN, chosen ? 4 : 1),
@@ -133,6 +145,11 @@ public class ThemeView extends ThemedPanel {
         if (card != null) {
             card.setSelected(true);
         }
+    }
+
+    /** @return the dice to choose from; one design is always chosen (bonus, FR-UI-12 proposed) */
+    public DicePicker getDicePicker() {
+        return dicePicker;
     }
 
     /** @return the id of the chosen card, or null if no card is chosen */

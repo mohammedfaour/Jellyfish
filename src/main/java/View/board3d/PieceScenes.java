@@ -206,12 +206,12 @@ public final class PieceScenes {
     public static final class Die implements Shader.Sdf {
         private final double[] rot;
         private final int[] faces;
-        private final boolean gold;
+        private final DieLook look;
 
-        public Die(double[] rot, int[] faces, boolean gold) {
+        public Die(double[] rot, int[] faces, DieLook look) {
             this.rot = rot.clone();
             this.faces = faces.clone();
-            this.gold = gold;
+            this.look = look;
         }
 
         @Override
@@ -262,23 +262,12 @@ public final class PieceScenes {
         @Override
         public void material(int material, int id, double x, double y, double z, Shader.Surface s) {
             if (material == M_PIP) {
-                s.r = gold ? 0.12 : 0.015;
-                s.g = gold ? 0.03 : 0.012;
-                s.b = gold ? 0.02 : 0.01;
-                s.rough = 0.5;
-                s.spec = 0.03;
-            } else if (gold) {
-                s.r = 0.95;
-                s.g = 0.66;
-                s.b = 0.22;
-                s.rough = 0.28;
-                s.metal = true;
+                look.coatPip(s);
             } else {
-                s.r = 0.86;
-                s.g = 0.82;
-                s.b = 0.74;
-                s.rough = 0.22;
-                s.spec = 0.05;
+                // into the die's own axes, one die 2 wide
+                look.coatBody(s, (rot[0] * x + rot[3] * y + rot[6] * z) / DIE_HALF,
+                        (rot[1] * x + rot[4] * y + rot[7] * z) / DIE_HALF,
+                        (rot[2] * x + rot[5] * y + rot[8] * z) / DIE_HALF);
             }
         }
     }

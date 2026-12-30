@@ -5,6 +5,7 @@ import java.awt.Color;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
+import java.awt.Paint;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.geom.Ellipse2D;
@@ -31,13 +32,13 @@ final class DieDrawing {
     }
 
     /**
-     * @param face   the colour of the die
+     * @param face   the colour of the die, or another paint (bonus: the dice designs)
      * @param edge   the colour of its outline
      * @param ink    the colour of the dots or the number
      * @param font   the font of the number (multiplier die, or "-" before the first roll)
      * @param shadow how many pixels of solid shadow to draw under the die (0 for none)
      */
-    static void paint(Graphics2D g, Rectangle b, int value, boolean multiplier, Color face, Color edge,
+    static void paint(Graphics2D g, Rectangle b, int value, boolean multiplier, Paint face, Color edge,
                       Color ink, Font font, int shadow) {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
@@ -48,7 +49,7 @@ final class DieDrawing {
             g.fill(new RoundRectangle2D.Double(b.x + 1, b.y + 1 + shadow, size, size, arc, arc));
         }
         RoundRectangle2D body = new RoundRectangle2D.Double(b.x + 1, b.y + 1, size, size, arc, arc);
-        g.setColor(face);
+        g.setPaint(face);
         g.fill(body);
         g.setColor(edge);
         g.setStroke(new BasicStroke(2f));

@@ -17,6 +17,7 @@ import View.board3d.Scale;
 import View.board3d.PeopleLayer;
 import View.board3d.Camera3D;
 import View.board3d.CharacterScenes;
+import View.board3d.DieLook;
 import View.board3d.DieThrow;
 import View.board3d.MipTexture;
 import View.board3d.PieceScenes;
@@ -279,6 +280,14 @@ public class Board3DView extends BoardView {
             background = null;
             fullKey = null;
         });
+    }
+
+    /** The design of the regular die (bonus, FR-UI-12 proposed). */
+    private java.util.function.Supplier<DiceDesign> dice = () -> DiceChoice.get().current();
+
+    /** @param dice gives the design to draw the regular die in; else it is the chosen one (tests) */
+    void setDice(java.util.function.Supplier<DiceDesign> dice) {
+        this.dice = dice;
     }
 
     private java.util.function.BooleanSupplier canRoll = () -> false;
@@ -1481,16 +1490,16 @@ public class Board3DView extends BoardView {
         double[] scr = new double[3];
         cam.project(pos[0], pos[1], pos[2], scr);
         double ppu = Math.min(1400, cam.scaleAt(scr[2]) * deviceScale * 1.1);
-        boolean gold = d == boostDie;
+        DieLook look = d == boostDie ? DieLook.GOLD : dice.get().look();
         if (!d.stopped(time) || cameraMoving) {
-            drawFastDie(g, cam, pos, rot, d.faces, gold);
+            drawFastDie(g, cam, pos, rot, d.faces, look);
             return;
         }
-        Object key = java.util.Arrays.asList(System.identityHashCode(d), step, (int) ppu, theta);
+        Object key = java.util.Arrays.asList(System.identityHashCode(d), step, (int) ppu, theta, look);
         Sprite sp = d == die && key.equals(lastDieKey) ? lastDie : null;
         if (sp == null) {
             long tdie = System.nanoTime();
-            sp = Sprite.render(new PieceScenes.Die(rot, d.faces, gold), cam, ppu,
+            sp = Sprite.render(new PieceScenes.Die(rot, d.faces, look), cam, ppu,
                     PieceScenes.DIE_HALF * 1.8, -PieceScenes.DIE_HALF * 1.8, PieceScenes.DIE_HALF * 1.8);
             if (d == die) {
                 lastDie = sp;
@@ -1525,7 +1534,7 @@ public class Board3DView extends BoardView {
      * A die drawn from its six faces as shapes (fast enough for every frame while it rolls):
      * rounded faces lit by the lamp, and round pips. When it stops, the ray-marched die is drawn.
      */
-    private static void drawFastDie(Graphics2D g0, Camera3D cam, double[] pos, double[] rot, int[] faces, boolean gold) {
+    private static void drawFastDie(Graphics2D g0, Camera3D cam, double[] pos, double[] rot, int[] faces, DieLook look) {
         Graphics2D g = (Graphics2D) g0.create();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         double h = PieceScenes.DIE_HALF;
@@ -1579,8 +1588,7 @@ public class Board3DView extends BoardView {
                 shadeSum += 0.55 + 0.45 * Math.max(0, (n[0] * lamp[0] + n[1] * lamp[1] + n[2] * lamp[2]) / ll);
             }
             double edge = (visible.isEmpty() ? 0.7 : shadeSum / visible.size()) * 0.86;
-            Color bodyColour = gold ? new Color(clamp(245 * edge), clamp(185 * edge), clamp(80 * edge))
-                    : new Color(clamp(238 * edge), clamp(232 * edge), clamp(218 * edge));
+            Color bodyColour = shaded(look.rolling(), edge);
             java.awt.geom.Rectangle2D bb = body.getBounds2D();
             float round = (float) Math.max(1.5, Math.min(bb.getWidth(), bb.getHeight()) * 0.09);
             g.setColor(bodyColour);
@@ -1615,15 +1623,13 @@ public class Board3DView extends BoardView {
                 face.quadTo(cb[0], cb[1], p3[0], p3[1]);
             }
             face.closePath();
-            Color base = gold ? new Color(clamp(245 * shade), clamp(185 * shade), clamp(80 * shade))
-                    : new Color(clamp(238 * shade), clamp(232 * shade), clamp(218 * shade));
-            g.setColor(base);
+            g.setColor(shaded(look.rolling(), shade));
             g.fill(face);
             g.setColor(new Color(0, 0, 0, 45));
             g.setStroke(new BasicStroke(1f));
             g.draw(face);
             double[] list = pips[faces[f]];
-            g.setColor(gold ? new Color(70, 25, 10) : new Color(25, 20, 18));
+            g.setColor(look.rollingPips());
             for (int i = 0; i < list.length; i += 2) {
                 double pu = list[i] * h * 0.46, pv = list[i + 1] * h * 0.46;
                 double[] centre = pt(cam, c, u, v, pu, pv);
@@ -1635,6 +1641,10 @@ public class Board3DView extends BoardView {
             }
         }
         g.dispose();
+    }
+
+    private static Color shaded(Color c, double light) {
+        return new Color(clamp(c.getRed() * light), clamp(c.getGreen() * light), clamp(c.getBlue() * light));
     }
 
     /** @return the outline on the screen of a cube of this half size (the hull of its 8 corners) */

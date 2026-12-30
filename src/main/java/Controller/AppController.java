@@ -24,6 +24,7 @@ import View.ResultsView;
 import View.ReviewView;
 import View.SetupView;
 import View.ShopView;
+import View.DiceChoice;
 import View.ThemeManager;
 import View.ThemeView;
 import View.TutorialProgress;
@@ -133,7 +134,7 @@ public class AppController {
                 new QuestionManager(questions, adminAuth), this::leaveQuestionManager);
         adminLoginController = new AdminLoginController(adminLoginView, adminAuth,
                 this::openQuestionManager, this::showMenu);
-        themeController = new ThemeController(themeView, ThemeManager.get(), this::showMenu,
+        themeController = new ThemeController(themeView, ThemeManager.get(), DiceChoice.get(), this::showMenu,
                 this::showSetup);
 
         tutorialController = new TutorialController(tutorialView, TutorialProgress.forGame());
