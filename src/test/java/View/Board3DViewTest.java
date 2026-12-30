@@ -256,10 +256,18 @@ class Board3DViewTest {
         view.overlayClick((int) gear.getCenterX(), (int) gear.getCenterY());
         SwingUtilities.invokeAndWait(() -> view.paintHud(img.createGraphics(), 1280, 720));
         java.awt.Rectangle toFlat = view.hud.where("flat");
-        assertNotNull(toFlat, "the settings show 'View: flat board'");
+        assertNotNull(toFlat, "the settings show the View line");
         view.overlayClick((int) toFlat.getCenterX(), (int) toFlat.getCenterY());
         assertTrue(flat[0]);
         assertEquals("Roll the dice", Hud3D.plain("<html>Roll the dice</html>"));
+    }
+
+    @Test
+    void theViewLineNamesTheViewOnTheScreenOnBothViews() {
+        List<String> settings = List.of(new Hud3D().settingsItems());
+        assertTrue(settings.contains("View: 3D table"), settings.toString());
+        assertFalse(settings.contains("View: flat board"), settings.toString());
+        assertEquals("View: flat board", GameView.viewText(false));
     }
 
     @Test

@@ -216,8 +216,13 @@ public class GameView extends ThemedPanel implements GameListener {
         return column;
     }
 
+    /** @return the text of the 3D / flat control: the view on the screen now, on both views */
+    static String viewText(boolean threeD) {
+        return threeD ? "View: 3D table" : "View: flat board";
+    }
+
     private void showViewChoice() {
-        viewButton.setText(boardView.isThreeD() ? "View: 3D table" : "View: flat board");
+        viewButton.setText(viewText(boardView.isThreeD()));
         if (sidePanel != null) {
             boolean full = boardView.isThreeD();
             sidePanel.setVisible(!full);

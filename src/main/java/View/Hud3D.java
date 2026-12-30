@@ -299,10 +299,7 @@ final class Hud3D {
 
         // ---- the settings menu and the help panel, over everything else
         if (settingsOpen) {
-            String[] items = {"Music: " + (SoundManager.get().isMusicOn() ? "On" : "Off"),
-                "Sounds: " + (SoundManager.get().isSoundsOn() ? "On" : "Off"),
-                "Camera: " + (cameraFollows.getAsBoolean() ? "follows player" : "stays still"),
-                "View: flat board", "Back to Menu"};
+            String[] items = settingsItems();
             String[] actions = {"music", "sounds", "camera", "flat", "menu"};
             int iw = (int) (236 * u), ih = (int) (44 * u);
             int mx = w - m - iw, my = m + bs + (int) (10 * u);
@@ -323,6 +320,14 @@ final class Hud3D {
             paintHelp(g, w, h, u, theme);
         }
         g.dispose();
+    }
+
+    /** @return the lines of the settings menu; each one says how it is now, not what a click does */
+    String[] settingsItems() {
+        return new String[] {"Music: " + (SoundManager.get().isMusicOn() ? "On" : "Off"),
+            "Sounds: " + (SoundManager.get().isSoundsOn() ? "On" : "Off"),
+            "Camera: " + (cameraFollows.getAsBoolean() ? "follows player" : "stays still"),
+            GameView.viewText(true), "Back to Menu"};
     }
 
     private void paintHelp(Graphics2D g, int w, int h, double u, Theme theme) {
