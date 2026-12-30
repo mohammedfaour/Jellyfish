@@ -22,37 +22,37 @@ class SmartComputerDecisionTest {
     private static final List<String> NAMES = List.of("Dana", "Omar");
     private final SmartComputer smart = new SmartComputer(new Random(1));
 
-    private static Game easy(int roll) {
+    static Game easy(int roll) {
         GameConfig config = new GameConfig(Difficulty.EASY, NAMES, List.of(PlayerColor.RED, PlayerColor.GREEN));
         return new Game(config, new DiceSet(new ScriptedDie(roll), null), new Random(2026));
     }
 
     /** A Medium game: the piece moves roll x (boost - 1) steps (FR-G-11). */
-    private static Game medium(int roll, int boost) {
+    static Game medium(int roll, int boost) {
         GameConfig config = new GameConfig(Difficulty.MEDIUM, NAMES, List.of(PlayerColor.RED, PlayerColor.GREEN));
         return new Game(config, new DiceSet(new ScriptedDie(roll), new ScriptedDie(boost)), new Random(2026));
     }
 
-    private static Piece red(Game game, int number) {
+    static Piece red(Game game, int number) {
         return game.getPlayers().get(0).getPieces().get(number);
     }
 
-    private static Piece green(Game game, int number) {
+    static Piece green(Game game, int number) {
         return game.getPlayers().get(1).getPieces().get(number);
     }
 
-    private static boolean onRoute(Board board, Square square) {
+    static boolean onRoute(Board board, Square square) {
         int i = square.getIndex();
         return i >= 0 && i < board.getRouteLength() && board.getRouteSquare(i) == square;
     }
 
     /** @return true for a route square where a piece can be captured */
-    private static boolean open(Board board, Square square) {
+    static boolean open(Board board, Square square) {
         return onRoute(board, square) && !square.isProtected();
     }
 
     /** @return the route index from which {@code steps} steps lead to {@code index}, or -1 */
-    private static int behind(Board board, int index, int steps) {
+    static int behind(Board board, int index, int steps) {
         for (int from = 0; from < board.getRouteLength(); from++) {
             int at = from;
             for (int s = 0; s < steps; s++) {
@@ -66,7 +66,7 @@ class SmartComputerDecisionTest {
     }
 
     /** @return the progress at which a green piece stands on this route square, or -1 */
-    private static int greenProgressAt(Board board, int index) {
+    static int greenProgressAt(Board board, int index) {
         for (int p = 0; p <= board.getStepsToArrow(PlayerColor.GREEN); p++) {
             if (board.getSquareAtProgress(PlayerColor.GREEN, p) == board.getRouteSquare(index)) {
                 return p;
@@ -82,7 +82,7 @@ class SmartComputerDecisionTest {
      *
      * @return the red progress before the move
      */
-    private static int place(Game game, int steps, int greenBehind) {
+    static int place(Game game, int steps, int greenBehind) {
         Board board = game.getBoard();
         for (int p = 1; p + steps <= board.getStepsToArrow(PlayerColor.RED); p++) {
             Square from = board.getSquareAtProgress(PlayerColor.RED, p);
