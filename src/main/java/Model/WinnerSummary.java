@@ -241,7 +241,8 @@ public final class WinnerSummary {
         }
         String start = "What-if game, not saved: ";
         Place winner = getWinner();
-        if (winner.name().equals(whatIf.realWinnerName()) && winner.color() == whatIf.realWinnerColor()) {
+        // a What-if game has the same players as the real game: the colour names the player
+        if (winner.color() == whatIf.realWinnerColor()) {
             return start + winner.name() + " won the real game too.";
         }
         return start + "in the real game " + whatIf.realWinnerName() + " won - this time "
