@@ -148,17 +148,17 @@ public final class GameTape {
      * (FR-TT-03 proposed). The new game records its own actions and keeps the real winner
      * for the results screen.
      *
-     * @param step       how many actions of this game to keep
-     * @param realWinner the winner of the real game (of the first real game, for a What-if
-     *                   of a What-if)
+     * @param step            how many actions of this game to keep
+     * @param realWinnerName  who won the real game (the first real game, for a What-if of a
+     *                        What-if)
+     * @param realWinnerColor the colour of that winner
      * @return a new game at that step
+     * @throws IllegalArgumentException if the step is out of range or the winner is not named
      */
-    public RecordedGame branch(int step, Player realWinner) {
-        if (realWinner == null) {
-            throw new IllegalArgumentException("realWinner must not be null");
-        }
+    public RecordedGame branch(int step, String realWinnerName, PlayerColor realWinnerColor) {
+        RecordedGame.WhatIf origin = new RecordedGame.WhatIf(step, realWinnerName, realWinnerColor);
         RecordedGame game = replay(step);
-        game.setWhatIf(new RecordedGame.WhatIf(step, realWinner.getName(), realWinner.getColor()));
+        game.setWhatIf(origin);
         return game;
     }
 
