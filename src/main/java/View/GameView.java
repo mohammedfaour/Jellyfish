@@ -19,11 +19,14 @@ import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.ScrollPaneConstants;
 import javax.swing.SwingConstants;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.GridLayout;
 import java.awt.event.ActionListener;
 import java.util.List;
 import java.util.Map;
@@ -75,7 +78,7 @@ public class GameView extends ThemedPanel implements GameListener {
     private final JLabel timerLabel = new ThemedLabel("00:00", ThemedLabel.Role.BODY, 16, true,
             SwingConstants.LEFT);
     private final JButton rollButton = new ThemedButton("Roll Dice", true, 17);
-    private final JButton menuButton = new ThemedButton("Back to Menu", false, 15);
+    private final JButton menuButton = new ThemedButton("Back to Menu", false, 14);
 
     public GameView() {
         super(new BorderLayout(10, 0), Kind.SCREEN);
@@ -128,21 +131,21 @@ public class GameView extends ThemedPanel implements GameListener {
     private JPanel sidePanel;
 
     private JPanel createSidePanel() {
-        // The side panel is a card drawn by the theme (FR-UI-09).
-        ThemedPanel side = new ThemedPanel(null, Kind.CARD);
-        side.setLayout(new BoxLayout(side, BoxLayout.Y_AXIS));
-        side.setBorder(BorderFactory.createEmptyBorder(18, 18, 22, 18));
+        // The side panel is a card drawn by the theme (FR-UI-09). Its top and its buttons always
+        // have their full height; the legend between them takes the room that is left.
+        ThemedPanel side = new ThemedPanel(new BorderLayout(0, 8), Kind.CARD);
+        side.setBorder(BorderFactory.createEmptyBorder(19, 18, 16, 18));
         side.setPreferredSize(new Dimension(310, 0));
+        JPanel top = column();
+        JPanel buttons = column();
 
         currentPlayerLabel.setOpaque(true);
         currentPlayerLabel.setMaximumSize(new Dimension(274, 40));
         messageLabel.setPreferredSize(new Dimension(274, 58));
         messageLabel.setMaximumSize(new Dimension(274, 58));
         messageLabel.setVerticalAlignment(SwingConstants.TOP);
-        rollButton.setPreferredSize(new Dimension(274, 50));
-        rollButton.setMaximumSize(new Dimension(274, 50));
-        menuButton.setPreferredSize(new Dimension(274, 44));
-        menuButton.setMaximumSize(new Dimension(274, 44));
+        rollButton.setPreferredSize(new Dimension(274, 46));
+        rollButton.setMaximumSize(new Dimension(274, 46));
 
         // Explanations shown when the mouse rests on a part of the panel (FR-UI-10, proposed).
         difficultyLabel.setToolTipText("The level of this game. It decides the board and the dice.");
@@ -155,42 +158,62 @@ public class GameView extends ThemedPanel implements GameListener {
         timerLabel.setToolTipText("How long this game has been running.");
         menuButton.setToolTipText("Leave this game and go back to the main menu. The game is not saved.");
 
-        addLeft(side, difficultyLabel);
-        side.add(Box.createVerticalStrut(10));
-        addLeft(side, new ThemedLabel("Current turn:", ThemedLabel.Role.BODY, 15, true, SwingConstants.LEFT));
-        addLeft(side, currentPlayerLabel);
-        side.add(Box.createVerticalStrut(12));
+        JPanel gameRow = new JPanel(new BorderLayout());
+        gameRow.setOpaque(false);
+        gameRow.add(difficultyLabel, BorderLayout.CENTER);
+        gameRow.add(timerLabel, BorderLayout.EAST);
+        addLeft(top, gameRow);
+        top.add(Box.createVerticalStrut(6));
+        addLeft(top, new ThemedLabel("Current turn:", ThemedLabel.Role.BODY, 15, true, SwingConstants.LEFT));
+        addLeft(top, currentPlayerLabel);
+        top.add(Box.createVerticalStrut(8));
         JPanel diceRow = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 0, 0));
         diceRow.setOpaque(false);
         diceRow.add(diceLabel);
         diceRow.add(Box.createHorizontalStrut(10));
         diceRow.add(multiplierLabel);
+        diceRow.add(Box.createHorizontalStrut(10));
+        diceRow.add(diceCaption);
         diceRow.setMaximumSize(new Dimension(274, 74));
-        addLeft(side, diceRow);
-        addLeft(side, diceCaption);
-        side.add(Box.createVerticalStrut(6));
-        addLeft(side, rollButton);
-        side.add(Box.createVerticalStrut(6));
-        addLeft(side, messageLabel);
-        side.add(Box.createVerticalStrut(6));
-        addLeft(side, timerLabel);
-        side.add(Box.createVerticalStrut(12));
-        addLeft(side, new LegendPanel());
-        side.add(Box.createVerticalGlue());
+        addLeft(top, diceRow);
+        top.add(Box.createVerticalStrut(6));
+        addLeft(top, rollButton);
+        top.add(Box.createVerticalStrut(6));
+        addLeft(top, messageLabel);
         viewButton.setToolTipText("Show the board as a 3D table that turns to each player, or flat from above.");
-        viewButton.setPreferredSize(new Dimension(274, 36));
-        viewButton.setMaximumSize(new Dimension(274, 36));
         viewButton.addActionListener(e -> {
             boardView.setThreeD(!boardView.isThreeD());
             showViewChoice();
         });
         showViewChoice();
-        addLeft(side, viewButton);
-        side.add(Box.createVerticalStrut(6));
-        addLeft(side, new SoundToggles()); // music and sounds on or off (FR-UI-11, proposed)
-        side.add(Box.createVerticalStrut(8));
-        addLeft(side, menuButton);
+        SoundToggles toggles = new SoundToggles(); // music and sounds on or off (FR-UI-11, proposed)
+        toggles.setPreferredSize(new Dimension(274, 36));
+        addLeft(buttons, toggles);
+        buttons.add(Box.createVerticalStrut(6));
+        JPanel leaveRow = new JPanel(new GridLayout(1, 2, 8, 0));
+        leaveRow.setOpaque(false);
+        leaveRow.add(viewButton);
+        leaveRow.add(menuButton);
+        leaveRow.setPreferredSize(new Dimension(274, 38));
+        leaveRow.setMaximumSize(new Dimension(274, 38));
+        addLeft(buttons, leaveRow);
+
+        JScrollPane legend = new JScrollPane(new LegendPanel(), ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        legend.setBorder(null);
+        legend.setOpaque(false);
+        legend.getViewport().setOpaque(false);
+        side.add(top, BorderLayout.NORTH);
+        side.add(legend, BorderLayout.CENTER);
+        side.add(buttons, BorderLayout.SOUTH);
         return side;
+    }
+
+    private static JPanel column() {
+        JPanel column = new JPanel();
+        column.setLayout(new BoxLayout(column, BoxLayout.Y_AXIS));
+        column.setOpaque(false);
+        return column;
     }
 
     private void showViewChoice() {
@@ -207,6 +230,11 @@ public class GameView extends ThemedPanel implements GameListener {
     /** @return the board (for tests) */
     Board3DView getBoardView() {
         return boardView;
+    }
+
+    /** @return the panel beside the flat board (for tests) */
+    JPanel getSidePanel() {
+        return sidePanel;
     }
 
     /** Presses the 3D / flat button (for tests). */
@@ -350,10 +378,10 @@ public class GameView extends ThemedPanel implements GameListener {
         boolean multiplier = specialRoll || game.getDice().hasMultiplierDie();
         multiplierLabel.setVisible(multiplier);
         if (specialRoll) {
-            diceCaption.setText("Special roll: regular die  and  UltraBoost");
+            diceCaption.setText("<html>Special roll:<br>regular die<br>and UltraBoost</html>");
         } else {
             diceCaption.setText(multiplier
-                    ? "Regular die  and  " + game.getDice().getMultiplierDie().get().getName()
+                    ? "<html>Regular die<br>and " + game.getDice().getMultiplierDie().get().getName() + "</html>"
                     : "Regular die");
         }
     }
@@ -488,7 +516,7 @@ public class GameView extends ThemedPanel implements GameListener {
         currentPlayerLabel.setBackground(theme.playerLight(player.getColor()));
         currentPlayerLabel.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 6, 0, 0, theme.playerColor(player.getColor())),
-                BorderFactory.createEmptyBorder(6, 10, 6, 10)));
+                BorderFactory.createEmptyBorder(4, 10, 4, 10)));
     }
 
     /** Shows the game time, e.g. 75 seconds as "01:15". */
