@@ -16,6 +16,8 @@ import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.awt.Window;
 import java.awt.event.KeyEvent;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Small message, question and choice windows drawn by the theme in use (FR-UI-09), used
@@ -74,6 +76,7 @@ public final class ThemedDialogs {
         dialog.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE); // a choice is required
         JPanel list = new JPanel(new GridLayout(0, 1, 0, 8));
         list.setOpaque(false);
+        List<JButton> buttons = new ArrayList<>();
         for (int i = 0; i < options.length; i++) {
             JButton button = new ThemedButton(options[i], i == 0, 15);
             button.setPreferredSize(new Dimension(TEXT_WIDTH, 46));
@@ -83,7 +86,9 @@ public final class ThemedDialogs {
                 dialog.dispose();
             });
             list.add(button);
+            buttons.add(button);
         }
+        ChoiceKeys.arrows(list, buttons);       // the arrows and Enter also choose (bonus)
         show(dialog, parent, title, message, list, null);
         return chosen[0];
     }

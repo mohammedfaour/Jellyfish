@@ -28,6 +28,7 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridLayout;
 import java.awt.event.ActionListener;
+import java.awt.event.HierarchyEvent;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -124,11 +125,55 @@ public class GameView extends ThemedPanel implements GameListener {
             }
         });
         boardView.setCanRoll(rollButton::isEnabled);
+        setUpKeys();
         boardView.setViewListener(this::showViewChoice);
         showViewChoice();
     }
 
+    /**
+     * The keyboard as a second way to play (bonus, FR-UI-13 proposed). The screen itself keeps the
+     * keyboard, not one of its buttons: otherwise Space would press the button that was used
+     * last, for example Back to Menu, and not roll the dice.
+     */
+    private void setUpKeys() {
+        GameKeys.install(this, this::rollWithKey, this::moveWithKey);
+        for (JButton button : new JButton[] {rollButton, viewButton, menuButton}) {
+            button.setRequestFocusEnabled(false);   // the mouse presses it without giving it the keyboard
+        }
+        addHierarchyListener(e -> {
+            if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && isShowing()) {
+                requestFocusInWindow();
+            }
+        });
+    }
+
+    private void rollWithKey() {
+        setUsingKeys(true);
+        if (!boardView.endCelebration() && rollButton.isEnabled()) {
+            rollButton.doClick();
+        }
+    }
+
+    private void moveWithKey(int number) {
+        setUsingKeys(true);
+        Piece piece = personChooses && !boardView.endCelebration() ? boardView.highlightedPiece(number) : null;
+        if (piece != null) {
+            pieceListener.accept(piece);
+        }
+    }
+
+    /** The numbers on the pieces help a player who uses the keys; they are not shown to others. */
+    private void setUsingKeys(boolean using) {
+        usingKeys = using;
+        boardView.setNumbersShown(usingKeys && personChooses);
+    }
+
     private JPanel sidePanel;
+    /** True after a key was used, until a piece is clicked with the mouse. */
+    private boolean usingKeys;
+    /** True while a person must choose which piece to move. */
+    private boolean personChooses;
+    private transient Consumer<Piece> pieceListener = piece -> { };
 
     private JPanel createSidePanel() {
         // The side panel is a card drawn by the theme (FR-UI-09). Its top and its buttons always
@@ -153,7 +198,7 @@ public class GameView extends ThemedPanel implements GameListener {
         diceLabel.setToolTipText("The regular die. Its last value is shown after every roll.");
         multiplierLabel.setToolTipText("<html>The second die on Medium and Hard (Boost or UltraBoost)."
                 + "<br>Together with the regular die it decides how far a piece moves.</html>");
-        rollButton.setToolTipText("Roll the dice. It works when it is your turn to roll.");
+        rollButton.setToolTipText("Roll the dice. It works when it is your turn to roll. Key: Space.");
         messageLabel.setToolTipText("What just happened and what to do next.");
         timerLabel.setToolTipText("How long this game has been running.");
         menuButton.setToolTipText("Leave this game and go back to the main menu. The game is not saved.");
@@ -216,8 +261,13 @@ public class GameView extends ThemedPanel implements GameListener {
         return column;
     }
 
+    /** @return the text of the 3D / flat control: the view on the screen now, on both views */
+    static String viewText(boolean threeD) {
+        return threeD ? "View: 3D table" : "View: flat board";
+    }
+
     private void showViewChoice() {
-        viewButton.setText(boardView.isThreeD() ? "View: 3D table" : "View: flat board");
+        viewButton.setText(viewText(boardView.isThreeD()));
         if (sidePanel != null) {
             boolean full = boardView.isThreeD();
             sidePanel.setVisible(!full);
@@ -294,6 +344,7 @@ public class GameView extends ThemedPanel implements GameListener {
             case CHOOSE_PIECE:
                 showMessage(name + " rolled " + rolled + stepsText(game, roll)
                         + (isComputer(roll.player()) ? ". The computer chooses a piece."
+                                : usingKeys ? ". Press the number of a piece, or click it."
                                 : ". Click a highlighted piece."));
                 break;
             case ROLL_AGAIN:
@@ -490,8 +541,14 @@ public class GameView extends ThemedPanel implements GameListener {
 
     /** Roll Dice is on only when a person must roll now. */
     private void updateRollButton(Game game) {
-        rollButton.setEnabled(game.getPhase() == Game.Phase.WAITING_FOR_ROLL
-                && !isComputer(game.getCurrentPlayer()));
+        boolean person = !isComputer(game.getCurrentPlayer());
+        boolean hadKeyboard = rollButton.isFocusOwner();
+        rollButton.setEnabled(game.getPhase() == Game.Phase.WAITING_FOR_ROLL && person);
+        if (hadKeyboard && !rollButton.isEnabled()) {
+            requestFocusInWindow();     // or Swing gives the keyboard to the next button, Music
+        }
+        personChooses = game.getPhase() == Game.Phase.WAITING_FOR_MOVE && person;
+        boardView.setNumbersShown(usingKeys && personChooses);
     }
 
     /** @return true if Roll Dice can be pressed now (for tests) */
@@ -531,7 +588,11 @@ public class GameView extends ThemedPanel implements GameListener {
 
     /** @param listener called with the piece when a highlighted piece is clicked */
     public void setPieceClickListener(Consumer<Piece> listener) {
-        boardView.setPieceClickListener(listener);
+        pieceListener = listener;
+        boardView.setPieceClickListener(piece -> {
+            setUsingKeys(false);
+            listener.accept(piece);
+        });
     }
 
     /** @param listener called when "Back to Menu" is pressed */

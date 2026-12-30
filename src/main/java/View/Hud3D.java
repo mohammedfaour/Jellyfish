@@ -299,10 +299,7 @@ final class Hud3D {
 
         // ---- the settings menu and the help panel, over everything else
         if (settingsOpen) {
-            String[] items = {"Music: " + (SoundManager.get().isMusicOn() ? "On" : "Off"),
-                "Sounds: " + (SoundManager.get().isSoundsOn() ? "On" : "Off"),
-                "Camera: " + (cameraFollows.getAsBoolean() ? "follows player" : "stays still"),
-                "View: flat board", "Back to Menu"};
+            String[] items = settingsItems();
             String[] actions = {"music", "sounds", "camera", "flat", "menu"};
             int iw = (int) (236 * u), ih = (int) (44 * u);
             int mx = w - m - iw, my = m + bs + (int) (10 * u);
@@ -325,6 +322,14 @@ final class Hud3D {
         g.dispose();
     }
 
+    /** @return the lines of the settings menu; each one says how it is now, not what a click does */
+    String[] settingsItems() {
+        return new String[] {"Music: " + (SoundManager.get().isMusicOn() ? "On" : "Off"),
+            "Sounds: " + (SoundManager.get().isSoundsOn() ? "On" : "Off"),
+            "Camera: " + (cameraFollows.getAsBoolean() ? "follows player" : "stays still"),
+            GameView.viewText(true), "Back to Menu"};
+    }
+
     private void paintHelp(Graphics2D g, int w, int h, double u, Theme theme) {
         Object[][] rows = {
             {new SquareInfo(SquareKind.START, PlayerColor.RED, null, "#"), "Start - pieces enter here (safe)"},
@@ -336,7 +341,9 @@ final class Hud3D {
             {new SquareInfo(SquareKind.QUESTION, null, QuestionLevel.MEDIUM, "?"), "Medium question - 2 steps"},
             {new SquareInfo(SquareKind.QUESTION, null, QuestionLevel.HARD, "?"), "Hard question - 3 steps"},
             {new SquareInfo(SquareKind.SURPRISE, null, null, "!"), "Surprise (safe)"}};
-        int rowH = (int) (36 * u), pw = (int) (380 * u), ph = (int) (70 * u) + rows.length * rowH;
+        String[] keys = {"Space - roll the dice, 1 to 4 - move that piece", "A to D - answer a question, F11 - full screen"};
+        int rowH = (int) (36 * u), pw = (int) (380 * u), keysTop = (int) (58 * u) + rows.length * rowH;
+        int ph = keysTop + (int) ((30 + 24 * keys.length) * u);
         int px = (w - pw) / 2, py = Math.max((int) (90 * u), (h - ph) / 2);
         glass(g, px, py, pw, ph, 20 * u, 0.82, null);
         g.setFont(theme.bodyFont(Font.BOLD, (float) (18 * u)));
@@ -353,6 +360,12 @@ final class Hud3D {
             theme.paintSquare(g, (SquareInfo) rows[i][0], new Rectangle((int) (px + 22 * u), y, sq, sq));
             g.setColor(new Color(255, 248, 235));
             g.drawString((String) rows[i][1], (int) (px + 22 * u + sq + 14 * u), (int) (y + sq * 0.72));
+        }
+        g.setColor(new Color(255, 255, 255, 60));
+        g.fillRect((int) (px + 22 * u), py + keysTop + (int) (4 * u), pw - (int) (44 * u), 1);
+        g.setColor(new Color(255, 248, 235));
+        for (int i = 0; i < keys.length; i++) {     // the keyboard (bonus, FR-UI-13 proposed)
+            g.drawString(keys[i], (int) (px + 22 * u), (int) (py + keysTop + (27 + 24 * i) * u));
         }
     }
 

@@ -112,6 +112,7 @@ public class ReviewView extends ThemedPanel {
             answers.add(button);
             questionPanel.add(button);
         }
+        ChoiceKeys.letters(questionPanel, answers);     // A to D, as in the question window
         questionPanel.add(resultText);
         questionPanel.add(whyText);
         ThemedPanel card = new ThemedPanel(new BorderLayout(), Kind.CARD);

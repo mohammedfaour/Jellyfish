@@ -165,6 +165,23 @@ class Board3DViewTest {
         assertEquals(piece, view.highlightedPieceAt((int) r.getCenterX(), (int) r.getCenterY()));
     }
 
+    /** The number of the key stands at the head of its piece (bonus, FR-UI-13 proposed). */
+    @Test
+    void everyPieceThatMayMoveHasItsNumberBesideItsHead() throws Exception {
+        start(6);
+        SwingUtilities.invokeAndWait(() -> game.roll());
+        SwingUtilities.invokeAndWait(() -> view.setNumbersShown(true));
+        SwingUtilities.invokeAndWait(() -> view.picture(1000, 640));
+        assertEquals(4, game.getLegalMoves().size());
+        for (Piece piece : game.getLegalMoves()) {
+            java.awt.geom.Ellipse2D number = view.numberPlace(piece);
+            java.awt.Rectangle drawn = view.pieceBounds.get(piece);
+            assertNotNull(number);
+            assertTrue(drawn.contains(number.getX(), number.getCenterY()), number.getBounds() + " and " + drawn);
+            assertTrue(number.getCenterY() < drawn.getCenterY(), "at the head, not at the foot");
+        }
+    }
+
     @Test
     void theChoiceOfTheFlatBoardIsKept() throws Exception {
         start();
@@ -256,10 +273,18 @@ class Board3DViewTest {
         view.overlayClick((int) gear.getCenterX(), (int) gear.getCenterY());
         SwingUtilities.invokeAndWait(() -> view.paintHud(img.createGraphics(), 1280, 720));
         java.awt.Rectangle toFlat = view.hud.where("flat");
-        assertNotNull(toFlat, "the settings show 'View: flat board'");
+        assertNotNull(toFlat, "the settings show the View line");
         view.overlayClick((int) toFlat.getCenterX(), (int) toFlat.getCenterY());
         assertTrue(flat[0]);
         assertEquals("Roll the dice", Hud3D.plain("<html>Roll the dice</html>"));
+    }
+
+    @Test
+    void theViewLineNamesTheViewOnTheScreenOnBothViews() {
+        List<String> settings = List.of(new Hud3D().settingsItems());
+        assertTrue(settings.contains("View: 3D table"), settings.toString());
+        assertFalse(settings.contains("View: flat board"), settings.toString());
+        assertEquals("View: flat board", GameView.viewText(false));
     }
 
     @Test
