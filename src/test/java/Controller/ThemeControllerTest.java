@@ -1,6 +1,7 @@
 package Controller;
 
 import View.BeachTheme;
+import View.DiceChoice;
 import View.ForestTheme;
 import View.ThemeManager;
 import View.ThemeView;
@@ -29,7 +30,8 @@ class ThemeControllerTest {
     }
 
     private ThemeController controller(ThemeView view, ThemeManager themes) {
-        return new ThemeController(view, themes, () -> wentBack++, () -> wentToSetup++);
+        DiceChoice dice = new DiceChoice(folder.resolve(ThemeManager.FILE_NAME));
+        return new ThemeController(view, themes, dice, () -> wentBack++, () -> wentToSetup++);
     }
 
     @Test
