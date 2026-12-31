@@ -20,6 +20,8 @@ import Model.SurpriseResult;
 import Model.SurpriseSquare;
 
 import javax.swing.JPanel;
+import java.awt.BasicStroke;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -123,10 +125,54 @@ public class BoardView extends JPanel implements GameListener {
         super.removeNotify();
     }
 
-    /** Marks the pieces the current player may move (empty list: none). */
+    /** Marks the pieces the current player may move (empty list: none). A hint ends with them. */
     void setHighlighted(List<Piece> movable) {
         this.highlighted = List.copyOf(movable);
+        this.advised = null;
         repaint();
+    }
+
+    /** The piece the Smart Move Advisor recommends now (bonus, Exercise 7), or null. */
+    transient Piece advised;
+
+    /**
+     * Marks the piece a hint recommends (Smart Move Advisor, bonus, Exercise 7) with a blue
+     * ring, and shows the numbers of the pieces that may move, because the hint names the
+     * piece by its number. The mark goes away with the next roll or move.
+     *
+     * @param piece one of the highlighted pieces, or null for no mark
+     */
+    void setAdvised(Piece piece) {
+        advised = piece != null && highlighted.contains(piece) ? piece : null;
+        repaint();
+    }
+
+    /** @return the piece the hint marks now, or null (for tests) */
+    Piece getAdvised() {
+        return advised;
+    }
+
+    /** The colour of the hint's ring: blue, unlike the gold of the pieces that may move. */
+    static final Color ADVICE = new Color(30, 170, 255);
+
+    /** Draws the hint's ring around the recommended piece, where it was just drawn. */
+    void paintAdvice(Graphics graphics) {
+        Rectangle bounds = advised == null ? null : pieceBounds.get(advised);
+        if (bounds == null) {
+            return;
+        }
+        Graphics2D g = (Graphics2D) graphics.create();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        int pad = Math.max(3, bounds.width / 8);
+        Ellipse2D.Double ring = new Ellipse2D.Double(bounds.x - pad, bounds.y - pad,
+                bounds.width + 2 * pad, bounds.height + 2 * pad);
+        g.setStroke(new BasicStroke(Math.max(4f, bounds.width / 9f)));
+        g.setColor(new Color(255, 255, 255, 220));                     // a light edge on dark boards
+        g.draw(ring);
+        g.setStroke(new BasicStroke(Math.max(2.5f, bounds.width / 14f)));
+        g.setColor(ADVICE);
+        g.draw(ring);
+        g.dispose();
     }
 
     /** @param listener called with the piece when the user clicks a highlighted piece */
@@ -311,6 +357,7 @@ public class BoardView extends JPanel implements GameListener {
         g.translate((getWidth() - boardSize) / 2, (getHeight() - boardSize) / 2);
         paintBoard(g, cell, true);
         g.dispose();
+        paintAdvice(graphics);
         paintNumbers(graphics);
     }
 
@@ -322,14 +369,17 @@ public class BoardView extends JPanel implements GameListener {
         }
     }
 
-    /** @return true if the pieces that may move show the number of their key (for tests) */
+    /**
+     * @return true if the pieces that may move show the number of their key: after a key was
+     *         used, and while a hint names a piece by its number (for tests too)
+     */
     boolean areNumbersShown() {
-        return numbersShown;
+        return numbersShown || advised != null;
     }
 
     /** Writes the numbers of the keys on the pieces that may move, where they were just drawn. */
     void paintNumbers(Graphics graphics) {
-        if (!numbersShown) {
+        if (!areNumbersShown()) {
             return;
         }
         Map<Piece, Ellipse2D.Double> places = new LinkedHashMap<>();

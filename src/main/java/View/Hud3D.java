@@ -341,7 +341,8 @@ final class Hud3D {
             {new SquareInfo(SquareKind.QUESTION, null, QuestionLevel.MEDIUM, "?"), "Medium question - 2 steps"},
             {new SquareInfo(SquareKind.QUESTION, null, QuestionLevel.HARD, "?"), "Hard question - 3 steps"},
             {new SquareInfo(SquareKind.SURPRISE, null, null, "!"), "Surprise (safe)"}};
-        String[] keys = {"Space - roll the dice, 1 to 4 - move that piece", "A to D - answer a question, F11 - full screen"};
+        String[] keys = {"Space - roll the dice, 1 to 4 - move that piece", "A to D - answer a question, F11 - full screen",
+            "H - a hint: a good move and why"};
         int rowH = (int) (36 * u), pw = (int) (380 * u), keysTop = (int) (58 * u) + rows.length * rowH;
         int ph = keysTop + (int) ((30 + 24 * keys.length) * u);
         int px = (w - pw) / 2, py = Math.max((int) (90 * u), (h - ph) / 2);

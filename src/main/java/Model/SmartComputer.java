@@ -1,6 +1,8 @@
 package Model;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Random;
 
@@ -15,6 +17,10 @@ import java.util.Random;
  *   <li>leave a square where an opponent could capture the piece: {@value #ESCAPE} points;</li>
  *   <li>end where an opponent could capture the piece on its next roll:
  *       {@value #DANGER} points (a penalty);</li>
+ *   <li>(for ESCAPE and DANGER the danger is an <i>estimate by distance</i>: an opponent
+ *       piece on the ring stands at most {@link #reach} squares behind. Blocks, the exact
+ *       values of the dice and Arrow squares are not checked; the Smart Move Advisor checks
+ *       the real rules before it warns, see {@code CaptureThreats});</li>
  *   <li>a little for every step of progress, so among equal moves the piece that is
  *       further ahead moves.</li>
  * </ol>
@@ -69,35 +75,74 @@ public class SmartComputer implements ComputerStrategy {
      * @return the points; more is better
      */
     public int score(Game game, Piece piece) {
+        Optional<MoveEvaluation> evaluation = evaluate(game, piece);
+        // cannot move: never chosen while another piece can
+        return evaluation.isPresent() ? evaluation.get().total() : Integer.MIN_VALUE / 2;
+    }
+
+    /**
+     * The points of moving this piece with the last roll, with the reason for every part
+     * (bonus, Exercise 7: the Smart Move Advisor explains its hints with them). The rules are
+     * those of the class description; {@link #score} is the {@link MoveEvaluation#total()}.
+     * Nothing in the game changes.
+     *
+     * @param game  a game that waits for the current player to move
+     * @param piece a piece of the current player
+     * @return the points and their reasons, or empty if the piece cannot move
+     */
+    public Optional<MoveEvaluation> evaluate(Game game, Piece piece) {
         Board board = game.getBoard();
         OptionalInt target = game.targetProgress(piece);
         if (target.isEmpty()) {
-            return Integer.MIN_VALUE / 2; // cannot move: never chosen while another piece can
+            return Optional.empty();
         }
         int to = target.getAsInt();
-        int score = to; // one point per step of progress
+        List<MoveEvaluation.Reason> reasons = new ArrayList<>();
+        reasons.add(new MoveEvaluation.Reason(MoveEvaluation.Kind.PROGRESS, to, null)); // one point per step
         if (to == board.getFinishProgress(piece.getColor())) {
-            return score + FINISH;
+            reasons.add(new MoveEvaluation.Reason(MoveEvaluation.Kind.FINISH, FINISH, null));
+            return Optional.of(new MoveEvaluation(piece, to, reasons));
         }
         if (piece.isInCastle()) {
-            score += LEAVE_CASTLE;
+            reasons.add(new MoveEvaluation.Reason(MoveEvaluation.Kind.LEAVE_CASTLE, LEAVE_CASTLE, null));
         }
         Square landing = board.getSquareAtProgress(piece.getColor(), to);
         boolean safe = landing.isProtected() || !isRouteSquare(board, landing);
-        if (!safe && loneOpponentOn(game, piece, landing)) {
-            score += CAPTURE;
+        Piece victim = safe ? null : loneOpponentOn(game, piece, landing);
+        if (victim != null) {
+            reasons.add(new MoveEvaluation.Reason(MoveEvaluation.Kind.CAPTURE, CAPTURE, victim));
         }
         if (safe) {
-            score += SAFE;
-        } else if (threatened(game, piece.getColor(), landing)) {
-            score += DANGER;
+            reasons.add(new MoveEvaluation.Reason(MoveEvaluation.Kind.SAFE, SAFE, null));
+        } else {
+            Piece threat = threatOf(game, piece.getColor(), landing);
+            if (threat != null) {
+                reasons.add(new MoveEvaluation.Reason(MoveEvaluation.Kind.DANGER, DANGER, threat));
+            }
         }
+        Optional<Piece> chaser = threatTo(game, piece);
+        if (chaser.isPresent()) {
+            reasons.add(new MoveEvaluation.Reason(MoveEvaluation.Kind.ESCAPE, ESCAPE, chaser.get()));
+        }
+        return Optional.of(new MoveEvaluation(piece, to, reasons));
+    }
+
+    /**
+     * Where the piece stands now: an opponent piece close enough behind it to capture it with
+     * its next roll, by the estimate by distance of {@link #threatOf} (the ESCAPE points).
+     * A piece in its castle, on its home path or on a protected square is never in danger.
+     *
+     * @param game  the game
+     * @param piece any piece of the game
+     * @return the first such opponent piece, or empty
+     */
+    private Optional<Piece> threatTo(Game game, Piece piece) {
+        Board board = game.getBoard();
         Square now = piece.getSquare(board);
-        if (now != null && !now.isProtected() && isRouteSquare(board, now)
-                && threatened(game, piece.getColor(), now)) {
-            score += ESCAPE;
+        if (now != null && !now.isProtected() && isRouteSquare(board, now)) {
+            return Optional.ofNullable(threatOf(game, piece.getColor(), now));
         }
-        return score;
+        return Optional.empty();
     }
 
     /** Pushes back the opponent's piece that is furthest ahead (the most dangerous one). */
@@ -128,9 +173,13 @@ public class SmartComputer implements ComputerStrategy {
         return index >= 0 && index < board.getRouteLength() && board.getRouteSquare(index) == square;
     }
 
-    /** @return true if exactly one opponent piece stands on the square (it would be captured) */
-    private static boolean loneOpponentOn(Game game, Piece mover, Square square) {
+    /**
+     * @return the opponent piece on the square if it is the only one there (it would be
+     *         captured), or null
+     */
+    private static Piece loneOpponentOn(Game game, Piece mover, Square square) {
         int count = 0;
+        Piece lone = null;
         for (Player player : game.getPlayers()) {
             if (player.getColor() == mover.getColor()) {
                 continue;
@@ -138,17 +187,21 @@ public class SmartComputer implements ComputerStrategy {
             for (Piece other : player.getPieces()) {
                 if (other.getSquare(game.getBoard()) == square) {
                     count++;
+                    lone = other;
                 }
             }
         }
-        return count == 1;
+        return count == 1 ? lone : null;
     }
 
     /**
-     * @return true if an opponent piece on the route stands close enough behind the square
-     *         to reach it with one roll
+     * An estimate by distance (the DANGER and ESCAPE points): Double Blocks, the exact values
+     * of the dice and Arrow squares are not checked.
+     *
+     * @return the first opponent piece on the route that stands at most {@link #reach}
+     *         squares behind the square along the ring, or null
      */
-    private static boolean threatened(Game game, PlayerColor own, Square square) {
+    private static Piece threatOf(Game game, PlayerColor own, Square square) {
         Board board = game.getBoard();
         int range = reach(board.getDifficulty());
         for (Player player : game.getPlayers()) {
@@ -164,12 +217,12 @@ public class SmartComputer implements ComputerStrategy {
                 for (int step = 1; step <= range; step++) {
                     index = board.nextRouteIndex(index);
                     if (index == square.getIndex()) {
-                        return true;
+                        return other;
                     }
                 }
             }
         }
-        return false;
+        return null;
     }
 
     /** @return the most squares an opponent can move with one roll on this level */

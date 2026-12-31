@@ -80,6 +80,9 @@ public class GameView extends ThemedPanel implements GameListener {
             SwingConstants.LEFT);
     private final JButton rollButton = new ThemedButton("Roll Dice", true, 17);
     private final JButton menuButton = new ThemedButton("Back to Menu", false, 14);
+    /** Asks the Smart Move Advisor for a hint (bonus, Exercise 7); on while a person chooses a piece. */
+    private final JButton hintButton = new ThemedButton("Hint", false, 14);
+    private static final String HINT_TIP = "A suggestion for your move, and why. It never moves for you. Key: H.";
 
     public GameView() {
         super(new BorderLayout(10, 0), Kind.SCREEN);
@@ -136,8 +139,8 @@ public class GameView extends ThemedPanel implements GameListener {
      * last, for example Back to Menu, and not roll the dice.
      */
     private void setUpKeys() {
-        GameKeys.install(this, this::rollWithKey, this::moveWithKey);
-        for (JButton button : new JButton[] {rollButton, viewButton, menuButton}) {
+        GameKeys.install(this, this::rollWithKey, this::moveWithKey, this::hintWithKey);
+        for (JButton button : new JButton[] {rollButton, hintButton, viewButton, menuButton}) {
             button.setRequestFocusEnabled(false);   // the mouse presses it without giving it the keyboard
         }
         addHierarchyListener(e -> {
@@ -151,6 +154,12 @@ public class GameView extends ThemedPanel implements GameListener {
         setUsingKeys(true);
         if (!boardView.endCelebration() && rollButton.isEnabled()) {
             rollButton.doClick();
+        }
+    }
+
+    private void hintWithKey() {
+        if (!boardView.endCelebration() && hintButton.isEnabled()) {
+            hintButton.doClick();
         }
     }
 
@@ -189,8 +198,14 @@ public class GameView extends ThemedPanel implements GameListener {
         messageLabel.setPreferredSize(new Dimension(274, 58));
         messageLabel.setMaximumSize(new Dimension(274, 58));
         messageLabel.setVerticalAlignment(SwingConstants.TOP);
-        rollButton.setPreferredSize(new Dimension(274, 46));
-        rollButton.setMaximumSize(new Dimension(274, 46));
+        hintButton.setPreferredSize(new Dimension(78, 46));
+        hintButton.setEnabled(false);
+        JPanel rollRow = new JPanel(new BorderLayout(8, 0));   // Roll Dice, and Hint beside it
+        rollRow.setOpaque(false);
+        rollRow.add(rollButton, BorderLayout.CENTER);
+        rollRow.add(hintButton, BorderLayout.EAST);
+        rollRow.setPreferredSize(new Dimension(274, 46));
+        rollRow.setMaximumSize(new Dimension(274, 46));
 
         // Explanations shown when the mouse rests on a part of the panel (FR-UI-10, proposed).
         difficultyLabel.setToolTipText("The level of this game. It decides the board and the dice.");
@@ -199,6 +214,7 @@ public class GameView extends ThemedPanel implements GameListener {
         multiplierLabel.setToolTipText("<html>The second die on Medium and Hard (Boost or UltraBoost)."
                 + "<br>Together with the regular die it decides how far a piece moves.</html>");
         rollButton.setToolTipText("Roll the dice. It works when it is your turn to roll. Key: Space.");
+        hintButton.setToolTipText(HINT_TIP);
         messageLabel.setToolTipText("What just happened and what to do next.");
         timerLabel.setToolTipText("How long this game has been running.");
         menuButton.setToolTipText("Leave this game and go back to the main menu. The game is not saved.");
@@ -222,7 +238,7 @@ public class GameView extends ThemedPanel implements GameListener {
         diceRow.setMaximumSize(new Dimension(274, 74));
         addLeft(top, diceRow);
         top.add(Box.createVerticalStrut(6));
-        addLeft(top, rollButton);
+        addLeft(top, rollRow);
         top.add(Box.createVerticalStrut(6));
         addLeft(top, messageLabel);
         viewButton.setToolTipText("Show the board as a 3D table that turns to each player, or flat from above.");
@@ -515,6 +531,7 @@ public class GameView extends ThemedPanel implements GameListener {
     @Override
     public void gameOver(Game game) {
         rollButton.setEnabled(false);
+        hintButton.setEnabled(false);
         showMessage(game.getWinner().getName() + " won the game!");
     }
 
@@ -548,6 +565,8 @@ public class GameView extends ThemedPanel implements GameListener {
             requestFocusInWindow();     // or Swing gives the keyboard to the next button, Music
         }
         personChooses = game.getPhase() == Game.Phase.WAITING_FOR_MOVE && person;
+        hintButton.setEnabled(personChooses);
+        hintButton.setToolTipText(HINT_TIP);
         boardView.setNumbersShown(usingKeys && personChooses);
     }
 
@@ -598,5 +617,46 @@ public class GameView extends ThemedPanel implements GameListener {
     /** @param listener called when "Back to Menu" is pressed */
     public void addMenuListener(ActionListener listener) {
         menuButton.addActionListener(listener);
+    }
+
+    /** @param listener called when "Hint" is pressed or H is used (Smart Move Advisor, bonus) */
+    public void addHintListener(ActionListener listener) {
+        hintButton.addActionListener(listener);
+    }
+
+    /**
+     * Shows a hint of the Smart Move Advisor (bonus, Exercise 7): the recommended piece gets a
+     * blue ring on the flat board and on the 3D table, the pieces that may move show their
+     * numbers, and the message line says why. Hint's tooltip lists every part of the points.
+     * The next roll or move takes the hint away.
+     *
+     * @param piece   the recommended piece, one of those that may move
+     * @param message the short explanation, e.g. "Hint: move piece 2 - it captures Omar's piece."
+     * @param details every part of the points, one line each
+     */
+    public void showHint(Piece piece, String message, List<String> details) {
+        boardView.setAdvised(piece);
+        showMessage(message);
+        StringBuilder tip = new StringBuilder("<html><b>Why this move</b>");
+        for (String line : details) {
+            tip.append("<br>").append(line.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"));
+        }
+        hintButton.setToolTipText(tip.append("</html>").toString());
+    }
+
+    /** @return true if Hint can be pressed now (for tests) */
+    public boolean isHintEnabled() {
+        return hintButton.isEnabled();
+    }
+
+    /** @return the text of the message line, without its HTML (for tests) */
+    String getMessageText() {
+        return messageLabel.getText().replaceAll("<[^>]*>", "").replace("&lt;", "<").replace("&gt;", ">")
+                .replace("&amp;", "&");
+    }
+
+    /** @return the tooltip of Hint (for tests) */
+    String getHintToolTip() {
+        return hintButton.getToolTipText();
     }
 }
