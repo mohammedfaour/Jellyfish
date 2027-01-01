@@ -116,7 +116,8 @@ class ForestThemeTest {
         for (Theme t : ThemeManager.get().themes()) {
             ids.add(t.id());
         }
-        assertEquals(java.util.List.of(WoodTheme.ID, ForestTheme.ID, BeachTheme.ID), ids);
+        assertEquals(java.util.List.of(WoodTheme.ID, ForestTheme.ID, BeachTheme.ID, JellyfishTheme.ID),
+                ids);
         assertTrue(ids.contains(ForestTheme.ID));
     }
 

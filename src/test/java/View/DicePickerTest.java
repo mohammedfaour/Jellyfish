@@ -97,7 +97,7 @@ class DicePickerTest {
 
             List<Component> parts = new ArrayList<>(find(AbstractButton.class, view));
             parts.addAll(find(ThemePreview.class, view));
-            assertEquals(3 + 5 + 2 + 3, parts.size(), "themes, dice, buttons and pictures");
+            assertEquals(4 + 5 + 2 + 4, parts.size(), "themes, dice, buttons and pictures");
             for (Component part : parts) {
                 Rectangle place = javax.swing.SwingUtilities.convertRectangle(part.getParent(), part.getBounds(), view);
                 assertTrue(new Rectangle(0, 0, width, height).contains(place), theme.id() + ": " + place);
