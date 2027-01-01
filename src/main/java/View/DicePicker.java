@@ -1,5 +1,6 @@
 package View;
 
+import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -7,17 +8,19 @@ import javax.swing.JPanel;
 import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Dimension;
-import java.awt.Graphics;
+import java.awt.Font;
 import java.awt.Graphics2D;
+import java.awt.Graphics;
 import java.awt.GridLayout;
 import java.awt.Rectangle;
 import java.util.EnumMap;
 import java.util.Map;
 
 /**
- * A row with one card for each dice design (bonus, FR-UI-12 proposed). One is always chosen.
- * The row only shows the choice; the controller uses and saves it.
+ * A column with one card for each dice design (bonus, FR-UI-12 proposed). One is always chosen.
+ * The column only shows the choice; the controller uses and saves it.
  */
 public class DicePicker extends JPanel {
 
@@ -30,37 +33,27 @@ public class DicePicker extends JPanel {
     private transient Theme theme = ThemeManager.get().current();
 
     public DicePicker() {
-        super(new BorderLayout(0, 6));
+        super(new GridLayout(0, 1, 0, 7));
         setOpaque(false);
-        add(new ThemedLabel("Choose the dice", ThemedLabel.Role.STRONG, 17, false, SwingConstants.CENTER),
-                BorderLayout.NORTH);
-        JPanel row = new JPanel(new GridLayout(1, 0, 8, 0));
-        row.setOpaque(false);
         ButtonGroup group = new ButtonGroup();
         for (DiceDesign design : DiceDesign.values()) {
             JToggleButton card = card(design);
             cards.put(design, card);
             group.add(card);
-            row.add(card);
+            add(card);
         }
-        add(row, BorderLayout.CENTER);
         choose(DiceDesign.CLASSIC);
         setTheme(theme);
     }
 
     private JToggleButton card(DiceDesign design) {
-        JToggleButton card = new JToggleButton();
-        card.setLayout(new BorderLayout(6, 0));
-        card.setFocusPainted(false);
-        card.setContentAreaFilled(false); // like the theme cards: the gold frame is enough
-        card.setOpaque(true);
-        card.getAccessibleContext().setAccessibleName(design.displayName() + " dice");
+        JToggleButton card = new StageTile(design.displayName() + " dice");
+        card.setLayout(new BorderLayout(8, 0));
+        card.setBorder(BorderFactory.createEmptyBorder(2, 14, 2, 30));
         card.add(new Picture(design), BorderLayout.WEST);
-        JLabel name = new JLabel(design.displayName(), SwingConstants.CENTER);
+        JLabel name = new JLabel(design.displayName(), SwingConstants.LEFT);
         names.put(design, name);
         card.add(name, BorderLayout.CENTER);
-        card.addItemListener(e -> ThemeView.markChosen(card));
-        ThemeView.markChosen(card);
         return card;
     }
 
@@ -68,9 +61,8 @@ public class DicePicker extends JPanel {
     void setTheme(Theme theme) {
         this.theme = theme;
         for (DiceDesign design : DiceDesign.values()) {
-            cards.get(design).setBackground(theme.panelBackground());
-            names.get(design).setFont(theme.titleFont(15));
-            names.get(design).setForeground(theme.panelText());
+            names.get(design).setFont(theme.bodyFont(Font.BOLD, 15));
+            names.get(design).setForeground(Color.WHITE);
         }
         repaint();
     }
@@ -104,14 +96,14 @@ public class DicePicker extends JPanel {
 
         Picture(DiceDesign design) {
             this.design = design;
-            setPreferredSize(new Dimension(52, 56));
-            setMinimumSize(new Dimension(52, 56));
+            setPreferredSize(new Dimension(44, 47));
+            setMinimumSize(new Dimension(44, 47));
         }
 
         @Override
         protected void paintComponent(Graphics graphics) {
             Graphics2D g = (Graphics2D) graphics.create();
-            design.paint(g, new Rectangle(0, (getHeight() - 56) / 2, 52, 56), SHOWN, theme);
+            design.paint(g, new Rectangle(0, (getHeight() - 47) / 2, 44, 47), SHOWN, theme);
             g.dispose();
         }
     }
