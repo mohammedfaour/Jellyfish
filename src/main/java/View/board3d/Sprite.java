@@ -28,6 +28,17 @@ public final class Sprite {
     }
 
     /**
+     * A picture that is already made, for example with another program.
+     *
+     * @param anchorX       x of the pixel of the object's origin
+     * @param anchorY       y of the pixel of the object's origin
+     * @param pixelsPerUnit the scale of the picture
+     */
+    public static Sprite of(BufferedImage image, double anchorX, double anchorY, double pixelsPerUnit) {
+        return new Sprite(image, anchorX, anchorY, pixelsPerUnit);
+    }
+
+    /**
      * Draws an object seen along the camera's forward direction (parallel rays).
      *
      * @param sdf           the object, around the origin
