@@ -918,7 +918,10 @@ public class Board3DView extends BoardView {
         preparing = true;
         Theme theme = currentTheme();
         String themeId = theme.id();
-        int themeIndex = "forest".equals(themeId) ? 1 : "beach".equals(themeId) ? 2 : 0;
+        int themeIndex = "forest".equals(themeId) ? 1 : "beach".equals(themeId) ? 2
+                : JellyfishTheme.ID.equals(themeId) ? Backdrop.REEF : 0;
+        double[] bowl = themeIndex == Backdrop.REEF ? new double[] {0.03, 0.14, 0.20}
+                : new double[] {0.78, 0.64, 0.44};   // the hollow in the castles
         BoardLayout lay = layout;
         Board b = board;
         int grid = lay.getGridSize();
@@ -973,7 +976,7 @@ public class Board3DView extends BoardView {
                         new int[] {centre.x, centre.y}, slots.toArray(new double[0][]), themeIndex);
                 Bake.BoardLight light = LIGHTS.computeIfAbsent(lightKey, key -> Bake.board(scene, BOARD_LIGHT));
                 MipTexture boardPixels = new MipTexture(Bake.colour(light, pixels, BOARD_PICTURE,
-                        new double[] {0.78, 0.64, 0.44}), BOARD_PICTURE, BOARD_PICTURE);
+                        bowl), BOARD_PICTURE, BOARD_PICTURE);
                 MipTexture table = TABLES.computeIfAbsent(themeIndex,
                         key -> new MipTexture(Bake.table(scene, TABLE_TEXTURE), TABLE_TEXTURE, TABLE_TEXTURE));
                 int res = spriteResolution;
@@ -1029,7 +1032,10 @@ public class Board3DView extends BoardView {
             double[] c = PIECE_COLOURS.get(color);
             Camera3D look = new Camera3D(bucket * 22.5, ELEVATION + 4, 3.4, FOCAL, 100, 100);
             Sprite sp;
-            if (character == PieceCharacter.PAWN) {
+            if (character == PieceCharacter.PAWN && hat == JELLYFISH) {
+                sp = JellyfishArt.sprite(color, fez, res).orElseGet(() -> Sprite.render(
+                        new PieceScenes.Piece(c[0], c[1], c[2], PieceScenes.NO_HAT), look, res, 0.065, 0, 0.23));
+            } else if (character == PieceCharacter.PAWN) {
                 sp = Sprite.render(new PieceScenes.Piece(c[0], c[1], c[2], fez ? hat : PieceScenes.NO_HAT), look,
                         res, 0.065, 0, 0.23);
             } else if (fez) {
@@ -1045,13 +1051,19 @@ public class Board3DView extends BoardView {
         });
     }
 
-    /** The finished piece's hat in each theme: a turban, a straw cone, a sun hat. */
+    /** In the Jellyfish theme the pawn itself is a jellyfish. */
+    static final int JELLYFISH = 4;
+
+    /** The finished piece's hat in each theme: a turban, a straw cone, a sun hat, a crown of pearls. */
     static int hatFor(String themeId) {
         if ("forest".equals(themeId)) {
             return PieceScenes.KASA;
         }
         if ("beach".equals(themeId)) {
             return PieceScenes.SUN_HAT;
+        }
+        if (JellyfishTheme.ID.equals(themeId)) {
+            return JELLYFISH;
         }
         return PieceScenes.TURBAN;
     }
@@ -1956,7 +1968,8 @@ public class Board3DView extends BoardView {
     private long arrivedAt;
 
     private static int styleFor(int themeIndex) {
-        return themeIndex == Backdrop.FOREST ? People.KIMONO : themeIndex == Backdrop.BEACH ? People.SHIRT : People.KURTA;
+        return themeIndex == Backdrop.FOREST ? People.KIMONO
+                : themeIndex == Backdrop.BEACH || themeIndex == Backdrop.REEF ? People.SHIRT : People.KURTA;
     }
 
     /**
