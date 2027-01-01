@@ -1,0 +1,8 @@
+The films of a capture (bonus, FR-TT-04 proposed)
+
+The 12 clips (one for every pair of colours, 960 x 408, 30 pictures per second) were made for
+this project: the board, the pawns and the breaking glass were modelled and rendered with
+Blender 4.5 (a free program) from our own script. No model, picture or film of somebody else
+is used.
+
+capture.wav was computed by our own script (sine waves and noise). No recording is used.

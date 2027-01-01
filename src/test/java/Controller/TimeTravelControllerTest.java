@@ -236,4 +236,40 @@ class TimeTravelControllerTest {
         assertTrue(view.getSubtitle().startsWith("What-if game. "), view.getSubtitle());
         assertSame(0, controller.position());
     }
+
+    @Test
+    void theFilmIsOfferedExactlyAtTheStepsWithACapture() {
+        RecordedGame game = openGame(Difficulty.HARD, 6);
+        Timeline timeline = Timeline.of(game).orElseThrow();
+        int captures = 0;
+        for (int step = 0; step <= controller.size(); step++) {
+            controller.show(step);
+            boolean capture = timeline.captureAt(step).isPresent();
+            assertEquals(capture, view.isWatchCaptureOffered(), "step " + step);
+            captures += capture ? 1 : 0;
+        }
+        assertTrue(captures > 0);
+    }
+
+    @Test
+    void watchingACapturePausesTheGameAndTheNextStepEndsTheFilm() {
+        RecordedGame game = openGame(Difficulty.EASY, 6);
+        Timeline timeline = Timeline.of(game).orElseThrow();
+        int step = 1;
+        while (timeline.captureAt(step).isEmpty()) {
+            step++;
+        }
+        view.setSize(1000, 700);
+        view.doLayout();
+        controller.watchCapture();
+        assertFalse(view.isCapturePlaying(), "there is no capture at the start");
+        controller.show(step);
+        controller.togglePlaying();
+        controller.watchCapture();
+        assertFalse(controller.isPlaying());
+        assertTrue(view.isCapturePlaying());
+        assertEquals(step, controller.position());
+        controller.show(step + 1);
+        assertFalse(view.isCapturePlaying());
+    }
 }

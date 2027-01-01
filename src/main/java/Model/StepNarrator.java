@@ -1,6 +1,7 @@
 package Model;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Observer of a replayed game that says in words what one action did, for the Time Travel
@@ -15,11 +16,14 @@ final class StepNarrator implements GameListener {
     private final StringBuilder text = new StringBuilder();
     private Timeline.Moment moment = Timeline.Moment.NONE;
     private int rankedBefore;
+    /** The first capture of the step, or null. */
+    private Capture capture;
 
     /** Starts a new step. */
     void begin(Game game) {
         text.setLength(0);
         moment = Timeline.Moment.NONE;
+        capture = null;
         rankedBefore = game.getRanking().getFinishOrder().size();
     }
 
@@ -34,6 +38,11 @@ final class StepNarrator implements GameListener {
     /** @return the most important thing that happened in the step */
     Timeline.Moment moment() {
         return moment;
+    }
+
+    /** @return the first capture of the step, or empty if nothing was captured */
+    Optional<Capture> capture() {
+        return Optional.ofNullable(capture);
     }
 
     @Override
@@ -62,7 +71,7 @@ final class StepNarrator implements GameListener {
         if (result.stoppedByBlock()) {
             text.append(" (stopped before a Double Block)");
         }
-        captured(game, result.captured());
+        captured(game, result.piece(), result.toProgress(), result.captured());
         if (result.finished()) {
             text.append(", and it reached home");
         }
@@ -88,7 +97,7 @@ final class StepNarrator implements GameListener {
         } else {
             text.append(": ").append(piece).append(" cannot move");
         }
-        captured(game, result.captured());
+        captured(game, result.piece(), result.toProgress(), result.captured());
         if (result.finished()) {
             text.append(", and it reached home");
         }
@@ -105,7 +114,7 @@ final class StepNarrator implements GameListener {
                             ? " goes forward" : " goes back");
         }
         raise(Timeline.Moment.SURPRISE);
-        captured(game, result.captured());
+        captured(game, result.movedPiece(), result.toProgress(), result.captured());
         if (result.finished()) {
             text.append(", and it reached home");
         }
@@ -117,8 +126,11 @@ final class StepNarrator implements GameListener {
         sentence("The game is over: " + game.getWinner().getName() + " won");
     }
 
-    private void captured(Game game, List<Piece> captured) {
+    private void captured(Game game, Piece attacker, int progress, List<Piece> captured) {
         for (Piece piece : captured) {
+            if (capture == null) {
+                capture = Capture.of(game, attacker, progress, piece);
+            }
             text.append(", and sent ").append(ownerName(game, piece.getColor())).append("'s piece ")
                     .append(piece.getNumber() + 1).append(" back to the castle");
             raise(Timeline.Moment.CAPTURE);
