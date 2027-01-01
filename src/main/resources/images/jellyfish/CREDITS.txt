@@ -1,0 +1,9 @@
+The jellyfish of the Jellyfish theme (bonus, FR-UI-09)
+
+Made for this project: modelled and rendered with Blender 4.5 (a free program) from our own
+script. No model or picture of somebody else is used.
+
+<colour>-board.png  the piece on the flat board
+<colour>-table.png  the piece on the 3D table, seen from above
+<colour>-home.png   the same with its crown of pearls, for a piece that reached home
+<colour>-sea.png    a finer one that drifts behind the menus
