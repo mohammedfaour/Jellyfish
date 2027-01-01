@@ -28,6 +28,7 @@ public final class Backdrop {
     public static final int HOUSE = 0;
     public static final int FOREST = 1;
     public static final int BEACH = 2;
+    public static final int REEF = 3;
 
     static final int W = 4096;
     static final int H = 1024;
@@ -65,6 +66,9 @@ public final class Backdrop {
         } else if (theme == BEACH) {
             beach(g, r);
             blur = 4;
+        } else if (theme == REEF) {
+            Reef.paint(g, r);
+            blur = 5;
         } else {
             house(g, r);
             blur = 9;
