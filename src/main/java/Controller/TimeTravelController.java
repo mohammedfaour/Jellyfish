@@ -1,5 +1,6 @@
 package Controller;
 
+import Model.Capture;
 import Model.Game;
 import Model.GameAction;
 import Model.Piece;
@@ -23,7 +24,8 @@ import java.util.function.BiConsumer;
 /**
  * Controller of the Time Travel screen (bonus, FR-TT-02 and FR-TT-03 proposed). It moves
  * the {@link Timeline} of a finished game to the step the user asks for and shows it, plays
- * the game like a film, and starts a What-if game where a person had a choice.
+ * the game like a film, shows a capture as a short film (FR-TT-04 proposed), and starts a
+ * What-if game where a person had a choice.
  * <p>
  * The controller holds no game rules: which steps are key moments, where a choice was made
  * and how the What-if game is built are decided in the Model.
@@ -65,6 +67,7 @@ public class TimeTravelController {
         view.addPlayListener(e -> togglePlaying());
         view.setWhatIfPieceListener(this::whatIfWithPiece);
         view.addWhatIfListener(e -> whatIfAgain());
+        view.addWatchCaptureListener(e -> watchCapture());
         view.addBackListener(e -> {
             stopPlaying();
             back.run();
@@ -128,6 +131,9 @@ public class TimeTravelController {
             view.showStep(game, target, size(), done.player().getName(), done.player().getColor(),
                     done.text() + ".", done.moment());
         }
+        if (timeline.captureAt(target).isPresent()) {
+            view.showWatchCapture();
+        }
         decision = decisionSteps.contains(target) ? timeline.decisionAt(target) : Optional.empty();
         decision.ifPresent(choice -> showDecision(game, choice));
         view.setNextChoiceEnabled(nextChoice().isPresent());
@@ -186,6 +192,19 @@ public class TimeTravelController {
         }
         stopPlaying();
         whatIfHandler.accept(timeline.branch(decision.get().step()), null);
+    }
+
+    /** "Watch this capture": shows the capture of this step as a short film. */
+    void watchCapture() {
+        if (timeline == null) {
+            return;
+        }
+        Optional<Capture> capture = timeline.captureAt(position());
+        if (capture.isPresent()) {
+            stopPlaying();
+            capture.get().victimIn(timeline.current())
+                    .ifPresent(victim -> view.playCapture(capture.get(), victim));
+        }
     }
 
     private OptionalInt nextChoice() {
