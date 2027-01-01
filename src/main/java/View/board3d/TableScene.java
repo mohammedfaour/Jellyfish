@@ -49,7 +49,7 @@ public final class TableScene implements Shader.Sdf {
      * @param castleSize castle width in cells
      * @param centre     top-left cell of the 3 x 3 centre
      * @param slots      centres of the four places in each castle, in cells
-     * @param theme      0 wood, 1 forest, 2 beach (the table's wood)
+     * @param theme      0 wood, 1 forest, 2 beach, 3 jellyfish (the table's wood)
      */
     public TableScene(int grid, double cell, double origin, boolean[][] tiles, int[][] castles, int castleSize,
                       int[] centre, double[][] slots, int theme) {
@@ -65,6 +65,9 @@ public final class TableScene implements Shader.Sdf {
         if (theme == 2) {
             tableDark = new double[] {0.55, 0.47, 0.33};
             tableLight = new double[] {0.78, 0.69, 0.52};
+        } else if (theme == Backdrop.REEF) {
+            tableDark = new double[] {0.012, 0.045, 0.062};
+            tableLight = new double[] {0.035, 0.115, 0.14};
         } else if (theme == 1) {
             tableDark = new double[] {0.03, 0.022, 0.012};
             tableLight = new double[] {0.12, 0.08, 0.04};
