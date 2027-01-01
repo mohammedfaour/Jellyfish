@@ -49,11 +49,18 @@ class BoardStage extends JComponent {
     private static final double DISTANCE = 3.6;
     /** The thickness of the board. */
     private static final double THICK = 0.075;
+    /** The size of the picture of a piece in pixels, and the height of its foot as a part of it. */
+    private static final int FIGURE = 160;
+    private static final double FOOT = 0.19;
     private static final double TURN_SECONDS = 48;
     /** Where pieces stand: progress of each colour, or -1 - n for place n of the castle. */
     private static final int[][] STANDING = {{6, 27, -1, -2}, {3, 19, -1, -3}, {9, 52, -2, -4}, {14, 33, -1, -4}};
 
-    private record Look(BufferedImage board, int[] pixels, Map<PlayerColor, BufferedImage> pieces, Color edge) { }
+    private record Look(BufferedImage board, int[] pixels, Map<PlayerColor, Figure> pieces, Color edge) { }
+
+    /** A piece without its shadow, and where the middle of its foot is (0 = top of the picture, 1 = bottom). */
+    record Figure(BufferedImage image, double foot) { }
+
     private record Standing(PlayerColor color, double x, double y) { }
 
     private final Map<String, Look> looks = new HashMap<>();
@@ -146,14 +153,9 @@ class BoardStage extends JComponent {
             g.translate(ROOM, ROOM);
             view.paintBoard(g, CELL, false);
             g.dispose();
-            Map<PlayerColor, BufferedImage> pieces = new HashMap<>();
+            Map<PlayerColor, Figure> pieces = new HashMap<>();
             for (PlayerColor color : PlayerColor.values()) {
-                BufferedImage image = new BufferedImage(160, 160, BufferedImage.TYPE_INT_ARGB);
-                Graphics2D p = image.createGraphics();
-                hints(p);
-                theme.paintPiece(p, color, new Rectangle(4, 4, 152, 152), false);
-                p.dispose();
-                pieces.put(color, image);
+                pieces.put(color, figure(theme, color));
             }
             Color edge = edgeColor(flat.getRGB(side / 2, ROOM - 8));
             return new Look(flat, ((DataBufferInt) flat.getRaster().getDataBuffer()).getData(), pieces, edge);
@@ -331,6 +333,36 @@ class BoardStage extends JComponent {
         return (int) a << 24 | (int) r << 16 | (int) g << 8 | (int) b;
     }
 
+    /**
+     * Lets the theme draw a piece and takes its shadow away. That shadow belongs to the flat
+     * board: it lies under the foot, so on the turning board the piece would seem to hover.
+     */
+    static Figure figure(Theme theme, PlayerColor color) {
+        BufferedImage image = new BufferedImage(FIGURE, FIGURE, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
+        hints(g);
+        theme.paintPiece(g, color, new Rectangle(4, 4, FIGURE - 8, FIGURE - 8), false);
+        g.dispose();
+        int bottom = 0;
+        for (int y = 0; y < FIGURE; y++) {
+            int solid = 0;
+            for (int x = 0; x < FIGURE; x++) {
+                int c = image.getRGB(x, y);
+                int brightest = Math.max(c >> 16 & 255, Math.max(c >> 8 & 255, c & 255));
+                if (c >>> 24 < 130 && brightest < 70) { // dark and half transparent: a shadow
+                    image.setRGB(x, y, 0);
+                } else if (c >>> 24 > 200) {
+                    solid++;
+                }
+            }
+            if (solid >= FIGURE / 8) {
+                bottom = y;
+            }
+        }
+        return new Figure(image, (bottom + 1.0) / FIGURE - FOOT / 2);
+    }
+
+    /** Draws every piece with the middle of its foot on the middle of its square, the far ones first. */
     private void pieces(Graphics2D g, Look look) {
         List<Standing> order = new ArrayList<>(standing);
         order.sort(Comparator.comparingDouble(s -> s.x * Math.sin(angle) + s.y * Math.cos(angle)));
@@ -338,11 +370,19 @@ class BoardStage extends JComponent {
         for (Standing s : order) {
             double[] at = project(s.x, s.y, 0);
             double size = cell * at[2] * 1.42;
-            g.setColor(new Color(0, 0, 0, 80));
-            g.fill(new Ellipse2D.Double(at[0] - size * 0.3, at[1] - size * 0.1, size * 0.62, size * 0.27));
-            AffineTransform place = AffineTransform.getTranslateInstance(at[0] - size / 2, at[1] - size * 0.86);
-            place.scale(size / 160, size / 160);
-            g.drawImage(look.pieces.get(s.color), place, null);
+            // one shadow that touches the foot: wide and soft, then narrow and dark
+            shadow(g, at[0] + size * 0.05, at[1] + size * 0.015, size * 0.76, size * 0.29, 45);
+            shadow(g, at[0] + size * 0.015, at[1] + size * 0.01, size * 0.64, size * 0.225, 110);
+            Figure figure = look.pieces.get(s.color);
+            AffineTransform place = AffineTransform.getTranslateInstance(at[0] - size / 2,
+                    at[1] - size * figure.foot);
+            place.scale(size / FIGURE, size / FIGURE);
+            g.drawImage(figure.image, place, null);
         }
+    }
+
+    private static void shadow(Graphics2D g, double x, double y, double width, double height, int strength) {
+        g.setColor(new Color(0, 0, 0, strength));
+        g.fill(new Ellipse2D.Double(x - width / 2, y - height / 2, width, height));
     }
 }
