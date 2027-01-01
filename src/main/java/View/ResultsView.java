@@ -67,6 +67,8 @@ public class ResultsView extends ThemedPanel {
             SwingConstants.CENTER);
     private final JLabel savedLabel = new ThemedLabel(" ", ThemedLabel.Role.BODY, 15, true,
             SwingConstants.CENTER);
+    /** Opens the Time Travel screen of the game (bonus, FR-TT-02 proposed). */
+    private final JButton timeTravelButton = new ThemedButton("Time Travel: watch it again", false, 16);
     private final JButton newGameButton = new ThemedButton("New Game", true, 17);
     private final JButton menuButton = new ThemedButton("Main Menu", false, 17);
     /** Fireworks over the results for the winner (bonus), and when they started. */
@@ -115,11 +117,13 @@ public class ResultsView extends ThemedPanel {
         standingsPanel.setOpaque(false);
         standingsPanel.setBorder(BorderFactory.createEmptyBorder(18, 0, 16, 0));
 
+        timeTravelButton.setToolTipText("Watch the game again step by step, and try another choice (What if?)");
         for (JComponent component : new JComponent[] {trophy, winnerLabel, standingsPanel,
-                difficultyLabel, durationLabel, savedLabel}) {
+                difficultyLabel, durationLabel, savedLabel, timeTravelButton}) {
             component.setAlignmentX(Component.CENTER_ALIGNMENT);
             content.add(component);
         }
+        content.add(Box.createVerticalStrut(10), content.getComponentCount() - 1);
         content.add(Box.createVerticalStrut(8), 1); // a little space under the trophy
         return content;
     }
@@ -268,6 +272,20 @@ public class ResultsView extends ThemedPanel {
     }
 
     /** @param listener called when "Token Shop" is pressed */
+    public void addTimeTravelListener(ActionListener listener) {
+        timeTravelButton.addActionListener(listener);
+    }
+
+    /** @param visible false when the game cannot be watched again */
+    public void setTimeTravelVisible(boolean visible) {
+        timeTravelButton.setVisible(visible);
+    }
+
+    /** @return true if the Time Travel button is shown (tests) */
+    public boolean isTimeTravelVisible() {
+        return timeTravelButton.isVisible();
+    }
+
     public void addShopListener(ActionListener listener) {
         shopButton.addActionListener(listener);
     }

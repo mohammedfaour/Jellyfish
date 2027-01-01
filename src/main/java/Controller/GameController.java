@@ -2,9 +2,9 @@ package Controller;
 
 import Model.AskedQuestion;
 import Model.ComputerStrategy;
-import Model.DiceFactory;
 import Model.Game;
 import Model.GameConfig;
+import Model.GameStart;
 import Model.GameHistory;
 import Model.GameListener;
 import Model.MoveAdvice;
@@ -15,6 +15,7 @@ import Model.Player;
 import Model.PlayerType;
 import Model.Question;
 import Model.QuestionSource;
+import Model.RecordedGame;
 import Model.SurpriseResult;
 import View.GameView;
 import View.QuestionDialog;
@@ -78,7 +79,7 @@ public class GameController implements GameListener {
     /** Observes the game and plays its sounds (FR-UI-11, proposed). */
     private final SoundEffects soundEffects;
 
-    private Game game;
+    private RecordedGame game;
     private HistoryRecorder recorder;
     /** Saves the wrong answers of every game (bonus, FR-Q-10 proposed); null saves none. */
     private GameListener mistakeRecorder;
@@ -125,7 +126,8 @@ public class GameController implements GameListener {
     }
 
     /**
-     * Starts a new game.
+     * Starts a new game. Every game is a {@link RecordedGame} made from a new seed, so it
+     * can be watched again on the Time Travel screen (bonus, FR-TT-01 proposed).
      *
      * @return false if the board for this difficulty is not ready yet (Medium, Hard)
      */
@@ -138,38 +140,85 @@ public class GameController implements GameListener {
                     "The questions database could not be read, so this game uses the "
                             + "built-in questions.\n" + questions.problem());
         }
-        Game newGame;
+        RecordedGame newGame;
         try {
-            newGame = new Game(config,
-                    DiceFactory.forDifficulty(config.getDifficulty()).createDice(random),
-                    random, questions.bank());
+            newGame = new RecordedGame(GameStart.of(config, questions.bank(), random));
         } catch (UnsupportedOperationException e) {
             ThemedDialogs.inform(view, "Not available yet", config.getDifficulty()
                     + " board is not available yet.\nPlease choose EASY.");
             return false;
         }
+        begin(newGame, true);
+        return true;
+    }
+
+    /**
+     * Goes on with a What-if game from the Time Travel screen (bonus, FR-TT-03 proposed).
+     * The game is played like any other, but it is not saved in the game history and its
+     * wrong answers are not kept, because it did not really happen. The choice the player
+     * makes again is played at once: the piece chosen on the Time Travel screen, or the
+     * question or Surprise window, which opens again.
+     *
+     * @param whatIf a game made by {@link Model.Timeline#branch(int)}
+     * @param piece  for a choice of piece: the piece to move now; otherwise null
+     */
+    public void continueWhatIf(RecordedGame whatIf, Piece piece) {
+        if (whatIf == null || whatIf.getWhatIf().isEmpty() || whatIf.isOver()) {
+            throw new IllegalArgumentException("not a What-if game that can go on: " + whatIf);
+        }
+        // checked before the screen changes: without a piece, nobody could move
+        boolean choosesPiece = whatIf.getPhase() == Game.Phase.WAITING_FOR_MOVE;
+        if (choosesPiece != (piece != null)
+                || (choosesPiece && !whatIf.getLegalMoves().contains(piece))) {
+            throw new IllegalArgumentException(piece + " cannot be played now in this What-if game");
+        }
+        begin(whatIf, false);
+        view.showWhatIf(game, "What if? This game goes on from the Time Travel screen and is "
+                + "not saved in the history.");
+        if (game.getPhase() == Game.Phase.WAITING_FOR_MOVE && piece != null) {
+            moveAndFollowUp(piece);
+        } else {
+            askQuestionIfWaiting();
+            Game current = game;
+            chooseSurpriseTargetIfWaiting();
+            showSurpriseIfAny(current);
+        }
+        scheduleComputerTurn();
+    }
+
+    /**
+     * Shows a game on the game screen and starts observing it.
+     *
+     * @param newGame the game
+     * @param saved   true for a real game: it is saved in the history and its wrong answers
+     *                are kept; false for a What-if game
+     */
+    private void begin(RecordedGame newGame, boolean saved) {
         leaveGame();
         game = newGame;
         seconds = 0;
         Random computerRandom = new Random();
         for (Player player : game.getPlayers()) {
-            PlayerType type = config.getPlayerType(player.getColor());
+            PlayerType type = game.getConfig().getPlayerType(player.getColor());
             if (type.isComputer()) {
                 computers.put(player, ComputerStrategy.forType(type, computerRandom));
             }
         }
         view.setComputerPlayers(computers::containsKey);
         view.watch(game);          // the views observe the game
-        recorder = new HistoryRecorder(history, Clock.systemDefaultZone(), this::historyNotSaved);
-        game.addListener(recorder); // saves the game when it ends, before the results screen
-        if (mistakeRecorder != null) {
-            game.addListener(mistakeRecorder);
+        if (saved) {
+            recorder = new HistoryRecorder(history, Clock.systemDefaultZone(), this::historyNotSaved);
+            game.addListener(recorder); // saves the game when it ends, before the results screen
+            if (mistakeRecorder != null) {
+                game.addListener(mistakeRecorder);
+            }
         }
         game.addListener(this);    // the controller observes the end of the game
         game.addListener(soundEffects); // sounds for rolls, moves and the end (FR-UI-11)
         timer.restart();
-        scheduleComputerTurn();     // the first player may be a computer
-        return true;
+        if (saved) {
+            scheduleComputerTurn(); // the first player may be a computer
+        }
     }
 
     /** @param listener observes every game from the next one on, to save the wrong answers */
