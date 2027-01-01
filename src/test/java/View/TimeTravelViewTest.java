@@ -124,4 +124,68 @@ class TimeTravelViewTest {
         assertEquals("Dana won", view.getSubtitle());
         assertEquals(null, view.getWhatIfButtonText());
     }
+
+    /** A screen that shows a game where Blue's piece 1 was just captured on square 7. */
+    private static Model.Game showCapture(TimeTravelView view) {
+        Model.GameConfig config = new Model.GameConfig(Model.Difficulty.EASY, List.of("Dana", "Omar"),
+                List.of(Model.PlayerColor.RED, Model.PlayerColor.BLUE));
+        Model.Game game = new Model.Game(config, Model.DiceFactory.forDifficulty(Model.Difficulty.EASY)
+                .createDice(new java.util.Random(1)), new java.util.Random(1));
+        view.showTimeline("Dana won", moments(5), Set.of(), java.util.Map.of());
+        view.showStep(game, 1, 5, "Dana", Model.PlayerColor.RED, "A capture.", Timeline.Moment.CAPTURE);
+        view.setSize(1000, 700);
+        view.doLayout();
+        return game;
+    }
+
+    private static final Model.Capture CAPTURE =
+            new Model.Capture(Model.PlayerColor.RED, Model.PlayerColor.BLUE, 0, 7);
+
+    @Test
+    void theFilmCoversTheWholeScreenAndTakesNoRoom() {
+        CaptureCinema cinema = new CaptureCinema(() -> 0);
+        TimeTravelView view = new TimeTravelView(cinema);
+        Model.Game game = showCapture(view);
+        java.awt.Rectangle before = view.boardView().getBounds();
+        view.playCapture(CAPTURE, CAPTURE.victimIn(game).orElseThrow());
+        view.doLayout();
+        assertTrue(view.isCapturePlaying());
+        assertEquals(new java.awt.Rectangle(0, 0, 1000, 700), cinema.getBounds());
+        assertEquals(before, view.boardView().getBounds());
+        assertEquals(0, view.getComponentZOrder(cinema));
+    }
+
+    @Test
+    void theCapturedPieceIsGlassDuringTheFilmAndComesBackAfterIt() {
+        long[] now = {0};
+        CaptureCinema cinema = new CaptureCinema(() -> now[0]);
+        TimeTravelView view = new TimeTravelView(cinema);
+        Model.Game game = showCapture(view);
+        Model.Piece victim = CAPTURE.victimIn(game).orElseThrow();
+        view.playCapture(CAPTURE, victim);
+        assertTrue(view.boardView().pieces.contains(victim), "still there while the screen goes dark");
+        now[0] = 400_000_000L;
+        cinema.tick();
+        assertEquals(7, view.boardView().pieces.size());
+        assertTrue(!view.boardView().pieces.contains(victim));
+        now[0] = 60_000_000_000L;
+        cinema.tick();
+        assertEquals(8, view.boardView().pieces.size());
+        assertTrue(!view.isCapturePlaying());
+    }
+
+    @Test
+    void anotherStepOrAnotherWindowSizeEndsTheFilm() {
+        TimeTravelView view = new TimeTravelView(new CaptureCinema(() -> 0));
+        Model.Game game = showCapture(view);
+        Model.Piece victim = CAPTURE.victimIn(game).orElseThrow();
+        view.playCapture(CAPTURE, victim);
+        view.setSize(900, 650);
+        view.doLayout();
+        assertTrue(!view.isCapturePlaying());
+        view.playCapture(CAPTURE, victim);
+        showCapture(view);
+        assertTrue(!view.isCapturePlaying());
+        assertEquals(8, view.boardView().pieces.size());
+    }
 }
