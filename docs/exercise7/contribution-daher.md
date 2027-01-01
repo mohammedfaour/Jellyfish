@@ -150,3 +150,25 @@ Branch `feature/jellyfish-theme`. A fourth theme, named after our group: a calm 
 **Tests (21 new):** `JellyfishThemeTest` 9, `JellyfishArtTest` 11, `ReefTest` 1.
 
 **Limits:** a character bought in the token shop is still shown instead of the jellyfish. The theme plays the music of the wooden house. The film of a capture still shows pawns.
+
+## 8. Added on 01/01/2027: the new "Choose a theme" screen (bonus, FR-UI-09)
+
+Branch `feature/theme-stage`. The screen now works like the "choose your character" screen of a game. The player still chooses a board and dice and presses Next. No new libraries.
+
+| Where | What the player sees |
+|---|---|
+| Middle | The real Easy board of the theme turns slowly, with pieces standing on it and the chosen die in front. |
+| Left | One tile for every board: its scene and its four pieces. |
+| Right | One tile for every dice design. |
+| Whole screen | Takes the look of the clicked board, with a short fade. The game itself changes its theme only after Next. |
+
+| Class | Role |
+|---|---|
+| `BoardStage` (new) | `BoardView` draws the flat board once. Then every pixel of the picture looks up which place of that board it shows, so the board can turn. It turns only while it is on the screen. |
+| `StageTile` (new) | A dark glass tile with a gold ring and a tick when it is chosen. |
+
+**Changes in files of the team:** `ThemeView` and `ThemePreview` (by Mohamed Faour) and `DicePicker` (by Amjad Hassan) have a new look. Their public methods are the same, so the controllers did not change. `ThemeViewTest` now draws the new preview.
+
+**Tests (7 new):** `BoardStageTest`.
+
+**Limits:** the turning board is always the Easy one, also if the player chooses another level later.
