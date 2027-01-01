@@ -126,3 +126,27 @@ Branch `feature/capture-clip`. No new libraries.
 **Tests (40 new):** `CaptureTest` 4, `TimelineCaptureTest` 7, `CaptureClipTest` 15 (also that all 12 clips are whole and not black), `GlassFlightTest` 3, `CaptureCinemaTest` 6 (with a clock of the test), `TimeTravelViewTest` +3, `TimeTravelControllerTest` +2.
 
 **Limits:** the clip always shows plain pawns on an Easy board, also for other levels, themes and bought characters. The flight after it uses the real board, theme and character. The clips make the JAR about 33 MB larger.
+
+## 7. Added on 01/01/2027: the Jellyfish theme (bonus, FR-UI-09)
+
+Branch `feature/jellyfish-theme`. A fourth theme, named after our group: a calm board under water, where every pawn is a jellyfish in the colour of its player. No new libraries.
+
+| Where | What the player sees |
+|---|---|
+| Choose a theme | A fourth card, **Jellyfish**. All four cards are a little smaller, so that they fit in the first window size. |
+| Flat board | Squares of sea glass, castles as round caves with corals and bubbles, jellyfish as pieces. |
+| 3D table | The same board on a dark table in the sea, with seaweed, corals and glowing jellyfish around it. A jellyfish that reaches home gets a crown of pearls. |
+| Menus | Deep water with rays of light, bubbles and pale jellyfish. |
+
+| Class | Role |
+|---|---|
+| `JellyfishTheme` (new) | One more **Strategy** of the `Theme` interface. The board view did not change. |
+| `JellyfishArt` (new) | Draws the jellyfish, and keeps every size it made, because shrinking a large picture is slow. |
+| `Reef` (new) | The sea around the 3D table. |
+| `/images/jellyfish/` (new) | Our own pictures, made with Blender. A jellyfish looks the same from all sides, so the 3D table needs one picture for every place of the camera. |
+
+**Small changes in files of the team:** `ThemeManager` (the theme in the list), `ThemePreview` (the size of the cards), `Backdrop`, `TableScene` and `Board3DView` (the sea, the table's colour and the jellyfish, only in this theme), `Sprite` (a new method `of` for a picture that is already made). Three tests that counted three themes now count four. The other themes are drawn as before.
+
+**Tests (21 new):** `JellyfishThemeTest` 9, `JellyfishArtTest` 11, `ReefTest` 1.
+
+**Limits:** a character bought in the token shop is still shown instead of the jellyfish. The theme plays the music of the wooden house. The film of a capture still shows pawns.
