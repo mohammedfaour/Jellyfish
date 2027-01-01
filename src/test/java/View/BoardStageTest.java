@@ -1,7 +1,10 @@
 package View;
 
+import Model.PlayerColor;
+
 import org.junit.jupiter.api.Test;
 
+import java.awt.Color;
 import java.awt.Container;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
@@ -63,6 +66,25 @@ class BoardStageTest {
             }
             for (int x = 0; x < W; x++) {
                 assertTrue(pixels[x] >>> 24 < 200, degrees + " degrees");
+            }
+        }
+    }
+
+    /** A shadow under the foot made the pieces seem to hover over the board. */
+    @Test
+    void thePiecesStandOnTheirFootWithoutTheShadowOfTheFlatBoard() {
+        for (Theme theme : ThemeManager.get().themes()) {
+            for (PlayerColor color : PlayerColor.values()) {
+                BoardStage.Figure figure = BoardStage.figure(theme, color);
+                int size = figure.image().getHeight();
+                assertTrue(figure.foot() > 0.65 && figure.foot() < 0.85, theme.id() + ": " + figure.foot());
+                for (int y = 0; y < size; y++) {
+                    for (int x = 0; x < size; x++) {
+                        Color c = new Color(figure.image().getRGB(x, y), true);
+                        boolean dark = Math.max(c.getRed(), Math.max(c.getGreen(), c.getBlue())) < 70;
+                        assertFalse(dark && c.getAlpha() > 0 && c.getAlpha() < 130, theme.id() + " has a shadow");
+                    }
+                }
             }
         }
     }
