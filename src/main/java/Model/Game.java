@@ -702,6 +702,32 @@ public class Game {
         return ranking;
     }
 
+    /**
+     * Bonus, Exercise 7 (Match Report): read-only, for counting turns.
+     *
+     * @return how many times the turn has passed since the game began (see
+     *         {@link TurnManager#getTurnNumber()})
+     */
+    public int getTurnNumber() {
+        return turnManager.getTurnNumber();
+    }
+
+    /**
+     * Bonus, Exercise 7 (Match Report): read-only.
+     *
+     * @param player a player of this game
+     * @return the turn opportunities the player lost to Surprise event 5 (see
+     *         {@link TurnManager#getSkippedTurns(int)})
+     * @throws IllegalArgumentException if the player is not in this game
+     */
+    public int getSkippedTurns(Player player) {
+        int index = players.indexOf(player);
+        if (index < 0) {
+            throw new IllegalArgumentException(player + " is not in this game");
+        }
+        return turnManager.getSkippedTurns(index);
+    }
+
     private void requirePhase(Phase expected) {
         if (phase != expected) {
             throw new IllegalStateException("expected " + expected + " but the game is " + phase);

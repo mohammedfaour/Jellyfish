@@ -40,6 +40,10 @@ public class TurnManager {
     private int finishedCount;
     private int currentPlayer;
     private int sixesInARow;
+    /** How many times the turn has passed (bonus, Exercise 7: the Match Report counts turns). */
+    private int turnNumber;
+    /** Turn opportunities each player lost to Surprise event 5 (bonus, Exercise 7). */
+    private final int[] skippedTurns;
 
     /** @param playerCount number of players in the game, 1 or more */
     TurnManager(int playerCount) {
@@ -49,6 +53,7 @@ public class TurnManager {
         this.playerCount = playerCount;
         this.finished = new boolean[playerCount];
         this.losesNextTurn = new boolean[playerCount];
+        this.skippedTurns = new int[playerCount];
     }
 
     /**
@@ -71,8 +76,36 @@ public class TurnManager {
         }
         if (!extraRollPending) {
             losesNextTurn[playerIndex] = true;
+        } else {
+            skippedTurns[playerIndex]++;   // the extra roll is the opportunity lost (A7)
         }
         passTurn();
+    }
+
+    /**
+     * Bonus, Exercise 7 (Match Report): how many times the turn has passed since the game
+     * began. A player's turn begins when this number changes; extra rolls after a 6 and the
+     * special roll of Surprise event 6 belong to the same turn.
+     *
+     * @return 0 for the first turn of the game, then one more after every pass
+     */
+    public int getTurnNumber() {
+        return turnNumber;
+    }
+
+    /**
+     * Bonus, Exercise 7 (Match Report): the turn opportunities the player has lost to
+     * Surprise event 5, counted when they are lost: a skipped regular turn, or the extra roll
+     * of a 6 (assumption A7). A mark that is still waiting when the game ends is not counted.
+     *
+     * @param playerIndex the player
+     * @return how many opportunities were lost, 0 or more
+     */
+    public int getSkippedTurns(int playerIndex) {
+        if (playerIndex < 0 || playerIndex >= playerCount) {
+            throw new IllegalArgumentException("no player " + playerIndex);
+        }
+        return skippedTurns[playerIndex];
     }
 
     /** @return true if the player will lose their next turn (SRS FR-S-07) */
@@ -180,8 +213,12 @@ public class TurnManager {
         do {
             currentPlayer = (currentPlayer + 1) % playerCount;
             skip = finished[currentPlayer] || losesNextTurn[currentPlayer];
+            if (losesNextTurn[currentPlayer] && !finished[currentPlayer]) {
+                skippedTurns[currentPlayer]++;
+            }
             losesNextTurn[currentPlayer] = false;
         } while (skip); // ends: one player keeps playing, and each mark is used only once
         sixesInARow = 0;
+        turnNumber++;
     }
 }

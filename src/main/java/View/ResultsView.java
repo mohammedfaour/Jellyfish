@@ -57,6 +57,8 @@ public class ResultsView extends ThemedPanel {
     private final JButton reviewButton = new ThemedButton("Review Mistakes", false, 17);
     /** Opens the token shop (bonus, FR-T-02 proposed). */
     private final JButton shopButton = new ThemedButton("Token Shop", false, 17);
+    /** Opens the Advanced Match Report of this game (bonus, Exercise 7); in the card, under the time. */
+    private final JButton matchReportButton = new ThemedButton("Match Report", false, 16);
     private final JLabel trophy = new JLabel(new TrophyIcon(84));
     private final JLabel winnerLabel = new JLabel(" ", SwingConstants.CENTER);
     private final ThemedPanel card = new ThemedPanel(new BorderLayout(), Kind.CARD);
@@ -118,8 +120,16 @@ public class ResultsView extends ThemedPanel {
         standingsPanel.setBorder(BorderFactory.createEmptyBorder(18, 0, 16, 0));
 
         timeTravelButton.setToolTipText("Watch the game again step by step, and try another choice (What if?)");
+        // Time Travel and the Match Report (bonuses) share one row, so the card stays low enough
+        matchReportButton.setToolTipText("What every player did in this game");
+        matchReportButton.setPreferredSize(new Dimension(170, timeTravelButton.getPreferredSize().height));
+        matchReportButton.setVisible(false);
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 0));
+        actions.setOpaque(false);
+        actions.add(timeTravelButton);
+        actions.add(matchReportButton);
         for (JComponent component : new JComponent[] {trophy, winnerLabel, standingsPanel,
-                difficultyLabel, durationLabel, savedLabel, timeTravelButton}) {
+                difficultyLabel, durationLabel, savedLabel, actions}) {
             component.setAlignmentX(Component.CENTER_ALIGNMENT);
             content.add(component);
         }
@@ -269,6 +279,21 @@ public class ResultsView extends ThemedPanel {
     /** @param listener called when "Review Mistakes" is pressed */
     public void addReviewListener(ActionListener listener) {
         reviewButton.addActionListener(listener);
+    }
+
+    /** @param visible true if the game has a Match Report to show (bonus, Exercise 7) */
+    public void setMatchReportVisible(boolean visible) {
+        matchReportButton.setVisible(visible);
+    }
+
+    /** @return true if "Match Report" is on the screen */
+    public boolean isMatchReportVisible() {
+        return matchReportButton.isVisible();
+    }
+
+    /** @param listener called when "Match Report" is pressed */
+    public void addMatchReportListener(ActionListener listener) {
+        matchReportButton.addActionListener(listener);
     }
 
     /** @param listener called when "Token Shop" is pressed */

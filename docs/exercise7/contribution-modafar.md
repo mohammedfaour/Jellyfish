@@ -245,3 +245,7 @@ It also judged the position *before* the recommended move, so a block that the m
 - the "moves away" wording
 
 MA-27 to MA-31 were added for them. The survivors are the two equivalent mutants and the unreachable fallback of section 4.3.
+
+## Bonus 2: Advanced Match Report
+
+The second bonus of Modafar Abu Ria, the Advanced Match Report, is described in [contribution-modafar-match-report.md](contribution-modafar-match-report.md).
