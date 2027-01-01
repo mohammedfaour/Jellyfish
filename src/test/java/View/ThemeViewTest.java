@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
+import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -85,8 +86,11 @@ class ThemeViewTest {
         for (Theme theme : themes) {
             BufferedImage image = new BufferedImage(234, 156, BufferedImage.TYPE_INT_RGB);
             Graphics2D g = image.createGraphics();
-            ThemePreview.paintScene(g, theme, 26);
+            ThemePreview preview = new ThemePreview(theme);
+            preview.setSize(234, 156);
+            preview.paint(g);
             g.dispose();
+            assertTrue(Arrays.stream(image.getRGB(0, 0, 234, 156, null, 0, 234)).distinct().count() > 500, theme.id());
         }
     }
 }

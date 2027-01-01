@@ -1,34 +1,36 @@
 package View;
 
 import Model.PlayerColor;
-import Model.QuestionLevel;
 
 import javax.swing.JComponent;
+import java.awt.Color;
 import java.awt.Dimension;
-import java.awt.Graphics;
+import java.awt.Font;
+import java.awt.GradientPaint;
 import java.awt.Graphics2D;
+import java.awt.Graphics;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
 
 /**
- * A small piece of board drawn by one theme: a castle with pieces in it and a few squares
- * of the track next to it (FR-UI-09). Because the theme draws it itself, the preview always
- * looks exactly like the board will look - no screenshot has to be kept up to date.
+ * A small picture of one theme: its scene with one piece of every colour, and its name
+ * (FR-UI-09). Because the theme draws it itself, the preview always looks exactly like the
+ * theme - no screenshot has to be kept up to date.
  */
 public class ThemePreview extends JComponent {
 
     private static final long serialVersionUID = 1L;
 
-    /** The preview is 9 cells wide (a 6-cell castle and 3 track columns) and 6 cells high. */
-    static final int COLUMNS = 9;
-    static final int ROWS = 6;
-
     private final transient Theme theme;
+    /** The theme's scene, made small once and kept. */
+    private transient BufferedImage scene;
 
     public ThemePreview(Theme theme) {
         this.theme = theme;
-        setPreferredSize(new Dimension(202, 138));
-        setMinimumSize(new Dimension(117, 78)); // smaller in a small window, but never gone
+        setPreferredSize(new Dimension(180, 104));
+        setMinimumSize(new Dimension(150, 60)); // smaller in a small window, but never gone
     }
 
     /** @return the theme this preview shows */
@@ -38,46 +40,38 @@ public class ThemePreview extends JComponent {
 
     @Override
     protected void paintComponent(Graphics graphics) {
-        Graphics2D g = (Graphics2D) graphics.create();
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        theme.paintBackground(g, getWidth(), getHeight());
-        int cell = Math.min(getWidth() / COLUMNS, getHeight() / ROWS);
-        g.translate((getWidth() - cell * COLUMNS) / 2, (getHeight() - cell * ROWS) / 2);
-        paintScene(g, theme, cell);
+        Graphics2D g = StageTile.smooth(graphics);
+        int w = getWidth();
+        int h = getHeight();
+        if (scene == null) { // the theme's own scene, made small
+            BufferedImage big = new BufferedImage(960, 640, BufferedImage.TYPE_INT_RGB);
+            Graphics2D b = StageTile.smooth(big.getGraphics());
+            theme.paintScreen(b, 960, 640);
+            b.dispose();
+            scene = new BufferedImage(480, 320, BufferedImage.TYPE_INT_RGB);
+            Graphics2D s = scene.createGraphics();
+            s.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            s.drawImage(big, 0, 0, 480, 320, null);
+            s.dispose();
+        }
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        g.clip(new RoundRectangle2D.Double(0, 0, w, h, 16, 16));
+        double k = Math.max(w / 480.0, h / 320.0);
+        int sw = (int) Math.ceil(480 * k);
+        int sh = (int) Math.ceil(320 * k);
+        g.drawImage(scene, (w - sw) / 2, (h - sh) / 2, sw, sh, null);
+        int size = Math.min((int) (h * 0.52), w / 4);
+        int left = (w - 4 * size) / 2;
+        int top = Math.max(4, (int) ((h - 26 - size) * 0.6));
+        for (PlayerColor color : PlayerColor.values()) {
+            theme.paintPiece(g, color, new Rectangle(left + color.ordinal() * size, top, size, size), false);
+        }
+        g.setPaint(new GradientPaint(0, h - 46, new Color(0, 0, 0, 0), 0, h - 14,
+                new Color(0, 0, 0, 190)));
+        g.fillRect(0, h - 46, w, 46);
+        g.setFont(theme.bodyFont(Font.BOLD, 15));
+        g.setColor(Color.WHITE);
+        g.drawString(theme.displayName(), 11, h - 9);
         g.dispose();
-    }
-
-    /** Draws the preview scene with the given theme, cells of the given size. */
-    static void paintScene(Graphics2D g, Theme theme, int cell) {
-        PlayerColor red = PlayerColor.RED;
-        theme.paintCastle(g, red, new Rectangle(0, 0, 6 * cell, 6 * cell), cell);
-        int[][] castlePlaces = {{2, 2}, {3, 2}, {2, 3}};
-        for (int[] place : castlePlaces) {
-            theme.paintPiece(g, red, cellAt(place[0], place[1], cell), false);
-        }
-
-        // Three columns of track: the outer ones are the route, the middle one a home path.
-        for (int row = 0; row < ROWS; row++) {
-            square(g, theme, 6, row, cell, new SquareInfo(SquareKind.REGULAR, null, null, ""));
-            square(g, theme, 7, row, cell, new SquareInfo(SquareKind.HOME, red, null, ""));
-            square(g, theme, 8, row, cell, new SquareInfo(SquareKind.REGULAR, null, null, ""));
-        }
-        square(g, theme, 6, 4, cell, new SquareInfo(SquareKind.START, red, null, "#"));
-        square(g, theme, 8, 1, cell, new SquareInfo(SquareKind.QUESTION, null, QuestionLevel.MEDIUM, "?"));
-        square(g, theme, 6, 1, cell, new SquareInfo(SquareKind.PROTECTION, null, null, "★"));
-        square(g, theme, 8, 4, cell, new SquareInfo(SquareKind.SURPRISE, null, null, "!"));
-        square(g, theme, 8, 3, cell, new SquareInfo(SquareKind.QUESTION, null, QuestionLevel.EASY, "?"));
-
-        theme.paintPiece(g, red, cellAt(6, 4, cell), true);
-        theme.paintPiece(g, PlayerColor.BLUE, cellAt(8, 2, cell), false);
-        theme.paintPiece(g, PlayerColor.GREEN, cellAt(6, 2, cell), false);
-    }
-
-    private static void square(Graphics2D g, Theme theme, int column, int row, int cell, SquareInfo info) {
-        theme.paintSquare(g, info, cellAt(column, row, cell));
-    }
-
-    private static Rectangle cellAt(int column, int row, int cell) {
-        return new Rectangle(column * cell, row * cell, cell, cell);
     }
 }
