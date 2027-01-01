@@ -81,6 +81,8 @@ public class GameController implements GameListener {
 
     private RecordedGame game;
     private HistoryRecorder recorder;
+    /** Counts the current match for the Advanced Match Report (bonus, Exercise 7). */
+    private Model.MatchRecorder matchRecorder;
     /** Saves the wrong answers of every game (bonus, FR-Q-10 proposed); null saves none. */
     private GameListener mistakeRecorder;
     private int seconds;
@@ -209,6 +211,9 @@ public class GameController implements GameListener {
         if (saved) {
             recorder = new HistoryRecorder(history, Clock.systemDefaultZone(), this::historyNotSaved);
             game.addListener(recorder); // saves the game when it ends, before the results screen
+            // a new count for every real match (bonus, Exercise 7); a What-if game starts
+            // in the middle of a match, so it gets no Match Report, as it gets no history
+            matchRecorder = Model.MatchRecorder.observe(game);
             if (mistakeRecorder != null) {
                 game.addListener(mistakeRecorder);
             }
@@ -404,9 +409,24 @@ public class GameController implements GameListener {
             }
             game.removeListener(this);
             game.removeListener(soundEffects);
+            game.removeListener(matchRecorder);
             game = null;
             recorder = null;
+            matchRecorder = null;
         }
+    }
+
+    /**
+     * The Advanced Match Report of the game that has just ended (bonus, Exercise 7).
+     *
+     * @param time the game time shown on the results screen, in seconds
+     * @return the report, or empty if no game was played to its end
+     */
+    public java.util.Optional<Model.MatchReport> getMatchReport(int time) {
+        if (matchRecorder == null || !matchRecorder.isOver()) {
+            return java.util.Optional.empty();
+        }
+        return java.util.Optional.of(matchRecorder.report(time));
     }
 
     private void tick() {

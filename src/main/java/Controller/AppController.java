@@ -21,6 +21,7 @@ import View.HistoryView;
 import View.StatisticsView;
 import View.MainFrame;
 import View.MainMenuView;
+import View.MatchReportView;
 import View.QuestionManagerView;
 import View.ResultsView;
 import View.ReviewView;
@@ -73,6 +74,8 @@ public class AppController {
     public static final String TUTORIAL = "TUTORIAL";
     /** The screen that shows a finished game again (bonus, FR-TT-02 proposed). */
     public static final String TIME_TRAVEL = "TIME_TRAVEL";
+    /** Name of the Advanced Match Report screen inside {@link MainFrame} (bonus, Exercise 7). */
+    public static final String MATCH_REPORT = "MATCH_REPORT";
     /** Time for the winner's fanfare before the game-over music starts, in milliseconds. */
     static final int RESULTS_MUSIC_DELAY_MS = 3000;
 
@@ -96,6 +99,7 @@ public class AppController {
     private final ThemeView themeView = new ThemeView();
     private final TutorialView tutorialView = new TutorialView();
     private final TimeTravelView timeTravelView = new TimeTravelView();
+    private final MatchReportView matchReportView = new MatchReportView();
     /**
      * The administrator login (FR-A-01..05): the password file and the record that a password
      * was set, both next to the JAR and apart from the shared questions database (FR-A-13).
@@ -115,6 +119,7 @@ public class AppController {
     private TimeTravelController timeTravelController;
     /** The game shown on the results screen, for Time Travel (bonus). */
     private Game lastFinished;
+    private MatchReportController matchReportController;
 
     /** Builds the window, wires the menu buttons and shows the main menu. */
     public void start() {
@@ -131,6 +136,7 @@ public class AppController {
         frame.addScreen(THEME, themeView);
         frame.addScreen(TUTORIAL, tutorialView);
         frame.addScreen(TIME_TRAVEL, timeTravelView);
+        frame.addScreen(MATCH_REPORT, matchReportView);
 
         new SetupController(setupView, this::showMenu, this::showGame);
         resultsController = new ResultsController(resultsView, this::showThemes, this::showMenu);
@@ -140,6 +146,7 @@ public class AppController {
         statisticsController = new StatisticsController(statisticsView, history, this::showMenu);
         connectReview();
         connectShop();
+        connectMatchReport();
         questionManagerController = new QuestionManagerController(questionManagerView,
                 new QuestionManager(questions, adminAuth), this::leaveQuestionManager);
         adminLoginController = new AdminLoginController(adminLoginView, adminAuth,
@@ -220,6 +227,7 @@ public class AppController {
         resultsController.showResults(game, seconds, gameController.getSavedGameId());
         resultsView.setTimeTravelVisible(game instanceof RecordedGame);
         resultsView.setReviewVisible(reviewController.hasMistakes());
+        resultsView.setMatchReportVisible(matchReportController.setReport(gameController.getMatchReport(seconds)));
         shopController.showEarned(resultsView, game, gameController.getSavedGameId().isPresent());
         frame.showScreen(RESULTS);
         // After the winner's fanfare, the quiet game-over music (FR-UI-11, proposed).
@@ -305,6 +313,19 @@ public class AppController {
     private void showReview(String from) {
         reviewController.open(() -> frame.showScreen(from));
         frame.showScreen(REVIEW);
+    }
+
+    /**
+     * The Advanced Match Report (bonus, Exercise 7) opens from the results and goes back to
+     * them. It shows the game that has just ended.
+     */
+    private void connectMatchReport() {
+        matchReportController = new MatchReportController(matchReportView, () -> frame.showScreen(RESULTS));
+        resultsView.addMatchReportListener(e -> {
+            if (matchReportController.open()) {
+                frame.showScreen(MATCH_REPORT);
+            }
+        });
     }
 
     /** The token shop (bonus, FR-T-02 proposed) opens from the main menu and from the results. */
