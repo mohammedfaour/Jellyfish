@@ -91,16 +91,19 @@ public final class Timeline {
     private final String realWinnerName;
     private final PlayerColor realWinnerColor;
     private final List<Step> steps;
+    /** The capture of every step, step 1 first; empty where nothing was captured. */
+    private final List<Optional<Capture>> captures;
     /** The replayed game shown now, and the step it is at. */
     private RecordedGame shown;
     private int position;
 
     private Timeline(GameTape tape, String realWinnerName, PlayerColor realWinnerColor,
-                     List<Step> steps) {
+                     List<Step> steps, List<Optional<Capture>> captures) {
         this.tape = tape;
         this.realWinnerName = realWinnerName;
         this.realWinnerColor = realWinnerColor;
         this.steps = Collections.unmodifiableList(steps);
+        this.captures = List.copyOf(captures);
         this.shown = tape.replay(0);
         this.position = 0;
     }
@@ -127,11 +130,17 @@ public final class Timeline {
                 .orElse(game.getWinner().getName());
         PlayerColor winnerColor = game.getWhatIf().map(RecordedGame.WhatIf::realWinnerColor)
                 .orElse(game.getWinner().getColor());
-        return Optional.of(new Timeline(tape, winnerName, winnerColor, narrate(tape)));
+        List<Optional<Capture>> captures = new ArrayList<>();
+        List<Step> steps = narrate(tape, captures);
+        return Optional.of(new Timeline(tape, winnerName, winnerColor, steps, captures));
     }
 
-    /** Plays the tape once with a {@link StepNarrator} listening, and keeps its words. */
-    private static List<Step> narrate(GameTape tape) {
+    /**
+     * Plays the tape once with a {@link StepNarrator} listening, and keeps its words.
+     *
+     * @param captures gets the capture of every step, or empty
+     */
+    private static List<Step> narrate(GameTape tape, List<Optional<Capture>> captures) {
         RecordedGame game = tape.replay(0);
         StepNarrator narrator = new StepNarrator();
         game.addListener(narrator);
@@ -141,6 +150,7 @@ public final class Timeline {
             narrator.begin(game);
             tape.playNext(game, step);
             steps.add(new Step(step + 1, actor, narrator.text(actor), narrator.moment()));
+            captures.add(narrator.capture());
         }
         game.removeListener(narrator);
         return steps;
@@ -215,6 +225,15 @@ public final class Timeline {
             throw new IllegalArgumentException("step must be 1 to " + size() + ": " + step);
         }
         return steps.get(step - 1);
+    }
+
+    /**
+     * @param step any step
+     * @return the capture that happened in it (the first, if there were two), or empty if
+     *         there was none (FR-TT-04 proposed)
+     */
+    public Optional<Capture> captureAt(int step) {
+        return step < 1 || step > size() ? Optional.empty() : captures.get(step - 1);
     }
 
     /** @return every step, in order (read-only) */
