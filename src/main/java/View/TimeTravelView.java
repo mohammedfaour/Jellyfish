@@ -1,5 +1,6 @@
 package View;
 
+import Model.Capture;
 import Model.Game;
 import Model.Piece;
 import Model.PieceCharacter;
@@ -23,12 +24,17 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.KeyEvent;
+import java.awt.geom.Point2D;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
@@ -37,14 +43,15 @@ import java.util.function.IntConsumer;
  * The Time Travel screen (bonus, FR-TT-02 and FR-TT-03 proposed): the board of a finished
  * game at any step, what happened in that step, and a bar with the key moments of the whole
  * game. Where a person had a choice, the screen offers "What if?": click another piece, or
- * answer or choose again, and the game goes on from there.
+ * answer or choose again, and the game goes on from there. A capture can be watched as a
+ * short film (FR-TT-04 proposed).
  * <p>
  * The view only shows what the controller gives it; which steps are key moments and where a
  * choice was made are decided in the Model ({@link Timeline}).
  * <p>
  * Keys: Left and Right go one step, Page Up and Page Down jump to the previous and next key
  * moment, Home and End go to the start and the end, Space plays and pauses, C goes to the
- * next choice and Escape goes back to the results.
+ * next choice, W shows the film of a capture and Escape goes back to the results.
  */
 public class TimeTravelView extends ThemedPanel {
 
@@ -66,6 +73,7 @@ public class TimeTravelView extends ThemedPanel {
             SwingConstants.LEFT);
     private final JLabel decisionLabel = new ThemedLabel(" ", ThemedLabel.Role.BODY, 15, true,
             SwingConstants.LEFT);
+    private final JButton watchButton = new ThemedButton("Watch this capture", true, 15);
     private final JButton whatIfButton = new ThemedButton("What if?", true, 16);
 
     private final JButton firstButton = navigation("|<", "Back to the start (Home)");
@@ -78,10 +86,20 @@ public class TimeTravelView extends ThemedPanel {
     private final JButton nextChoiceButton = new ThemedButton("Next choice", false, 15);
     private final JButton backButton = new ThemedButton("Back to Results", false, 15);
 
+    /** Shows the film of a capture on top of everything else. */
+    private final CaptureCinema cinema;
+    private final transient CaptureSound captureSound = new CaptureSound();
+
     private transient Consumer<Piece> whatIfPieceListener = piece -> { };
 
     public TimeTravelView() {
+        this(new CaptureCinema());
+    }
+
+    /** @param cinema shows the films (tests use one with their own clock) */
+    TimeTravelView(CaptureCinema cinema) {
         super(new BorderLayout(14, 8), Kind.SCREEN);
+        this.cinema = cinema;
         setBorder(BorderFactory.createEmptyBorder(12, 24, 12, 24));
         add(createTop(), BorderLayout.NORTH);
         add(board, BorderLayout.CENTER);
@@ -92,7 +110,29 @@ public class TimeTravelView extends ThemedPanel {
         playButton.setToolTipText("Play the game like a film (Space)");
         nextChoiceButton.setToolTipText("The next step where a person had a choice (C)");
         whatIfButton.setVisible(false);
+        watchButton.setToolTipText("The capture as a short film (W)");
+        watchButton.setVisible(false);
         installKeys();
+        add(cinema, BorderLayout.LINE_START);
+        getLayout().removeLayoutComponent(cinema);  // it takes no room: doLayout puts it over all
+        setComponentZOrder(cinema, 0);
+    }
+
+    /** The screen as always, and the film over all of it. */
+    @Override
+    public void doLayout() {
+        super.doLayout();
+        Rectangle all = new Rectangle(0, 0, getWidth(), getHeight());
+        if (!cinema.getBounds().equals(all)) {
+            cinema.stop();                      // the board has another place now
+            cinema.setBounds(all);
+        }
+    }
+
+    /** The film covers the other parts, so Swing must draw them in the right order. */
+    @Override
+    public boolean isOptimizedDrawingEnabled() {
+        return false;
     }
 
     private static JButton navigation(String text, String tip) {
@@ -122,7 +162,7 @@ public class TimeTravelView extends ThemedPanel {
         playerLabel.setOpaque(true);
         playerLabel.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
         for (JComponent component : new JComponent[] {playerLabel, storyLabel, momentLabel,
-                decisionLabel, whatIfButton}) {
+                watchButton, decisionLabel, whatIfButton}) {
             component.setAlignmentX(Component.LEFT_ALIGNMENT);
         }
         content.add(new ThemedLabel("What happened", ThemedLabel.Role.STRONG, 17, true, SwingConstants.LEFT));
@@ -132,7 +172,9 @@ public class TimeTravelView extends ThemedPanel {
         content.add(storyLabel);
         content.add(Box.createVerticalStrut(6));
         content.add(momentLabel);
-        content.add(Box.createVerticalStrut(16));
+        content.add(Box.createVerticalStrut(8));
+        content.add(watchButton);
+        content.add(Box.createVerticalStrut(8));
         content.add(decisionLabel);
         content.add(Box.createVerticalStrut(10));
         content.add(whatIfButton);
@@ -173,6 +215,7 @@ public class TimeTravelView extends ThemedPanel {
         key(KeyEvent.VK_END, lastButton);
         key(KeyEvent.VK_SPACE, playButton);
         key(KeyEvent.VK_C, nextChoiceButton);
+        key(KeyEvent.VK_W, watchButton);
         key(KeyEvent.VK_ESCAPE, backButton);
     }
 
@@ -184,7 +227,9 @@ public class TimeTravelView extends ThemedPanel {
 
             @Override
             public void actionPerformed(ActionEvent e) {
-                if (isShowing() && button.isEnabled()) {
+                if (cinema.isPlaying()) {
+                    cinema.stop();              // a key only skips the film
+                } else if (isShowing() && button.isVisible() && button.isEnabled()) {
                     button.doClick(0);
                 }
             }
@@ -220,6 +265,8 @@ public class TimeTravelView extends ThemedPanel {
      */
     public void showStep(Game game, int step, int size, String player, PlayerColor color,
                          String story, Timeline.Moment moment) {
+        cinema.stop();
+        watchButton.setVisible(false);
         board.showGame(game);
         bar.setPosition(step);
         stepLabel.setText("Step " + step + " of " + size);
@@ -277,6 +324,61 @@ public class TimeTravelView extends ThemedPanel {
         revalidate();
     }
 
+    /** The step shown has a capture: offer its film. */
+    public void showWatchCapture() {
+        watchButton.setVisible(true);
+        revalidate();
+    }
+
+    /**
+     * Shows a capture of the step shown as a film: first the clip of the two colours, then the
+     * glass flies on the real board, from the square of the capture to the castle, and becomes
+     * the captured piece again.
+     *
+     * @param capture who was captured, and where
+     * @param victim  the captured piece in the game shown; it is in its castle again
+     */
+    public void playCapture(Capture capture, Piece victim) {
+        cinema.stop();
+        int cell = board.cellSize();
+        if (cell <= 0) {
+            return; // the window is too small to see anything
+        }
+        Rectangle from = onScreen(board.layout.routeCell(capture.square()), cell);
+        Theme theme = ThemeManager.get().current();
+        GlassFlight flight = new GlassFlight(new Point2D.Double(from.getCenterX(), from.getCenterY()),
+                onScreen(board.cellOf(victim), cell), theme.playerColor(capture.of()), new Random(),
+                (g, place) -> CharacterArt.piece(g, theme, board.characterOf(capture.of()), capture.of(),
+                        place, false));
+        List<Piece> all = board.pieces;
+        List<Piece> others = new ArrayList<>(all);
+        others.remove(victim);
+        CaptureClip clip = CaptureClip.load(capture.by(), capture.of()).orElse(null);
+        if (clip == null) {
+            board.pieces = others;              // the piece is glass now; it comes back at the end
+        } else {
+            captureSound.prepare();
+        }
+        cinema.play(clip, flight, () -> {
+                    board.pieces = others;      // the same, when the clip covers the board
+                    captureSound.start();
+                },
+                skipped -> {
+                    board.pieces = all;
+                    if (skipped) {
+                        captureSound.stop();
+                    }
+                    repaint();
+                });
+    }
+
+    /** @return the place of a cell of the board on this whole screen */
+    private Rectangle onScreen(Point cellOfBoard, int cell) {
+        int grid = cell * board.layout.getGridSize();
+        return new Rectangle(board.getX() + (board.getWidth() - grid) / 2 + cellOfBoard.x * cell,
+                board.getY() + (board.getHeight() - grid) / 2 + cellOfBoard.y * cell, cell, cell);
+    }
+
     /** @param playing true while the game plays like a film: the button then says Pause */
     public void setPlaying(boolean playing) {
         playButton.setText(playing ? "Pause" : "Play");
@@ -317,6 +419,10 @@ public class TimeTravelView extends ThemedPanel {
 
     public void addWhatIfListener(ActionListener listener) {
         whatIfButton.addActionListener(listener);
+    }
+
+    public void addWatchCaptureListener(ActionListener listener) {
+        watchButton.addActionListener(listener);
     }
 
     public void addFirstListener(ActionListener listener) {
@@ -385,6 +491,16 @@ public class TimeTravelView extends ThemedPanel {
     /** @return the pieces that glow and can be clicked for a What-if */
     public List<Piece> getHighlightedPieces() {
         return board.highlighted;
+    }
+
+    /** @return true if the film of a capture is offered */
+    public boolean isWatchCaptureOffered() {
+        return watchButton.isVisible();
+    }
+
+    /** @return true while the film of a capture is shown */
+    public boolean isCapturePlaying() {
+        return cinema.isPlaying();
     }
 
     /** @return the text of the play button: Play or Pause */
