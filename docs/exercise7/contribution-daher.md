@@ -13,6 +13,7 @@ Java 17, JUnit 5, JaCoCo 0.8.12. No new libraries.
 | Winner screen | A **Time Travel: watch it again** button under the results. |
 | Time Travel screen | The board as it was at the chosen step, and who acted. Under "What happened": what that step did, in words. Examples: *"Dana moved piece 2 forward 5 squares, and sent Omar's piece 1 back to the castle"*, *"Lior answered a Hard question wrong (B): piece 4 goes back 3 squares"*. |
 | Timeline bar | The whole game from left to right. A coloured mark shows every key moment: **red** capture, **green** right answer, **orange** wrong answer, **purple** Surprise event, **gold** a player finished. A small dot marks every choice a person made. Click or drag anywhere on the bar to go to that step. |
+| **Watch this capture** | At every step where a piece was captured. A short film in the colours of the two players: the captured pawn is glass and breaks into pieces. Then the glass flies over the real board, from the real square to the castle, and becomes the pawn again. Key W; a click or any key skips it. See section 6. |
 | Buttons and keys | Start / previous key moment / one step back / **Play** / one step forward / next key moment / end, plus **Next choice** and **Back to Results**. The keys are ← →, Page Up / Page Down, Home / End, Space (play and pause), C (next choice) and Escape (back). |
 | What-if: a piece | At a step where a person could move two or more pieces, the other pieces glow. The text says which piece they really moved. Click another glowing piece: the game screen opens and that piece moves at once. |
 | What-if: an answer | At a question: *"Dana answered B here, which was wrong. What if?"* The **Answer again** button opens the same question again on the game screen. |
@@ -101,3 +102,27 @@ Any step of the game is rebuilt by creating the game again from the seed and pla
 - Time Travel is offered right after a game, from the winner screen. The record is kept in memory, not in the Game History file, so an old game from the history cannot be watched again.
 - What-if is offered for the choices of people, not of computer players.
 - The Time Travel screen shows the flat board, also when the game was played on the 3D table.
+
+## 6. Added on 01/01/2027: the film of a capture (FR-TT-04, proposed)
+
+Branch `feature/capture-clip`. No new libraries.
+
+**What the player sees:** a **Watch this capture** button on the Time Travel screen, only at the steps with a capture. The film takes about 6 seconds: the screen goes dark (0.3 s), the clip plays (3.2 s), and the glass flies home on the real board (2.3 s).
+
+| Layer | Class | Role |
+|---|---|---|
+| Model | `Capture` (new) | Who captured whom, and on which square. The piece is named by colour and number, like in `GameAction`. |
+| Model | `StepNarrator`, `Timeline` (changed) | The observer notes the capture of a step; `captureAt(step)` gives it. |
+| Controller | `TimeTravelController` (changed) | Offers the film at a step with a capture, and pauses Play when it starts. |
+| View | `CaptureClip` (new) | Reads a clip. Java has no video player, so a clip is a file of JPEG pictures, one after the other. Only the picture that is shown is unpacked. |
+| View | `CaptureCinema` (new) | Shows the film over the screen. It follows the clock, so a slow computer shows fewer pictures but the film is not slower. |
+| View | `GlassFlight` (new) | Draws the flying glass live on the real board. |
+| View | `CaptureSound` (new) | The sound. It follows the "sounds" switch of the game and stops when the film is skipped. |
+
+**Speed:** drawing the whole board for every picture of the flight took 67 ms at 1920 x 1040. The film now takes one still picture of the screen and draws only the glass over it: about 3 ms.
+
+**If something is missing:** without the clip only the flight is shown; without a sound card the film is silent. The game never stops because of the film.
+
+**Tests (40 new):** `CaptureTest` 4, `TimelineCaptureTest` 7, `CaptureClipTest` 15 (also that all 12 clips are whole and not black), `GlassFlightTest` 3, `CaptureCinemaTest` 6 (with a clock of the test), `TimeTravelViewTest` +3, `TimeTravelControllerTest` +2.
+
+**Limits:** the clip always shows plain pawns on an Easy board, also for other levels, themes and bought characters. The flight after it uses the real board, theme and character. The clips make the JAR about 33 MB larger.
