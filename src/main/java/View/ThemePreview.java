@@ -27,7 +27,7 @@ public class ThemePreview extends JComponent {
 
     public ThemePreview(Theme theme) {
         this.theme = theme;
-        setPreferredSize(new Dimension(234, 156));
+        setPreferredSize(new Dimension(202, 138));
         setMinimumSize(new Dimension(117, 78)); // smaller in a small window, but never gone
     }
 
