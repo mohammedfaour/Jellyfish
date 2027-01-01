@@ -169,6 +169,6 @@ Branch `feature/theme-stage`. The screen now works like the "choose your charact
 
 **Changes in files of the team:** `ThemeView` and `ThemePreview` (by Mohamed Faour) and `DicePicker` (by Amjad Hassan) have a new look. Their public methods are the same, so the controllers did not change. `ThemeViewTest` now draws the new preview.
 
-**Tests (7 new):** `BoardStageTest`.
+**Tests (8 new):** `BoardStageTest`.
 
 **Limits:** the turning board is always the Easy one, also if the player chooses another level later.
